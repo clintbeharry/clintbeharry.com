@@ -738,112 +738,124 @@ async function play(data){
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
     $("step").textContent="4 / 6";
     const C=G.ctx, TAPS=C.taps, ALL=C.words;
-    /* Seven rings of thirteen words do not fit a phone at a size anyone can
-       read, and this step is about A word rather than about all of them. The
-       words the sentence changed least are the ones to drop. */
-    const MAXW=VW<560?2:(VW<900?4:6), MAXP=VW<560?9:14;
-    const turnOf=e=>{ let v=0,n=0;
-      e.at[e.at.length-1].forEach((sc,j)=>{ if(sc>.55){ n++; if(!e.from[j]) v++; } });
-      return n?v/n:0; };
-    const W=(ALL.length<=MAXW?ALL.slice()
-      :ALL.map((e,i)=>[turnOf(e),i]).sort((a,b)=>b[0]-a[0]).slice(0,MAXW)
-          .sort((a,b)=>a[1]-b[1]).map(([,i])=>ALL[i]))
-      .map(e=>{
-        if(e.pool.length<=MAXP) return e;
-        /* the company that never comes close says nothing by being there */
-        const keep=e.pool.map((w,j)=>[Math.max.apply(null,e.at.map(r=>r[j])),j])
-          .sort((a,b)=>b[0]-a[0]).slice(0,MAXP).map(([,j])=>j).sort((a,b)=>a-b);
-        return { w:e.w, pool:keep.map(j=>e.pool[j]), from:keep.map(j=>e.from[j]),
-                 at:e.at.map(r=>keep.map(j=>r[j])) };
-      });
+    /* every word of the question, because the sentence is the thing doing
+       the changing and half a sentence cannot show it. What gives on a
+       narrow screen is how much company each one keeps, not how many of
+       them there are. */
+    const MAXP=VW<560?5:(VW<900?9:11);
+    const W=ALL.map(e=>{
+      if(e.pool.length<=MAXP) return e;
+      /* the company that never comes close says nothing by being there */
+      const keep=e.pool.map((w,j)=>[Math.max.apply(null,e.at.map(r=>r[j])),j])
+        .sort((a,b)=>b[0]-a[0]).slice(0,MAXP).map(([,j])=>j).sort((a,b)=>a-b);
+      return { w:e.w, pool:keep.map(j=>e.pool[j]), from:keep.map(j=>e.from[j]),
+               at:e.at.map(r=>keep.map(j=>r[j])) };
+    });
     const N=W.length;
+    /* where each word is standing RIGHT NOW, at the end of the last step, so
+       this one can start from there instead of cutting to a new scene */
+    const was=new Map();
+    NODES.forEach(n=>{ if(n.w && !was.has(n.w)) was.set(n.w, n.h.clone()); });
     const keepN=NODES.slice(), keepE=EDGES.slice();
     const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
+    const frame=keepE.filter(e=>e.frame);
     NODES.length=0; EDGES.length=0; BOXR=[1e9,1e9,1e9];
     setAcc(CLAY,CLAYC);
 
     const FIT=Math.max(1,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*1.15))));
     const ROWS=Math.ceil(N/FIT), PER=Math.ceil(N/ROWS);
     const SPX=2*RX*.94/PER;
-    /* a ring has to clear its neighbour's ring, so its reach comes from the
-       spacing rather than the other way round */
-    /* A ring fills the narrow way first, so on a tall stage it is the width
-       that caps it and the leftover height is what a second ring goes in. */
-    const ROUT=Math.min(SPX*.44, RX*.62);
-    const RIN=ROUT*.33;
-    /* the squish means a ring is only .8 of its reach tall, so reserving a
-       full radius above and below it was handing the camera padding it did
-       not need and shrinking everything to pay for it */
-    const RY2=ROUT*.85, ROWG2=RY2*2.1;
+    const ROUT=Math.min(SPX*.46, RX*.62);
+    /* close, but still a ring: pulled all the way in they land on the word
+       and on each other, and a pile is not a neighbourhood */
+    const RIN=ROUT*.31;
+    const ZF=140, ZB=430;               /* toward the camera, and away into the dark */
+    const RY2=ROUT*.82, ROWG2=RY2*2.0;
     const TOP=(ROWS-1)*ROWG2*.5;
     const seatOf=i=>{ const r=Math.floor(i/PER), c=i%PER,
         wide=Math.min(PER,N-r*PER);
       return [(c-(wide-1)/2)*SPX, TOP-r*ROWG2]; };
 
-    const mid=[], ring=[], spoke=[];
+    const mid=[], ring=[], spoke=[], from0=[];
     W.forEach((e,i)=>{
       const [x,y]=seatOf(i);
-      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.5:1.1;
+      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.3:1.1;
       a.dr=0; a.am=0; a.fixed=1; a.warm=1;
       mid.push(a);
-      /* a fixed angle per neighbour, so the ring never swirls: a word drawing
-         in or falling away is the only motion, and it is the measured one */
-      const row=[], sp=[];
+      const row=[], sp=[], st=[];
       e.pool.forEach((w,k)=>{
         const th=(k/e.pool.length)*6.2832 + (i*1.7);
         const n=mkNode(w,x,y,0,0);
-        n.size=(VW<560?1.12:.78); n.dr=.22; n.am=3.4; n.th=th;
+        n.size=(VW<560?1.0:.78); n.dr=.26; n.am=4.2; n.th=th;
         n.mono=e.from[k];                 /* grey if it came from the dictionary */
         n.fixed=!e.from[k];               /* clay if the sentence brought it */
         row.push(n); sp.push(mkEdge(a,n,GREY,0,.26));
+        st.push(was.get(w)||null);
       });
-      ring.push(row); spoke.push(sp);
+      ring.push(row); spoke.push(sp); from0.push(st);
     });
+    const midFrom=W.map(e=>was.get(e.w)||null);
+    frame.forEach(e=>EDGES.push(e));
 
-    CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0);
-    /* the company carries depth, and the near half of it projects larger */
-    CAMR=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+22,1.05,70);
+    CAMA=0; CAMB=0; CAMY=0;
+    /* the outermost ring word still has a label, and the word in the middle
+       is set larger than any of them */
+    const CAMT=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+58,1.05,ZF);
 
-    /* which word the sentence has changed most, by how much of its close
-       company the sentence put there rather than the dictionary */
+    /* which word the sentence changed most, by how much of its close company
+       the sentence put there rather than the dictionary */
     const turned=k=>{ let b=-1,bi=0;
       W.forEach((e,i)=>{ let v=0,n=0;
-        e.at[k].forEach((s,j)=>{ if(s>.55){ n++; if(!e.from[j]) v++; } });
+        e.at[k].forEach((sc,j)=>{ if(sc>.55){ n++; if(!e.from[j]) v++; } });
         const f=n?v/n:0; if(f>b){b=f;bi=i;} });
       return [bi,b]; };
-    /* One subject for the whole beat, chosen by where it ends up. Naming
-       whichever word happened to lead at each depth made the caption jump
-       between six words and read as noise; following one word down the stack
-       is the sentence the step is trying to say. */
     const [SUBJ]=turned(TAPS.length-1);
-    /* One move, not nine. Stepping to each depth and holding there made the
-       stack read as nine separate animations of the same thing, when what it
-       is is one climb. The depth now runs continuously and the company drifts
-       with it: the nine measurements are the keyframes, and what happens
-       between them is a glide between two readings rather than a reading of
-       its own. */
-    const SEGS=TAPS.length-1, RUN=7600;
+
+    /* Catmull-Rom through the nine measurements. Straight lines between them
+       change direction at every one, which is what made the climb read as a
+       run of separate moves however continuously it was timed. */
+    const cr=(a,k,f)=>{
+      const g=i=>a[Math.max(0,Math.min(a.length-1,i))];
+      const p0=g(k-1),p1=g(k),p2=g(k+1),p3=g(k+2);
+      return .5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f
+                 +(-p0+3*p1-3*p2+p3)*f*f*f);
+    };
+    const SEGS=TAPS.length-1, LEAD=900, RUN=4600;
     let said="";
-    await clock(RUN,(_,t)=>{
-      const on=io(seg(t,0,420));
-      const u=cl(t/RUN)*SEGS, k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
+    await clock(LEAD+RUN,(_,t)=>{
+      /* the first beat is the words walking out of the cloud they were
+         standing in, and the camera walking with them */
+      const a=io(cl(t/LEAD));
+      CAMR=lerp(cam0[0],CAMT,a); CAMA=lerp(cam0[1],0,a);
+      CAMB=lerp(cam0[2],0,a);    CAMY=lerp(cam0[3],0,a);
+      LOOK=V3(lerp(look0.x,0,a),lerp(look0.y,0,a),lerp(look0.z,0,a));
+      frame.forEach(e=>e.op=e.op*(1-cl(t/(LEAD*.7))));
+
+      const u=cl(Math.max(0,t-LEAD)/RUN)*SEGS;
+      const k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
       W.forEach((e,i)=>{
-        mid[i].op=on;
+        mid[i].op=a;
         const [x,y]=seatOf(i);
+        if(midFrom[i]) mid[i].h.lerpVectors(midFrom[i],V3(x,y,0),a);
         e.pool.forEach((w,j)=>{
-          const s=lerp(e.at[k][j],e.at[k+1][j],f);
-          const n=ring[i][j], r=ROUT-(ROUT-RIN)*s;
-          n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, (s-.5)*120);
-          n.op=on*(.12+s*s*.82);
-          n.size=(VW<560?1.00:.70)+s*.42;
+          const s=cl(cr(e.at.map(r=>r[j]),k,f));
+          const n=ring[i][j];
+          /* drawn in hard and flung back far: the close company sits on the
+             word and the rest recedes until it is nearly gone */
+          const r=RIN+(ROUT-RIN)*Math.pow(1-s,1.5);
+          const z=lerp(-ZB,ZF,s*s);
+          n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, z);
+          if(from0[i][j] && a<1) n.h.lerpVectors(from0[i][j],n.h,a);
+          n.op=a*(.03+Math.pow(s,1.7)*.95);
+          n.size=(VW<560?.90:.64)+s*.56;
           n.warm=e.from[j]?0:s;
           const sk=spoke[i][j];
-          sk.op=on*s*s*.55; sk.w=.2+s*.7;
-          sk.col.setHex(!e.from[j]&&s>.6?CLAY:GREY);
+          sk.op=a*Math.pow(s,2.2)*.6; sk.w=.2+s*.9;
+          sk.col.setHex(!e.from[j]&&s>.55?CLAY:GREY);
         });
       });
       const e0=W[SUBJ];
-      const near=e0.pool.map((w,j)=>[lerp(e0.at[k][j],e0.at[k+1][j],f),j])
+      const near=e0.pool.map((w,j)=>[cr(e0.at.map(r=>r[j]),k,f),j])
         .sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,j])=>e0.pool[j]).join(", ");
       const L=Math.round(lerp(TAPS[k],TAPS[k+1],f));
       const msg=C.live
