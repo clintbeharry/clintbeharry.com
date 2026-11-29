@@ -1254,35 +1254,43 @@ async function play(data){
        between six words and read as noise; following one word down the stack
        is the sentence the step is trying to say. */
     const [SUBJ]=turned(TAPS.length-1);
-    const IN=620, HOLD=760;
-    for(let k=0;k<TAPS.length;k++){
-      const L=TAPS[k], pv=k?k-1:null, bi=SUBJ, bf=turned(k)[1];
-      const e0=W[bi], near=e0.pool.map((w,j)=>[e0.at[k][j],j]).sort((p,q)=>q[0]-p[0]);
-      hud(C.live
-        ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d now keeps company with "
-          +near.slice(0,3).map(([,j])=>e0.pool[j]).join(", ")
-        : "layer "+(L+1)+" of 32 \u00b7 \u201c"+e0.w+"\u201d sits with "
-          +near.slice(0,3).map(([,j])=>e0.pool[j]).join(", "));
-      await clock(IN+HOLD,(_,t)=>{
-        const f=io(seg(t,0,IN)), on=io(seg(t,0,320));
-        W.forEach((e,i)=>{
-          mid[i].op=on;
-          const [x,y]=seatOf(i);
-          e.pool.forEach((w,j)=>{
-            const s=lerp(pv===null?e.at[0][j]:e.at[pv][j],e.at[k][j],f);
-            const n=ring[i][j], r=ROUT-(ROUT-RIN)*s;
-            n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, (s-.5)*120);
-            n.op=on*(.12+s*s*.82);
-            n.size=(VW<560?1.00:.70)+s*.42;
-            n.warm=e.from[j]?0:s;
-            const sk=spoke[i][j];
-            sk.op=on*s*s*.55; sk.w=.2+s*.7;
-            sk.col.setHex(!e.from[j]&&s>.6?CLAY:GREY);
-          });
+    /* One move, not nine. Stepping to each depth and holding there made the
+       stack read as nine separate animations of the same thing, when what it
+       is is one climb. The depth now runs continuously and the company drifts
+       with it: the nine measurements are the keyframes, and what happens
+       between them is a glide between two readings rather than a reading of
+       its own. */
+    const SEGS=TAPS.length-1, RUN=7600;
+    let said="";
+    await clock(RUN,(_,t)=>{
+      const on=io(seg(t,0,420));
+      const u=cl(t/RUN)*SEGS, k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
+      W.forEach((e,i)=>{
+        mid[i].op=on;
+        const [x,y]=seatOf(i);
+        e.pool.forEach((w,j)=>{
+          const s=lerp(e.at[k][j],e.at[k+1][j],f);
+          const n=ring[i][j], r=ROUT-(ROUT-RIN)*s;
+          n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, (s-.5)*120);
+          n.op=on*(.12+s*s*.82);
+          n.size=(VW<560?1.00:.70)+s*.42;
+          n.warm=e.from[j]?0:s;
+          const sk=spoke[i][j];
+          sk.op=on*s*s*.55; sk.w=.2+s*.7;
+          sk.col.setHex(!e.from[j]&&s>.6?CLAY:GREY);
         });
       });
-      if(me!==run) return;
-    }
+      const e0=W[SUBJ];
+      const near=e0.pool.map((w,j)=>[lerp(e0.at[k][j],e0.at[k+1][j],f),j])
+        .sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,j])=>e0.pool[j]).join(", ");
+      const L=Math.round(lerp(TAPS[k],TAPS[k+1],f));
+      const msg=C.live
+        ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d keeps company with "+near
+        : "layer "+(L+1)+" of 32 \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
+      /* written only when it changes, or the line flickers every frame */
+      if(msg!==said){ said=msg; hud(msg); }
+    });
+    if(me!==run) return;
     {
       const e=W[SUBJ];
       const was=e.pool.map((w,j)=>[e.at[0][j],j]).sort((p,q)=>q[0]-p[0]);
