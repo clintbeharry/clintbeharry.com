@@ -543,40 +543,32 @@ export async function associate(text){
     })};
   }).filter(x => x.assoc.length);
 
-  /* ---- the same word, on its own ----
-     The recorded questions carry this measured through the residual stream at
-     nine depths, because offline the graph can be reopened and the stream
-     tapped. In a browser the graph is whatever transformers.js fetched and
-     only the logits come back, so the same question is asked at the output
-     instead: run the word with nothing around it, run it inside the sentence,
-     and compare what it expects in each case. One number rather than a curve,
-     measuring the end of the journey rather than the journey, and the step
-     says so rather than pretending otherwise. */
-  const lens = lg => {
-    const { idx } = topK(lg, ASSOC_POOL);
-    const keep = [];
-    for(let i = 0; i < ASSOC_POOL && keep.length < 4; i++){
+  /* ---- the company a word keeps ----
+     Offline this is the word's nearest neighbours in the embedding table
+     re-ranked at nine depths, because the graph can be reopened and the
+     residual stream tapped. A browser gets the graph transformers.js fetched
+     and only the logits back, so the same question is asked the way step two
+     already asks it here: the company a word keeps is the company it expects
+     after it. Run the word alone, run it in the sentence, and the pool is
+     what each of them brings. Two frames rather than nine, the ends of the
+     journey rather than the journey, and the step says which it is. */
+  const near = (lg, n) => {
+    const { idx, val } = topK(lg, ASSOC_POOL);
+    const out = [];
+    for(let i = 0; i < ASSOC_POOL && out.length < n; i++){
       if(idx[i] < 0) continue;
       const w = tok.decode([idx[i]], { skip_special_tokens:false }).trim();
-      if(!isWord(w) || keep.some(k => k.toLowerCase() === w.toLowerCase())) continue;
-      keep.push(w);
+      if(!isWord(w) || out.some(c => c.w.toLowerCase() === w.toLowerCase())) continue;
+      out.push({ w, l: val[i] });
     }
-    return keep;
+    return out;
   };
-  const soft = lg => {
-    let m = -Infinity;
-    for(let i = 0; i < lg.length; i++) if(lg[i] > m) m = lg[i];
-    const p = new Float32Array(lg.length); let S = 0;
-    for(let i = 0; i < lg.length; i++){ const e = Math.exp(lg[i] - m); p[i] = e; S += e; }
-    let n = 0;
-    for(let i = 0; i < p.length; i++){ p[i] /= S; n += p[i]*p[i]; }
-    n = Math.sqrt(n) || 1;
-    for(let i = 0; i < p.length; i++) p[i] /= n;
-    return p;
+  const norm = xs => {
+    const mn = Math.min(...xs), mx = Math.max(...xs);
+    return xs.map(v => +((mx === mn ? .5 : (v - mn) / (mx - mn))).toFixed(3));
   };
   const ctxWords = [];
   for(const w of words){
-    let alone;
     try{
       const one = await tok(w.w, { add_special_tokens:false });
       const oi = Array.from(one.input_ids.data, Number);
@@ -587,19 +579,32 @@ export async function associate(text){
         position_ids: i64(oi.map((_, i) => i)),
       });
       const V2 = o2.logits.dims[2], d2 = o2.logits.data, off = (oi.length - 1) * V2;
-      alone = d2.subarray ? d2.subarray(off, off + V2) : d2.slice(off, off + V2);
-      const a = soft(alone), b = soft(row(w.at));
-      let dot = 0;
-      for(let i = 0; i < a.length; i++) dot += a[i] * b[i];
-      ctxWords.push({ w: w.w, d: [+Math.max(0, 1 - dot).toFixed(4)],
-                      cos: [+dot.toFixed(4)],
-                      alone: lens(alone), here: lens(row(w.at)) });
+      const alone = d2.subarray ? d2.subarray(off, off + V2) : d2.slice(off, off + V2);
+      const here = row(w.at);
+      const A = near(alone, 7), B = near(here, 7)
+        .filter(c => !A.some(x => x.w.toLowerCase() === c.w.toLowerCase()));
+      const pool = A.concat(B);
+      if(pool.length >= 5){
+        /* the same pool scored in both, so a word drawing closer drew closer
+           rather than simply appearing */
+        const score = lg => norm(pool.map(c => {
+          const k = topK(lg, ASSOC_POOL);
+          for(let i = 0; i < ASSOC_POOL; i++)
+            if(k.idx[i] >= 0 &&
+               tok.decode([k.idx[i]], { skip_special_tokens:false }).trim()
+                 .toLowerCase() === c.w.toLowerCase()) return k.val[i];
+          return -30;
+        }));
+        ctxWords.push({ w: w.w, pool: pool.map(c => c.w),
+                        from: pool.map((_, i) => i < A.length),
+                        at: [score(alone), score(here)] });
+      }
       for(const k in o2) try{ o2[k].dispose(); }catch{}
     }catch{ /* a word the tokenizer will not take alone is simply skipped */ }
   }
 
   return { q, truncated,
-           ctx: ctxWords.length ? { taps:[31], live:true, words:ctxWords } : null };
+           ctx: ctxWords.length ? { taps:[0,31], live:true, words:ctxWords } : null };
 }
 
 /* Tokens are not words. "Bread" is two of them, and animating six tokens put

@@ -715,102 +715,151 @@ async function play(data){
     if(me!==run) return;
   }
 
-  /* ---------- 4 · the same word, in your sentence ----------
-     The step that was missing, and the one the whole piece turns on. The
-     embedding table in step two gives every "bank" the same vector; what
-     tells a river bank from a savings bank is what the layers do to it. That
-     happens in the residual stream, not in the attention weights: the weights
-     say where a position reads FROM, and the meaning changes in what the
-     reading writes INTO. An earlier version of this step drew the weights,
-     and it was right that it looked repetitive, because it was filming the
-     pipes and waiting for the water to change colour.
+  /* ---------- 4 · the company a word keeps ----------
+     Step two put each word inside its neighbourhood: the company it keeps in
+     the embedding table, which is the company it keeps for everybody, in
+     every sentence. This is what the next thirty-two layers do to that.
 
-     So this is the stream. capture-ctx.py runs every word of the question
-     twice, once in the question and once entirely on its own, and measures
-     how far apart the two vectors have drifted at nine depths. The gap below
-     each word IS that measurement, to scale. The control that makes it mean
-     something, on this model:
+     "things" starts with stuff, matters, anything. It ends with food, ice,
+     contents, because "fridge" and "cold" are in the sentence with it. The
+     word does not move. Its company changes, and that is what attention is
+     for: the embedding table cannot tell a river bank from a savings bank,
+     and the layers can.
 
-       river bank vs savings bank   0.995 at layer 8  ->  0.620 at layer 32
-       river bank vs river bank     1.000 at layer 8  ->  0.998 at layer 32
+     An earlier version of this step drew the attention weights and was right
+     to look repetitive: the weights say where a position reads FROM, and the
+     meaning changes in what the reading writes INTO. A version after that
+     drew how far the word had travelled, which is a number, not a meaning.
+     This draws the company.
 
-     Changing the words around a word leaves it where it was. Changing its
-     meaning moves it, and nearly all the moving happens in the last quarter
-     of the stack. One word for three quarters of the model, two words by the
-     end. */
+     Every frame is one pool of candidates ranked by a measurement taken at
+     that depth, so a word drawing closer drew closer. Nothing is tweened
+     between two endpoints. */
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
     $("step").textContent="4 / 6";
-    const C=G.ctx, W=C.words, N=W.length, TAPS=C.taps;
+    const C=G.ctx, TAPS=C.taps, ALL=C.words;
+    /* Seven rings of thirteen words do not fit a phone at a size anyone can
+       read, and this step is about A word rather than about all of them. The
+       words the sentence changed least are the ones to drop. */
+    const MAXW=VW<560?2:(VW<900?4:6), MAXP=VW<560?9:14;
+    const turnOf=e=>{ let v=0,n=0;
+      e.at[e.at.length-1].forEach((sc,j)=>{ if(sc>.55){ n++; if(!e.from[j]) v++; } });
+      return n?v/n:0; };
+    const W=(ALL.length<=MAXW?ALL.slice()
+      :ALL.map((e,i)=>[turnOf(e),i]).sort((a,b)=>b[0]-a[0]).slice(0,MAXW)
+          .sort((a,b)=>a[1]-b[1]).map(([,i])=>ALL[i]))
+      .map(e=>{
+        if(e.pool.length<=MAXP) return e;
+        /* the company that never comes close says nothing by being there */
+        const keep=e.pool.map((w,j)=>[Math.max.apply(null,e.at.map(r=>r[j])),j])
+          .sort((a,b)=>b[0]-a[0]).slice(0,MAXP).map(([,j])=>j).sort((a,b)=>a-b);
+        return { w:e.w, pool:keep.map(j=>e.pool[j]), from:keep.map(j=>e.from[j]),
+                 at:e.at.map(r=>keep.map(j=>r[j])) };
+      });
+    const N=W.length;
     const keepN=NODES.slice(), keepE=EDGES.slice();
     const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
     NODES.length=0; EDGES.length=0; BOXR=[1e9,1e9,1e9];
     setAcc(CLAY,CLAYC);
 
-    /* rows of even length: five and one looks like a mistake, three and
-       three looks like a sentence that wrapped */
-    const FIT=Math.max(2,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*2.0))));
+    const FIT=Math.max(1,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*1.15))));
     const ROWS=Math.ceil(N/FIT), PER=Math.ceil(N/ROWS);
-    const SPX=Math.min(2*RX*.92/PER,150);
-    const DROP=Math.min(250,RY*.92);     /* what a displacement of 1.0 would be */
-    const ROWG2=DROP*.62+54;
-    const TOP=(ROWS-1)*ROWG2*.5+RY*.10;
+    const SPX=2*RX*.94/PER;
+    /* a ring has to clear its neighbour's ring, so its reach comes from the
+       spacing rather than the other way round */
+    /* A ring fills the narrow way first, so on a tall stage it is the width
+       that caps it and the leftover height is what a second ring goes in. */
+    const ROUT=Math.min(SPX*.44, RX*.62);
+    const RIN=ROUT*.33;
+    /* the squish means a ring is only .8 of its reach tall, so reserving a
+       full radius above and below it was handing the camera padding it did
+       not need and shrinking everything to pay for it */
+    const RY2=ROUT*.85, ROWG2=RY2*2.1;
+    const TOP=(ROWS-1)*ROWG2*.5;
     const seatOf=i=>{ const r=Math.floor(i/PER), c=i%PER,
         wide=Math.min(PER,N-r*PER);
       return [(c-(wide-1)/2)*SPX, TOP-r*ROWG2]; };
 
-    const live=[], ghost=[], thread=[];
+    const mid=[], ring=[], spoke=[];
     W.forEach((e,i)=>{
       const [x,y]=seatOf(i);
-      const a=mkNode(e.w,x,y,0,0); a.size=1.05; a.dr=0; a.am=0; a.fixed=1; a.warm=1;
-      /* the same word with nothing around it: it starts exactly behind the
-         one in the sentence, because at layer zero it IS the same vector */
-      const g=mkNode(e.w,x,y,0,0); g.size=.84; g.dr=0; g.am=0; g.mono=1;
-      live.push(a); ghost.push(g); thread.push(mkEdge(a,g,GREY,0,.3));
+      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.5:1.1;
+      a.dr=0; a.am=0; a.fixed=1; a.warm=1;
+      mid.push(a);
+      /* a fixed angle per neighbour, so the ring never swirls: a word drawing
+         in or falling away is the only motion, and it is the measured one */
+      const row=[], sp=[];
+      e.pool.forEach((w,k)=>{
+        const th=(k/e.pool.length)*6.2832 + (i*1.7);
+        const n=mkNode(w,x,y,0,0);
+        n.size=(VW<560?1.12:.78); n.dr=.22; n.am=3.4; n.th=th;
+        n.mono=e.from[k];                 /* grey if it came from the dictionary */
+        n.fixed=!e.from[k];               /* clay if the sentence brought it */
+        row.push(n); sp.push(mkEdge(a,n,GREY,0,.26));
+      });
+      ring.push(row); spoke.push(sp);
     });
 
-    CAMA=0; CAMB=0; CAMY=(TOP+(TOP-(ROWS-1)*ROWG2-DROP))/2;
-    LOOK=V3(0,CAMY,0);
-    CAMR=fitCam((PER-1)*SPX*.5+96,((ROWS-1)*ROWG2+DROP)/2+46,1.08,0);
+    CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0);
+    /* the company carries depth, and the near half of it projects larger */
+    CAMR=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+22,1.05,70);
 
-    const far=k=>{ let b=0,bi=0;
-      W.forEach((e,i)=>{ if(e.d[k]>b){b=e.d[k];bi=i;} }); return [bi,b]; };
-    const IN=560, HOLD=820;
+    /* which word the sentence has changed most, by how much of its close
+       company the sentence put there rather than the dictionary */
+    const turned=k=>{ let b=-1,bi=0;
+      W.forEach((e,i)=>{ let v=0,n=0;
+        e.at[k].forEach((s,j)=>{ if(s>.55){ n++; if(!e.from[j]) v++; } });
+        const f=n?v/n:0; if(f>b){b=f;bi=i;} });
+      return [bi,b]; };
+    /* One subject for the whole beat, chosen by where it ends up. Naming
+       whichever word happened to lead at each depth made the caption jump
+       between six words and read as noise; following one word down the stack
+       is the sentence the step is trying to say. */
+    const [SUBJ]=turned(TAPS.length-1);
+    const IN=620, HOLD=760;
     for(let k=0;k<TAPS.length;k++){
-      const L=TAPS[k], pv=k?k-1:null, [bi,bd]=far(k);
-      /* a question typed in the browser is measured at the output rather
-         than through the stream, so it gets one reading and says so */
-      hud((C.live ? "at the output, after all 32 layers \u00b7 "
-                  : "layer "+(L+1)+" of 32 \u00b7 ")
-        + (bd<.06 ? "every word still means what it meant"
-                  : "\u201c"+W[bi].w+"\u201d has moved furthest from its own meaning"));
+      const L=TAPS[k], pv=k?k-1:null, bi=SUBJ, bf=turned(k)[1];
+      const e0=W[bi], near=e0.pool.map((w,j)=>[e0.at[k][j],j]).sort((p,q)=>q[0]-p[0]);
+      hud(C.live
+        ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d now keeps company with "
+          +near.slice(0,3).map(([,j])=>e0.pool[j]).join(", ")
+        : "layer "+(L+1)+" of 32 \u00b7 \u201c"+e0.w+"\u201d sits with "
+          +near.slice(0,3).map(([,j])=>e0.pool[j]).join(", "));
       await clock(IN+HOLD,(_,t)=>{
-        const f=io(seg(t,0,IN)), on=io(seg(t,0,300));
+        const f=io(seg(t,0,IN)), on=io(seg(t,0,320));
         W.forEach((e,i)=>{
-          const d=lerp(pv===null?0:e.d[pv],e.d[k],f);
+          mid[i].op=on;
           const [x,y]=seatOf(i);
-          ghost[i].h.set(x,y-d*DROP,0);
-          ghost[i].op=on*(.26+(1-cl(d*2))*.30);
-          live[i].op=on; live[i].warm=cl(d*2.4);
-          live[i].size=1.02+cl(d*2.4)*.26;
-          thread[i].op=on*cl(d*5)*.7;
-          thread[i].w=.2+cl(d*2.4)*.9;
-          thread[i].col.setHex(d>.3?CLAY:GREY);
+          e.pool.forEach((w,j)=>{
+            const s=lerp(pv===null?e.at[0][j]:e.at[pv][j],e.at[k][j],f);
+            const n=ring[i][j], r=ROUT-(ROUT-RIN)*s;
+            n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, (s-.5)*120);
+            n.op=on*(.12+s*s*.82);
+            n.size=(VW<560?1.00:.70)+s*.42;
+            n.warm=e.from[j]?0:s;
+            const sk=spoke[i][j];
+            sk.op=on*s*s*.55; sk.w=.2+s*.7;
+            sk.col.setHex(!e.from[j]&&s>.6?CLAY:GREY);
+          });
         });
       });
       if(me!==run) return;
     }
-    /* and what the furthest one has become, in the model's own words */
     {
-      const [bi]=far(TAPS.length-1), e=W[bi];
-      hud("\u201c"+e.w+"\u201d alone expects "+e.alone.slice(0,3).join(", ")
-          +" \u00b7 here it expects "+e.here.slice(0,3).join(", "));
-      await clock(2100,()=>{});
+      const e=W[SUBJ];
+      const was=e.pool.map((w,j)=>[e.at[0][j],j]).sort((p,q)=>q[0]-p[0]);
+      const now=e.pool.map((w,j)=>[e.at[TAPS.length-1][j],j]).sort((p,q)=>q[0]-p[0]);
+      hud("\u201c"+e.w+"\u201d kept company with "
+        +was.slice(0,3).map(([,j])=>e.pool[j]).join(", ")
+        +" \u00b7 in this sentence it keeps company with "
+        +now.slice(0,3).map(([,j])=>e.pool[j]).join(", "));
+      await clock(2300,()=>{});
       if(me!==run) return;
     }
-    const was=NODES.map(n=>n.op), wase=EDGES.map(e=>e.op);
-    await clock(400,(_,t)=>{ const f=1-seg(t,0,400);
-      NODES.forEach((n,i)=>n.op=was[i]*f);
-      EDGES.forEach((e,i)=>e.op=wase[i]*f); });
+    const wn=NODES.map(n=>n.op), we=EDGES.map(e=>e.op);
+    await clock(420,(_,t)=>{ const f=1-seg(t,0,420);
+      NODES.forEach((n,i)=>n.op=wn[i]*f);
+      EDGES.forEach((e,i)=>e.op=we[i]*f); });
     if(me!==run) return;
     NODES.length=0; EDGES.length=0; BOXR=box0;
     keepN.forEach(n=>NODES.push(n)); keepE.forEach(e=>EDGES.push(e));

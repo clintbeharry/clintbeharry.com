@@ -2,36 +2,36 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Clint Beharry
 """
-Record each word of a question becoming a different word in that question.
+Record the company a word keeps changing as the layers run.
 
     python build/capture-ctx.py --seeds build/into-the-network/seeds.js
 
-The embedding table gives every "bank" the same vector. What tells a river
-bank from a savings bank is what the layers do to it, and that happens in the
-residual stream rather than in the attention weights: the weights say where a
-position reads FROM, and the meaning changes in what the reading writes INTO.
+Step two puts each word of the question inside its neighbourhood: the company
+it keeps in the embedding table, which is the company it keeps for everybody,
+in every sentence. "things" sits with stuff, anything, matters, everything.
 
-So this measures the stream. For every word of the question it runs the word
-twice, once inside the question and once entirely on its own, and compares
-the two vectors at nine depths. They start as the same vector by definition.
-What the sentence does to the word is the distance between them afterwards.
+This step is what the next thirty-two layers do to that. By the end "things"
+is sitting with food, ice, fresh and contents, because "fridge" and "cold"
+are in the sentence with it. The word has not moved. Its company has changed,
+and that is what attention is for: the embedding table cannot tell a river
+bank from a savings bank, and the layers can.
 
-The control that makes this mean something, measured on this model:
+How it is measured. Each word gets a fixed pool of candidates, half of it the
+word's nearest neighbours in the embedding table and half of it the words
+that could stand in its place in THIS sentence. The second half is scored by
+running the whole sentence with the candidate swapped in and taking the
+likelihood of the result, so the words on the right of the slot count as much
+as the words on the left: "Why is the ___ blue?" has to see "blue". Then that
+one pool is ranked at nine depths, by reading the word's own vector at each
+depth through the model's own output layer.
 
-    river bank vs savings bank   0.995 at layer 8 → 0.620 at layer 32
-    river bank vs river bank     1.000 at layer 8 → 0.998 at layer 32
-    bat (animal) vs bat (cricket) 0.997 → 0.738
-    bat (animal) vs bat (animal)  1.000 → 0.999
+Nothing is interpolated. Every frame is a ranking of the same pool by a
+measurement taken at that depth, so a word rising through the pool rose.
 
-Changing the words around a word leaves it where it was. Changing its meaning
-moves it, and almost all of the moving happens in the last quarter of the
-stack. That is the beat: one word for three quarters of the model, and two
-words by the end.
-
-    --seeds PATH   the recording to add readings to, rewritten in place
+    --seeds PATH   the recording to add company to, rewritten in place
     --model PATH   the model folder, default ./models/smol360 or $SMOL360
-    --taps L,L     which layers to read at, default 1,5,9,13,17,21,25,28,31
-    --show N       how many words per reading, default 4
+    --taps L,L     depths to rank at, default 1,5,9,13,17,21,25,28,31
+    --pool N       candidates kept per word, default 14
 
 Only adds. Replies, fields, neighbourhoods, axes and attention are untouched,
 so the branch files keep lining up with the answers they grew out of.
@@ -55,7 +55,9 @@ def _arg(flag, default):
 M = _arg("--model", os.environ.get("SMOL360", "models/smol360"))
 SEEDS = _arg("--seeds", "build/into-the-network/seeds.js")
 TAPS = [int(x) for x in _arg("--taps", "1,5,9,13,17,21,25,28,31").split(",")]
-SHOW = int(_arg("--show", "4"))
+POOL = int(_arg("--pool", "14"))
+HALF = POOL // 2
+TRY = 26                      # candidates per half put through substitution
 SYSTEM = "You are a helpful assistant."
 KVH, HD = 5, 64
 
@@ -63,9 +65,6 @@ if not os.path.isdir(M):
     raise SystemExit("no model folder at %r. Pass --model PATH, or set SMOL360." % M)
 
 tok = Tokenizer.from_file(os.path.join(M, "tokenizer.json"))
-
-# The running residual comes back as output_3 of each layer's input norm: the
-# skip plus whatever the previous layer wrote into it.
 TAP = "/model/layers.%d/input_layernorm/output_3"
 m = onnx.load(os.path.join(M, "onnx", "model_q4f16.onnx"))
 emb = fnw = None
@@ -76,7 +75,7 @@ for init in m.graph.initializer:
         fnw = numpy_helper.to_array(init).astype(np.float32)
 if emb is None:
     raise SystemExit("no vocabulary-sized tensor in the graph; wrong model?")
-EMU = emb.mean(0)
+embn = emb / np.maximum(np.linalg.norm(emb, axis=1, keepdims=True), 1e-9)
 for L in TAPS:
     m.graph.output.append(
         helper.make_tensor_value_info(TAP % L, TensorProto.FLOAT16, None))
@@ -86,109 +85,155 @@ sess = ort.InferenceSession(m.SerializeToString(), so,
 OUT = [o.name for o in sess.get_outputs()]
 NL = sum(1 for i in sess.get_inputs() if i.name.endswith(".key"))
 
-u = lambda v: v / max(float(np.linalg.norm(v)), 1e-9)
+GM = chr(0x120)
+REAL = set(top_n_list("en", 40000))
+OKW = re.compile(r"^[a-z][a-z'-]{2,}$")
+VOC = tok.get_vocab()
+BY = {i: w for w, i in VOC.items()}
+WORD_IDS = np.array(sorted(i for w, i in VOC.items()
+                           if w.startswith(GM) and OKW.match(w[1:]) and w[1:] in REAL))
+WORDS = [BY[int(i)][1:] for i in WORD_IDS]
 
 
-def states(text):
-    prompt = ("<|im_start|>system\n" + SYSTEM + "<|im_end|>\n"
-              "<|im_start|>user\n" + text + "<|im_end|>\n<|im_start|>assistant\n")
-    ids = tok.encode(prompt, add_special_tokens=False).ids
+def fwd(ids):
     S = len(ids)
-    toks = [tok.decode([i], skip_special_tokens=False) for i in ids]
     past = {f"past_key_values.{i}.{k}": np.zeros((1, KVH, 0, HD), np.float16)
             for i in range(NL) for k in ("key", "value")}
-    res = sess.run(None, {"input_ids": np.array([ids], np.int64),
-                          "attention_mask": np.ones((1, S), np.int64),
-                          "position_ids": np.arange(S, dtype=np.int64)[None],
-                          **past})
-    return toks, [res[OUT.index(TAP % L)].astype(np.float32)[0] for L in TAPS]
+    return sess.run(None, {"input_ids": np.array([ids], np.int64),
+                           "attention_mask": np.ones((1, S), np.int64),
+                           "position_ids": np.arange(S, dtype=np.int64)[None],
+                           **past})
 
 
-def find(toks, w):
-    hit = [i for i, t in enumerate(toks) if t.strip().lower() == w.lower()]
-    if hit:
-        return hit[-1]
-    hit = [i for i, t in enumerate(toks)
-           if len(t.strip()) > 1 and w.lower().startswith(t.strip().lower())]
-    return hit[-1] if hit else None
+def wrap(text):
+    return ("<|im_start|>system\n" + SYSTEM + "<|im_end|>\n"
+            "<|im_start|>user\n" + text + "<|im_end|>\n<|im_start|>assistant\n")
 
 
-GMARK = chr(0x120)
-STANDALONE = re.compile(r"^[a-z][a-z'-]{2,}$")
-REAL = set(top_n_list("en", 40000))
-# Words that stand on their own, the same filter the neighbourhoods use. The
-# unfiltered reading is largely sub-word debris and punctuation, which is an
-# honest answer to "what comes next" and a useless one to "what is this word
-# now about".
-_V = tok.get_vocab()
-LENS_IDS = np.array(sorted(i for w, i in _V.items()
-                           if w.startswith(GMARK) and STANDALONE.match(w[1:])
-                           and w[1:] in REAL))
-_BY = {i: w[1:] for w, i in _V.items()}
-LENS_W = [_BY[int(i)] for i in LENS_IDS]
-
-
-def read(h, mu, skip=()):
-    """The model's own output layer, applied at a depth it was not trained for.
-       Legible at the ends of the stack and mush in the middle, which is why
-       only the ends are recorded."""
-    x = h - mu
-    x = x / np.sqrt((x * x).mean() + 1e-5)
-    if fnw is not None:
-        x = x * fnw
-    z = (emb @ x)[LENS_IDS]
-    out, seen = [], {str(t).lower() for t in skip}
-    for j in np.argsort(-z):
-        w = LENS_W[int(j)]
+def dedupe(ws, seed, n):
+    out, seen = [], {seed.lower()}
+    for w in ws:
         k = w.lower()
-        # a word's own inflections say nothing the word does not already say
+        # a word's own inflections are not company, they are the same word
         if any(k.startswith(t) or t.startswith(k) for t in seen if len(t) > 2):
             continue
         seen.add(k); out.append(w)
-        if len(out) >= SHOW:
+        if len(out) >= n:
             break
     return out
 
 
+def dictionary_company(word, n):
+    ids = tok.encode(" " + word, add_special_tokens=False).ids
+    if not ids:
+        return []
+    v = emb[ids].mean(0); v /= max(np.linalg.norm(v), 1e-9)
+    s = embn[WORD_IDS] @ v
+    return dedupe([WORDS[int(j)] for j in np.argsort(-s)[:140]], word, n)
+
+
+def sentence_company(ids, pos, word, n):
+    """Who else could stand here, judged by the whole sentence rather than by
+       what comes before the slot. 'Why is the ___ blue?' has to see blue."""
+    # The words the sentence ALREADY leans toward go in first. Filling the
+    # shortlist with the word's own embedding neighbours and appending these
+    # meant the truncation threw every one of them away, and a pool with no
+    # contextual candidates in it can only ever re-rank the dictionary.
+    out = fwd(ids)
+    z = out[0][0, pos - 1]; z = z - z.max()
+    p = np.exp(z); p /= p.sum()
+    lead = []
+    for j in np.argsort(-p)[:600]:
+        w = BY[int(j)]
+        if w.startswith(GM) and OKW.match(w[1:]) and w[1:] in REAL:
+            lead.append(w[1:])
+        if len(lead) >= TRY:
+            break
+    v = emb[ids[pos]]; v = v / max(np.linalg.norm(v), 1e-9)
+    nearby = [WORDS[int(j)] for j in np.argsort(-(embn[WORD_IDS] @ v))[:200]]
+    shortlist = dedupe(lead + nearby, word, TRY)
+
+    scored = []
+    for w in shortlist:
+        cid = tok.encode(" " + w, add_special_tokens=False).ids
+        if len(cid) != 1:
+            continue
+        swap = ids[:pos] + cid + ids[pos + 1:]
+        o = fwd(swap)
+        lg = o[0][0]
+        # P(candidate and everything after it, given everything before):
+        # the slot's own token carries the evidence on the left, the rest
+        # carries the evidence on the right, and a word has to satisfy both.
+        # Scoring only the tail let bland words win by being easy to follow.
+        tot = 0.0
+        for t in range(pos - 1, len(swap) - 1):
+            row = lg[t]; mx = row.max()
+            tot += float(row[swap[t + 1]] - mx - np.log(np.exp(row - mx).sum()))
+        scored.append((tot / max(1, len(swap) - pos), w))
+    scored.sort(reverse=True)
+    return [w for _, w in scored[:n]]
+
+
+def rank(h, ids_):
+    x = h / np.sqrt((h * h).mean() + 1e-5)
+    if fnw is not None:
+        x = x * fnw
+    return emb[ids_] @ x
+
+
 def trace(text, words):
-    toksA, HA = states(text)
+    ids = tok.encode(wrap(text), add_special_tokens=False).ids
+    toks = [tok.decode([i], skip_special_tokens=False) for i in ids]
+    res = fwd(ids)
+    H = [res[OUT.index(TAP % L)].astype(np.float32)[0] for L in TAPS]
+
     out = []
     for w in words:
-        pa = find(toksA, w)
-        if pa is None:
+        hit = [i for i, t in enumerate(toks) if t.strip().lower() == w.lower()]
+        if not hit:
             continue
-        toksB, HB = states(w)          # the word with nothing around it
-        pb = find(toksB, w)
-        if pb is None:
+        pos = hit[-1]
+        A = dictionary_company(w, HALF)
+        B = [x for x in sentence_company(ids, pos, w, POOL - len(A)) if x not in A]
+        pool = dedupe(A + B, w, POOL)
+        if len(pool) < 6:
             continue
-        far, same = [], []
+        pid = []
+        keep = []
+        for c in pool:
+            cid = tok.encode(" " + c, add_special_tokens=False).ids
+            if cid:
+                pid.append(cid[0]); keep.append(c)
+        pid = np.array(pid)
+        rows = []
         for k in range(len(TAPS)):
-            a = u(HA[k][pa] - HA[k].mean(0))
-            b = u(HB[k][pb] - HB[k].mean(0))
-            same.append(round(float(a @ b), 4))
-            far.append(round(float(max(0.0, 1.0 - a @ b)), 4))
-        out.append({
-            "w": w,
-            "d": far,                                   # how far this sentence moved it
-            "cos": same,
-            "alone": read(HB[-1][pb], HB[-1].mean(0), [w]),
-            "here": read(HA[-1][pa], HA[-1].mean(0), [w]),
-        })
+            s = rank(H[k][pos], pid)
+            s = (s - s.min()) / max(1e-6, s.max() - s.min())
+            rows.append([round(float(v), 3) for v in s])
+        out.append({"w": w, "pool": keep,
+                    "from": [c in A for c in keep],     # dictionary company
+                    "at": rows})
     return out
 
 
 if __name__ == "__main__":
+    import time
     src = open(SEEDS, encoding="utf-8").read()
     head = src[:src.index("=") + 1]
     seeds = json.loads(src[src.index("=") + 1:].rstrip().rstrip(";"))
+    only = _arg("--only", "")
 
     for g in seeds:
-        words = [d["w"] for d in g["q"]]
-        g["ctx"] = {"taps": TAPS, "words": trace(g["prompt"], words)}
-        print("%-40s" % g["prompt"][:40], flush=True)
+        if only and only not in g["prompt"]:
+            continue
+        t0 = time.time()
+        g["ctx"] = {"taps": TAPS, "words": trace(g["prompt"], [d["w"] for d in g["q"]])}
+        print("%-40s %4.0fs" % (g["prompt"][:40], time.time() - t0), flush=True)
         for e in g["ctx"]["words"]:
-            print("   %-10s moved %.3f   alone: %-26s here: %s"
-                  % (e["w"], e["d"][-1], ", ".join(e["alone"]), ", ".join(e["here"])))
+            top = lambda k: ", ".join(
+                e["pool"][j] for j in sorted(range(len(e["pool"])),
+                                             key=lambda i: -e["at"][k][i])[:4])
+            print("   %-10s %-34s ->  %s" % (e["w"], top(0), top(len(TAPS) - 1)))
 
     with open(SEEDS, "w", encoding="utf-8") as f:
         f.write(head + json.dumps(seeds, separators=(",", ":")) + ";\n")

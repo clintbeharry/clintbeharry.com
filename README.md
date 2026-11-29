@@ -45,13 +45,23 @@ each word is watched becoming a different word, it compresses into a blinking
 cursor, and the reply writes itself into the thread with every word still
 carrying the field it came from.
 
-The fourth step is the one that measures the mechanism rather than the result.
-The embedding table gives every "bank" the same vector; what tells a river
-bank from a savings bank is what the layers do to it, and that happens in the
-residual stream rather than in the attention weights. So every word of the
-question is run twice, once in the question and once entirely on its own, and
-the gap drawn under it is how far the two have drifted apart, to scale. The
-control that makes it mean something, measured on this model:
+The fourth step is the one that measures the mechanism rather than the
+result. Step two puts each word inside its neighbourhood: the company it
+keeps in the embedding table, which is the company it keeps for everybody, in
+every sentence. The fourth step is what the layers do to that. "things"
+starts with stuff, matters, anything; it ends with food, ice, contents,
+because "fridge" and "cold" are in the sentence with it. The word does not
+move. Its company changes.
+
+Each word gets one pool of candidates, half its nearest neighbours in the
+embedding table and half the words that could stand in its place in this
+sentence, the second half scored by running the whole sentence with the
+candidate swapped in so the words to the right of the slot count as much as
+the words to the left. That one pool is then ranked at nine depths by reading
+the word's own vector through the model's own output layer. Nothing is
+interpolated: a word drawing closer drew closer.
+
+The control behind the claim, measured on this model:
 
     river bank vs savings bank    0.995 at layer 8  ->  0.620 at layer 32
     river bank vs river bank      1.000 at layer 8  ->  0.998 at layer 32
