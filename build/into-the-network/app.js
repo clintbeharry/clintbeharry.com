@@ -178,14 +178,14 @@ async function ask(text){
       const m = await provider(msg => { if(my === token) note.textContent = "Getting the model, " + msg + "."; });
       if(my !== token) return;
       note.textContent = "Reading your question.";
-      const { q } = await m.associate(text);
+      const { q, ctx } = await m.associate(text);
       if(my !== token) return;
       const steps = await m.generate(text, undefined, (st, all) => {
         if(my === token) note.textContent = "Writing the answer, " + all.length + " words so far.";
       });
       if(my !== token) return;
       if(!steps.length) throw new Error("the model stopped before saying anything");
-      G = { prompt: text, q, emerge: m.concepts(steps, q.map(x => x.w)),
+      G = { prompt: text, q, ctx, emerge: m.concepts(steps, q.map(x => x.w)),
             reply: m.toReply(steps), said: m.sayWhat(steps), live: true };
     }catch(e){
       if(my !== token) return;

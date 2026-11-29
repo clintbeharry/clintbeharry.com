@@ -715,81 +715,96 @@ async function play(data){
     if(me!==run) return;
   }
 
-  /* ---------- 4 · what the thirty-two layers are looking at ----------
-     The one beat here that is a measurement of the mechanism rather than of
-     the result. The attention in this export is fused into a single op per
-     layer, so there is no softmax tensor to read, but the op takes its
-     post-rotary Q as a named tensor and hands its K back as part of the KV
-     cache. capture-attn.py adds the Q tensors as graph outputs and does the
-     matmul and the softmax itself, so these are the model's real attention
-     weights and not a stand-in for them.
+  /* ---------- 4 · the same word, in your sentence ----------
+     The step that was missing, and the one the whole piece turns on. The
+     embedding table in step two gives every "bank" the same vector; what
+     tells a river bank from a savings bank is what the layers do to it. That
+     happens in the residual stream, not in the attention weights: the weights
+     say where a position reads FROM, and the meaning changes in what the
+     reading writes INTO. An earlier version of this step drew the weights,
+     and it was right that it looked repetitive, because it was filming the
+     pipes and waiting for the water to change colour.
 
-     They are also not what anybody expects, which is why they are worth
-     showing. Most of the mass in the later layers lands on the very first
-     token and on the line breaks of the chat template nobody sees. That is
-     the attention sink: a head with nothing to contribute still has to put
-     its softmax somewhere. Only in the middle of the stack does the question
-     itself get read. A tidy heatmap over the content words would have been a
-     story rather than a measurement. */
-  if(G.attn&&G.attn.at&&G.attn.at.length){
+     So this is the stream. capture-ctx.py runs every word of the question
+     twice, once in the question and once entirely on its own, and measures
+     how far apart the two vectors have drifted at nine depths. The gap below
+     each word IS that measurement, to scale. The control that makes it mean
+     something, on this model:
+
+       river bank vs savings bank   0.995 at layer 8  ->  0.620 at layer 32
+       river bank vs river bank     1.000 at layer 8  ->  0.998 at layer 32
+
+     Changing the words around a word leaves it where it was. Changing its
+     meaning moves it, and nearly all the moving happens in the last quarter
+     of the stack. One word for three quarters of the model, two words by the
+     end. */
+  if(G.ctx&&G.ctx.words&&G.ctx.words.length){
     $("step").textContent="4 / 6";
-    const A=G.attn, T=A.toks.length;
+    const C=G.ctx, W=C.words, N=W.length, TAPS=C.taps;
     const keepN=NODES.slice(), keepE=EDGES.slice();
     const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
     NODES.length=0; EDGES.length=0; BOXR=[1e9,1e9,1e9];
     setAcc(CLAY,CLAYC);
 
-    const show=t=>t==="\n"?"\u23ce":t;
-    /* the prompt as the model receives it, in reading order, wrapped the way
-       it has to be to fit: the scaffolding included, because half of what
-       follows lands on it */
-    const PER=Math.max(6,Math.min(T,Math.round(Math.sqrt(T*(VW/VH)*2.4))));
-    const ROWS=Math.ceil(T/PER);
-    const SPX=Math.min(2*RX*.94/PER,112), SPY=Math.min(54,RY*.5/Math.max(1,ROWS-1)+30);
-    const TOPY=(ROWS-1)*SPY*.5+RY*.22;
-    const tn=A.toks.map((t,i)=>{
-      const r=Math.floor(i/PER), c=i%PER, wide=Math.min(PER,T-r*PER);
-      const n=mkNode(show(t),(c-(wide-1)/2)*SPX,TOPY-r*SPY,0,0);
-      n.size=.80; n.dr=0; n.am=0;
-      /* the question's own tokens in ink, the template in mono, so where
-         your words sit inside the scaffolding is visible at a glance */
-      n.mono=!(i>=A.ask[0]&&i<A.ask[1]);
-      return n;
-    });
-    /* the position the next word is about to come from: every layer reads
-       back to here, and only backwards, which is the whole of causality */
-    const BOT=TOPY-(ROWS-1)*SPY-Math.max(64,RY*.34);
-    const now=mkNode("\u2502",0,BOT,0,0);
-    now.size=1.15; now.dr=0; now.am=0; now.fixed=1; now.warm=1; now.mono=1;
-    const beams=tn.map(n=>mkEdge(now,n,GREY,0,.3));
+    /* rows of even length: five and one looks like a mistake, three and
+       three looks like a sentence that wrapped */
+    const FIT=Math.max(2,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*2.0))));
+    const ROWS=Math.ceil(N/FIT), PER=Math.ceil(N/ROWS);
+    const SPX=Math.min(2*RX*.92/PER,150);
+    const DROP=Math.min(250,RY*.92);     /* what a displacement of 1.0 would be */
+    const ROWG2=DROP*.62+54;
+    const TOP=(ROWS-1)*ROWG2*.5+RY*.10;
+    const seatOf=i=>{ const r=Math.floor(i/PER), c=i%PER,
+        wide=Math.min(PER,N-r*PER);
+      return [(c-(wide-1)/2)*SPX, TOP-r*ROWG2]; };
 
-    /* framed on what is actually there, top label to convergence, rather
-       than on the box that is not being drawn */
-    CAMA=0; CAMB=0; CAMY=(TOPY+BOT)/2;
+    const live=[], ghost=[], thread=[];
+    W.forEach((e,i)=>{
+      const [x,y]=seatOf(i);
+      const a=mkNode(e.w,x,y,0,0); a.size=1.05; a.dr=0; a.am=0; a.fixed=1; a.warm=1;
+      /* the same word with nothing around it: it starts exactly behind the
+         one in the sentence, because at layer zero it IS the same vector */
+      const g=mkNode(e.w,x,y,0,0); g.size=.84; g.dr=0; g.am=0; g.mono=1;
+      live.push(a); ghost.push(g); thread.push(mkEdge(a,g,GREY,0,.3));
+    });
+
+    CAMA=0; CAMB=0; CAMY=(TOP+(TOP-(ROWS-1)*ROWG2-DROP))/2;
     LOOK=V3(0,CAMY,0);
-    CAMR=fitCam((PER-1)*SPX*.5+96,(TOPY-BOT)/2+30,1.07,0);
-    const NAME=L=>{
-      const top=L.a.map((v,i)=>[v,i]).sort((x,y)=>y[0]-x[0]).slice(0,3);
-      return "layer "+(L.l+1)+" of 32 looks at "
-        +top.map(([v,i])=>show(A.toks[i]).trim()+" "+(v*100).toFixed(0)+"%").join(", ");
-    };
-    const IN=640, HOLD=1250;
-    for(let k=0;k<A.at.length;k++){
-      const L=A.at[k], pv=k?A.at[k-1]:null, mx=Math.max.apply(null,L.a);
-      hud(NAME(L));
-      await clock(IN+HOLD+(k?0:260),(_,t)=>{
-        const f=io(seg(t,0,IN)), on=io(seg(t,0,340));
-        tn.forEach((n,i)=>{
-          const g=Math.sqrt(lerp(pv?pv.a[i]:0,L.a[i],f)/mx);
-          n.op=on*(.20+g*.80); n.warm=g*g; n.size=.76+g*.44;
+    CAMR=fitCam((PER-1)*SPX*.5+96,((ROWS-1)*ROWG2+DROP)/2+46,1.08,0);
+
+    const far=k=>{ let b=0,bi=0;
+      W.forEach((e,i)=>{ if(e.d[k]>b){b=e.d[k];bi=i;} }); return [bi,b]; };
+    const IN=560, HOLD=820;
+    for(let k=0;k<TAPS.length;k++){
+      const L=TAPS[k], pv=k?k-1:null, [bi,bd]=far(k);
+      /* a question typed in the browser is measured at the output rather
+         than through the stream, so it gets one reading and says so */
+      hud((C.live ? "at the output, after all 32 layers \u00b7 "
+                  : "layer "+(L+1)+" of 32 \u00b7 ")
+        + (bd<.06 ? "every word still means what it meant"
+                  : "\u201c"+W[bi].w+"\u201d has moved furthest from its own meaning"));
+      await clock(IN+HOLD,(_,t)=>{
+        const f=io(seg(t,0,IN)), on=io(seg(t,0,300));
+        W.forEach((e,i)=>{
+          const d=lerp(pv===null?0:e.d[pv],e.d[k],f);
+          const [x,y]=seatOf(i);
+          ghost[i].h.set(x,y-d*DROP,0);
+          ghost[i].op=on*(.26+(1-cl(d*2))*.30);
+          live[i].op=on; live[i].warm=cl(d*2.4);
+          live[i].size=1.02+cl(d*2.4)*.26;
+          thread[i].op=on*cl(d*5)*.7;
+          thread[i].w=.2+cl(d*2.4)*.9;
+          thread[i].col.setHex(d>.3?CLAY:GREY);
         });
-        beams.forEach((e,i)=>{
-          const g=Math.sqrt(lerp(pv?pv.a[i]:0,L.a[i],f)/mx);
-          e.op=on*(.06+g*.88); e.w=.20+g*1.55;
-          e.col.setHex(g>.52?CLAY:GREY);
-        });
-        now.op=on;
       });
+      if(me!==run) return;
+    }
+    /* and what the furthest one has become, in the model's own words */
+    {
+      const [bi]=far(TAPS.length-1), e=W[bi];
+      hud("\u201c"+e.w+"\u201d alone expects "+e.alone.slice(0,3).join(", ")
+          +" \u00b7 here it expects "+e.here.slice(0,3).join(", "));
+      await clock(2100,()=>{});
       if(me!==run) return;
     }
     const was=NODES.map(n=>n.op), wase=EDGES.map(e=>e.op);

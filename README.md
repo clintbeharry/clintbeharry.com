@@ -41,15 +41,31 @@ real reply, so the influence shown is causal rather than correlational.
 A six-step sequence taking a question all the way through: the words arrive
 and are located in the embedding space, each reaches into its own
 neighbourhood, the cloud is re-read along four sets of principal components,
-the model's real attention weights show what each of thirty-two layers is
-looking at, it compresses into a blinking cursor, and the reply writes itself
-into the thread with every word still carrying the field it came from.
+each word is watched becoming a different word, it compresses into a blinking
+cursor, and the reply writes itself into the thread with every word still
+carrying the field it came from.
 
-The attention step is the one that measures the mechanism rather than the
-result, and it does not show what people expect. Most of the mass in the later
-layers lands on the very first token and on the line breaks of a chat template
-nobody sees. That is the attention sink, and only in the middle of the stack
-does the question itself get read.
+The fourth step is the one that measures the mechanism rather than the result.
+The embedding table gives every "bank" the same vector; what tells a river
+bank from a savings bank is what the layers do to it, and that happens in the
+residual stream rather than in the attention weights. So every word of the
+question is run twice, once in the question and once entirely on its own, and
+the gap drawn under it is how far the two have drifted apart, to scale. The
+control that makes it mean something, measured on this model:
+
+    river bank vs savings bank    0.995 at layer 8  ->  0.620 at layer 32
+    river bank vs river bank      1.000 at layer 8  ->  0.998 at layer 32
+    bat (animal) vs bat (cricket) 0.997             ->  0.738
+    bat (animal) vs bat (animal)  1.000             ->  0.999
+
+Changing the words around a word leaves it where it was. Changing its meaning
+moves it, and nearly all the moving happens in the last quarter of the stack.
+
+`capture-attn.py` is still here and still works: it gets the model's real
+attention weights out of a graph that fuses them, and finds that most of the
+mass in the later layers lands on the first token and on the line breaks of a
+chat template nobody sees. That is the attention sink. It is a good finding
+and a different argument, so it is not in the sequence.
 
 The finished answer stays explorable. Dragging along it swells the words back
 open around your finger, restoring the alternatives and their percentages.
@@ -88,7 +104,7 @@ are devices for legibility and are named as such on the page.
 ```
 python build/capture-seeds.py    --model <a local SmolLM2 export> "Your question?"
 python build/capture-axes.py     --model <a local SmolLM2 export>
-python build/capture-attn.py     --model <a local SmolLM2 export>
+python build/capture-ctx.py      --model <a local SmolLM2 export>
 python build/capture-branches.py --model <a local SmolLM2 export>
 python build/build-into-the-network.py
 ```
