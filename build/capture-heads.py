@@ -25,18 +25,18 @@ What this writes, per question:
     heads: {views: [{l, h, share, mass, top: [[token, share], ...]}, ...],
             ax:    {word: [x,y,z, x,y,z]}}
 
-Two views, one head from the bottom of the stack and one from the top, and
-each word's position in both. The engine reads `heads` where it used to read
-`axes`, and falls back to `axes` for a question typed in the browser.
+Three views, one head from the bottom of the stack, one from the middle and
+one from the top, and each word's position in all three. The engine reads
+`heads` where it used to read `axes`, and falls back to `axes` for a question
+typed in the browser.
 
 How a head gets picked. The prompt is run once and every head's attention row
 at the last position is computed, exactly as capture-attn.py does it. Most of
 that mass is the attention sink: the first token, which is where a head with
 nothing to say puts its softmax. A head is scored on what it puts on the
-QUESTION'S OWN words instead, and the best scoring head in the bottom third of
-the stack and the best in the top third are the two shown. Both are therefore
-heads doing demonstrable work on this sentence rather than heads chosen to
-make a nice picture.
+QUESTION'S OWN words instead, and the best scoring head in each of three
+bands of the stack is shown. All three are therefore heads doing demonstrable
+work on this sentence rather than heads chosen to make a nice picture.
 
 How a word gets positioned. Every word in the cloud is run through the model
 on its own and its key vector at the chosen layer is read straight out of the
@@ -84,8 +84,12 @@ ONLY = _arg("--only", "")
 SYSTEM = "You are a helpful assistant."
 NH, KVH, HD, SCALE = 15, 5, 64, 0.125        # straight off the op's attributes
 NL_TOTAL = 32
-EARLY = range(2, 11)                          # bottom third, skipping layer 0-1
-LATE = range(21, 32)                          # top third
+# One band per round of the sequence. The model alternates between holding a
+# representation and reading across positions thirty-two times; the page shows
+# three of those rounds, one from the bottom of the stack, one from the middle
+# and one from the top, so what changes between them is depth rather than
+# decoration.
+BANDS = [range(2, 10), range(12, 20), range(22, 32)]
 WORDY = re.compile(r"^[A-Za-z][A-Za-z'-]{1,}$")
 
 if not os.path.isdir(M):
@@ -93,7 +97,7 @@ if not os.path.isdir(M):
 
 tok = Tokenizer.from_file(os.path.join(M, "tokenizer.json"))
 QNAME = "/model/layers.%d/attn/q_rotary/RotaryEmbedding/output_0"
-CAND = list(EARLY) + list(LATE)
+CAND = sorted({L for b in BANDS for L in b})
 
 print("loading the graph and adding %d query tensors as outputs" % len(CAND), flush=True)
 m = onnx.load(os.path.join(M, "onnx", "model_q4f16.onnx"))
@@ -150,9 +154,8 @@ def pick_heads(text):
             scored.append({"l": L, "h": h, "mass": mass,
                            "top": [[toks[j].strip(), float(row[j])] for j in top
                                    if row[j] > 0.008]})
-    best_e = max((s for s in scored if s["l"] in EARLY), key=lambda s: s["mass"])
-    best_l = max((s for s in scored if s["l"] in LATE), key=lambda s: s["mass"])
-    return [best_e, best_l]
+    return [max((s for s in scored if s["l"] in b), key=lambda s: s["mass"])
+            for b in BANDS]
 
 
 def cloud_words(g):
@@ -220,11 +223,11 @@ if __name__ == "__main__":
         if ONLY and ONLY not in g["prompt"]: continue
         t0 = time.time()
         views = pick_heads(g["prompt"])
-        print("%-40s  layer %2d head %2d (%.0f%% on the question) · "
-              "layer %2d head %2d (%.0f%%)"
-              % (g["prompt"][:40], views[0]["l"], views[0]["h"],
-                 views[0]["mass"] * 100, views[1]["l"], views[1]["h"],
-                 views[1]["mass"] * 100), flush=True)
+        print("%-38s %s" % (g["prompt"][:38],
+              " \u00b7 ".join("L%-2d H%-2d %.0f%% %s" % (v["l"], v["h"],
+                              v["mass"] * 100,
+                              v["top"][0][0] if v["top"] else "(template)")
+                          for v in views)), flush=True)
 
         words = cloud_words(g)
         layers = sorted({v["l"] for v in views})

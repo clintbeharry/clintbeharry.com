@@ -203,28 +203,64 @@ def areas(pid, k=3):
     return [int(v) for v in lab], k
 
 
-def pull(ids, pos, pid, other, H_last_full):
-    """Which other word of the sentence is doing this one's disambiguation.
-       Take that word out, run the sentence again, and see how far this word's
-       company falls back. River is what makes bank about water, and this is
-       the measurement that says so."""
+NEUTRAL = [" it", " the", " this"]
+
+
+def pull(ids, pos, pid, pool, other, H_last_full):
+    """Which other word of the sentence is doing this one's disambiguation,
+       and which company word it is doing it through.
+
+       The other word is REPLACED, not removed. Removing it was the first
+       attempt and it gave the same answer every time: the word before this
+       one. Of course it did. Deleting a token shortens the sentence and
+       slides every token after it one place to the left, so the measurement
+       was dominated by the hole rather than by the meaning, and the result
+       was a chain of each word pointing at its neighbour. Swapping in a
+       neutral word of the same token length keeps every position where it
+       was, and what is left to measure is the word itself. Three different
+       neutral words, averaged, so the answer is not about whichever one was
+       picked.
+
+       The scores are scaled against the strongest in the whole question
+       rather than per word, so they can be compared: a word whose company
+       nothing much decides keeps a low number instead of being promoted to
+       1.0 for having a strongest influence of its own.
+
+       The second half is what makes the thread drawable rather than merely
+       true. The ablation produces a score per candidate; subtracting it from
+       the intact one gives a drop per candidate, and the candidate that
+       falls the furthest is the bridge: the company word this other word,
+       and not the dictionary, is responsible for putting there. "fridge"
+       does not influence "cold" in the abstract, it holds "inside" in the
+       company of "cold", and taking the fridge out is what shows that. One
+       arrow with a word on it beats a mesh of threads."""
     base = rank(H_last_full, pid)
     base = (base - base.mean()) / max(float(base.std()), 1e-6)
+    subs = [tok.encode(n, add_special_tokens=False).ids[:1] for n in NEUTRAL]
+    subs = [x for x in subs if x]
     out = []
     for (cpos, cw, clen) in other:
-        cut = ids[:cpos] + ids[cpos + clen:]
-        npos = pos - clen if cpos < pos else pos
-        if npos < 1 or npos >= len(cut):
+        ds, drops = [], []
+        for sub in subs:
+            alt = ids[:cpos] + sub * clen + ids[cpos + clen:]
+            if len(alt) != len(ids):
+                continue
+            res = fwd(alt)
+            h = res[OUT.index(TAP % TAPS[-1])].astype(np.float32)[0][pos]
+            v = rank(h, pid)
+            v = (v - v.mean()) / max(float(v.std()), 1e-6)
+            ds.append(1.0 - float(base @ v) / max(1, len(pid)))
+            drops.append(base - v)
+        if not ds:
             continue
-        res = fwd(cut)
-        h = res[OUT.index(TAP % TAPS[-1])].astype(np.float32)[0][npos]
-        v = rank(h, pid)
-        v = (v - v.mean()) / max(float(v.std()), 1e-6)
-        d = 1.0 - float(base @ v) / max(1, len(pid))
-        out.append([cw, max(0.0, d)])
+        drop = np.mean(drops, 0)
+        j = int(np.argmax(drop))
+        out.append([cw, max(0.0, float(np.mean(ds))), pool[j], float(drop[j])])
     if out:
-        mx = max(v for _, v in out) or 1.0
-        out = [[w, round(v / mx, 3)] for w, v in out]
+        mx = max(max(r[1] for r in out), 1e-6)
+        dx = max(max(r[3] for r in out), 1e-6)
+        out = [[w, round(v / mx, 3), b, round(max(0.0, dr) / dx, 3)]
+               for w, v, b, dr in out]
     return out
 
 
@@ -275,7 +311,7 @@ def trace(text, words):
         out.append({"w": w, "pool": keep,
                     "from": [c in A for c in keep],     # dictionary company
                     "grp": grp, "ng": ng,
-                    "pull": pull(ids, pos, pid, spots, H[-1][pos]),
+                    "pull": pull(ids, pos, pid, keep, spots, H[-1][pos]),
                     "at": rows})
     return out
 

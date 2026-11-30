@@ -48,6 +48,11 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     w.appendChild(mark);
     t.appendChild(w);
+    /* The control is one element handed from turn to turn, the way the
+       caption is: there is only ever one sequence running, so there is only
+       ever one thing to pause. */
+    const pz = $("pause");
+    if(pz) claim(pz, w);
     const h = $("hud");
     if(h){ claim(h, w); h.textContent = ""; }
   }
@@ -232,6 +237,35 @@ async function ask(text){
 let answering = null;
 window.onCursor = () => { if(answering) answering.classList.add("answering"); };
 
+/* One listener, on the one control, set once. It drives the engine's flag and
+   its own glyph, and the engine reads the same flag back when a run starts so
+   a replay never begins paused. */
+function pauseUI(){
+  const b = $("pause");
+  if(!b) return;
+  const on = !!(window.isPaused && window.isPaused());
+  b.dataset.p = on ? "1" : "0";
+  b.setAttribute("aria-label", on ? "Play" : "Pause");
+}
+window.pauseUI = pauseUI;
+(function(){
+  const b = $("pause");
+  if(!b) return;
+  b.onclick = () => {
+    if(window.setPaused) window.setPaused(!(window.isPaused && window.isPaused()));
+    pauseUI();
+  };
+  pauseUI();
+})();
+/* Space is what every player in the world uses, so it works here too, except
+   while someone is typing their own question into the composer. */
+addEventListener("keydown", e => {
+  if(e.code !== "Space" || e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+  const b = $("pause");
+  if(!b || !b.offsetParent) return;
+  e.preventDefault(); b.onclick();
+});
+
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
@@ -303,7 +337,18 @@ const wobble = w => {
 };
 const REST_GAP = 4, REST_ROW = 11;   /* these two match --gap and --row */
 const MAX_CH = 13;      /* a long one is clipped so it cannot shove the line apart */
-const pause = ms => new Promise(r => setTimeout(r, ms));
+/* Not a setTimeout. The reply is written by a chain of these, and a pause
+   that stopped the canvas but let the words carry on writing themselves
+   would be a pause of half the page. This one spends real time only while
+   the sequence is running, so one button holds everything. */
+const pause = ms => new Promise(r => {
+  let left = ms, last = performance.now();
+  (function tick(t){
+    const dt = t - last; last = t;
+    if(!(window.isPaused && window.isPaused())) left -= dt;
+    left <= 0 ? r() : requestAnimationFrame(tick);
+  })(last);
+});
 const share = p => p >= .995 ? (Math.floor(p * 1000) / 10).toFixed(1) + "%"
                : p >= .1   ? (p * 100).toFixed(0) + "%"
                : p >= .001 ? (p * 100).toFixed(1) + "%"

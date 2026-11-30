@@ -68,9 +68,26 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .think b:nth-child(3){animation-delay:.34s}
 @keyframes thinkpulse{0%,72%,100%{opacity:.26;transform:scale(.78)}
                       34%{opacity:1;transform:scale(1)}}
-/* once there is a cursor, the page is answering rather than working out what
-   to answer, so the mark hands over to it */
-.turn.bot.answering .think{opacity:0}
+/* The mark stays up until the answer is finished, not until the cursor
+   appears. Sampling from forty-nine thousand candidates is the model working
+   as much as anything before it was, and the page went quiet for it. */
+.turn.bot.spoken .think{opacity:0}
+
+/* Pause, beside the mark. The sequence is twenty-three seconds of things
+   worth looking at and no way to stop on any of them, which is a poor deal
+   for someone who wants to read a caption or find out what a word is doing.
+   It sits with the mark because that is where the page says what it is
+   doing, and stopping it is a kind of saying. */
+.pz{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
+  margin:3px 0 0;width:13px;height:13px;flex:0 0 auto;cursor:pointer;
+  color:var(--clay);opacity:.5;transition:opacity .2s ease}
+.pz:hover,.pz:focus-visible{opacity:1}
+.pz svg{display:block;width:13px;height:13px;fill:currentColor}
+.pz .pl{display:none}
+.pz[data-p="1"]{opacity:1}
+.pz[data-p="1"] .ps{display:none}
+.pz[data-p="1"] .pl{display:block}
+.turn.bot.spoken .pz{opacity:0;pointer-events:none}
 
 /* What the machine is doing, with a pulse travelling along it so the line
    itself reads as work in progress. */
@@ -427,7 +444,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <canvas id="ov"></canvas>
     <div class="hud" id="hud"></div>
   </div>
-  <span id="step"></span><span id="note"></span><button id="pause"></button>
+  <button class="pz" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+    <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
+                  <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
+    <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
+  </svg></button>
+  <span id="step"></span><span id="note"></span>
 </div>
 
 <script>

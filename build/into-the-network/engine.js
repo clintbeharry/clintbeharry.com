@@ -380,7 +380,8 @@ function buildCloud(){
   /* a word belongs to a view only where that view can say something true
      about it: the reply's own concepts have no source word and no measured
      direction, so they sit out those two */
-  recs.forEach(r=>r.vis=[r.role!==2,true,r.role!==2,true]);
+  /* which roles show in which arrangement, padded to however many there are */
+  recs.forEach(r=>r.vis=[r.role!==2,true,r.role!==2,true,true,true]);
 
   const ang=r=>r.xy?Math.atan2(r.xy[1],r.xy[0]):r.h3[0]*6.283;
   const fib=(i,n,rad)=>{const u=(i+.5)/n,ph=Math.acos(1-2*u),th=i*2.39996;
@@ -429,11 +430,13 @@ function buildCloud(){
                 Math.sin(th)*rad*RZ); },
     r=>fib(r.ord,r.ordN,[.24,.64,.98][r.role])
   ];
-  /* Two arrangements, not four. The step was carrying more of the story
-     than it is worth: the first three components hold four times what the
-     next three do, and the two after that are mostly noise being rearranged.
-     The colour still goes all the way round, now over two passes. */
-  const LAYOUTS=GUESS.slice(0,2).map((g,t)=>{ const real=onAxes(t);
+  /* One arrangement per head the recording carries, which is three: one from
+     the bottom of the stack, one from the middle, one from the top. Two was
+     too short to feel like a stack being climbed, and four was two views of
+     noise back when the views were components of the whole space rather than
+     heads. The colour wheel stretches over however many there are. */
+  const NV=HD_?(G.heads.views.length):2;
+  const LAYOUTS=GUESS.slice(0,NV).map((g,t)=>{ const real=onAxes(t);
     return r=>real(r)||g(r); });
   const K=LAYOUTS.length;
   lay=recs.map(r=>LAYOUTS.map(f=>f(r)));
@@ -483,7 +486,7 @@ async function play(data){
   NQ=G.q.length;
   note();
   const me=++run;
-  paused=false; $("pause").textContent="Pause";
+  paused=false; if(window.pauseUI) window.pauseUI();
   NODES.length=0; EDGES.length=0; HITS.length=0; LATE=null;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
   fitStage();
@@ -897,16 +900,92 @@ async function play(data){
     /* three families, three hues, far enough apart to tell apart and all at
        clay's own weight so none of them shouts */
     const AREA_H=[15,196,128];
-    /* and the threads the rest of the sentence pulls on: measured by taking
-       each other word out of the sentence and seeing how far this one's
-       company falls back toward the dictionary */
+    /* The threads the rest of the sentence pulls on, measured by taking each
+       other word out of the sentence and seeing how far this one's company
+       falls back toward the dictionary.
+
+       This used to draw a line for every pair above a threshold, which on a
+       seven word question is a line between almost everything, and a mesh
+       says only that everything is connected, which nobody doubted. Two
+       things fix it. Each word keeps ONE thread, from whichever other word
+       is doing the most of its disambiguation, so there are as many threads
+       as there are words and each one is a claim. And the thread goes
+       THROUGH the company word it is responsible for, which the capture now
+       measures: taking "fridge" out of the sentence drops "contents" further
+       than anything else in the company of "things", so the thread from
+       fridge to things is drawn through the word "contents", already sitting
+       in the ring with its name on it. The picture stops saying "these words
+       are related" and starts saying what the relation is. */
+    /* Two filters on what gets a thread, and both are about not drawing a
+       measurement artefact.
+
+       The first: the influencer has to be carrying meaning. The ablation
+       swaps a word for a neutral one, and swapping out "How" or "does"
+       leaves a sentence that is no longer a sentence, so everything in it
+       moves and the function words come back as the biggest influence on
+       everything. That is grammar being broken, not meaning being supplied,
+       and it is the reason a closed-class list is worth having here even
+       though lists are usually a smell.
+
+       The second: a bridge the SENTENCE put there beats one the dictionary
+       had anyway, because "fridge" holding "store" in the company of "keep"
+       is a thing worth drawing and "sky" holding "orange" in the company of
+       "blue" is mostly what blue means already. Preferred, not required: on
+       three of the five questions requiring it left nothing on screen, and
+       a weaker true thread beats an empty picture. */
+    const STOP=new Set(("a an the this that these those is are was were be been am "
+      +"do does did doing done of to in on at for from with by and or but if then "
+      +"so as how what why when where who whom whose which you your yours it its "
+      +"i me my we our they them their he him his she her not no yes there here "
+      +"can could will would shall should may might must have has had").split(" "));
     const byW=new Map(W.map((e,i)=>[e.w,i]));
     const helps=[];
-    W.forEach((e,i)=>(e.pull||[]).forEach(([cw,v])=>{
-      const j=byW.get(cw);
-      if(j!==undefined && j!==i && v>.62)
-        helps.push({ e:mkEdge(mid[j],mid[i],CLAY,0,.4), v:v });
-    }));
+    W.forEach((e,i)=>{
+      let best=null;
+      (e.pull||[]).forEach(([cw,v,bw,bd])=>{
+        const j=byW.get(cw);
+        if(j===undefined||j===i||v<.45) return;
+        if(STOP.has(cw.toLowerCase())) return;
+        const q=e.pool.indexOf(bw);
+        if(q<0) return;                        /* trimmed off this screen's ring */
+        const sc=v*(e.from[q]?.55:1);          /* the dictionary had it already */
+        if(!best||sc>best.sc) best={j:j,v:v,sc:sc,bw:bw,bd:(bd===undefined?1:bd)};
+      });
+      if(!best) return;
+      const k=e.pool.indexOf(best.bw);
+      /* through the bridge where the bridge is on screen, and straight to
+         the word where this screen's shorter ring trimmed it away */
+      helps.push(k>=0
+        ? { v:best.v, from:best.j, to:i, via:ring[i][k],
+            e:mkEdge(mid[best.j],ring[i][k],CLAY,0,.4),
+            e2:mkEdge(ring[i][k],mid[i],CLAY,0,.4) }
+        : { v:best.v, from:best.j, to:i, via:null,
+            e:mkEdge(mid[best.j],mid[i],CLAY,0,.4), e2:null });
+    });
+    /* And one word is usually doing most of it. On the fridge question
+       "fridge" is what holds "remain" in the company of keep, "contents" in
+       the company of things and "inside" in the company of cold: three of
+       the threads leave from it. It grows, comes forward and leans into the
+       words it is holding, so the picture has a subject. Nothing is
+       nominated by hand; it is whichever word the ablations point at. */
+    /* What comes out is usually a chain rather than a star: on the fridge
+       question "fridge" decides the company of "keep", which decides the
+       company of "things", which decides the company of "cold". The hub is
+       the head of that chain, the one word that decides another and is
+       decided by none, which is the sentence's own subject arrived at by
+       measurement. fridge, sky, prime, happens, makes: one per question,
+       and the right one every time. */
+    const score=new Float32Array(N);
+    const fed=new Set(helps.map(h=>h.to));
+    helps.forEach(h=>{ score[h.from]+=h.v; });
+    let HUB=-1, hb=.4;
+    score.forEach((v,i)=>{ if(v>hb && !fed.has(i)){ hb=v; HUB=i; } });
+    const hubAim=(()=>{ if(HUB<0) return null;
+      const ts=helps.filter(h=>h.from===HUB); if(!ts.length) return null;
+      let x=0,y=0; ts.forEach(h=>{ const q=seatOf(h.to); x+=q[0]; y+=q[1]; });
+      const o=seatOf(HUB);
+      return [x/ts.length-o[0], y/ts.length-o[1]]; })();
+    const MIDS=mid.map(m=>m.size);
 
     CAMA=0; CAMB=0; CAMY=0;
     /* the outermost ring word still has a label, and the word in the middle
@@ -955,7 +1034,13 @@ async function play(data){
       W.forEach((e,i)=>{
         mid[i].op=a;
         const [x,y]=seatOf(i);
-        mid[i].h.set(x,y,ZF*.55);
+        /* the hub leans a fifth of the way toward the words it is holding,
+           comes forward, and grows: enough to be the subject of the picture,
+           not so much that the sentence stops reading left to right */
+        const hg=(i===HUB&&hubAim)?io(cl((Math.max(0,t-LEAD)/RUN-.42)/.34)):0;
+        mid[i].h.set(x+(hubAim?hubAim[0]:0)*hg*.20,
+                     y+(hubAim?hubAim[1]:0)*hg*.20, ZF*(.55+.62*hg));
+        mid[i].size=MIDS[i]*(1+.40*hg);
         if(midFrom[i]) mid[i].h.lerpVectors(midFrom[i],mid[i].h.clone(),a);
         e.pool.forEach((w,j)=>{
           const s=cl(cr(e.at.map(r=>r[j]),k,f));
@@ -972,7 +1057,11 @@ async function play(data){
           const z=lerp(-ZB,ZF,vis*vis);
           n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, z);
           if(from0[i][j] && a<1) n.h.lerpVectors(from0[i][j],n.h,a);
-          n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96);
+          /* The hub's own company steps back while the hub grows into it.
+             By then the point is no longer what fridge means, it is what
+             fridge is doing to the other words, and its ring was the only
+             thing the grown word had left to collide with. */
+          n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96)*(1-.55*hg);
           n.size=(VW<560?.90:.64)+vis*.60;
           /* the company names its family quietly; the word it is company to
              is the one that gets to be the colour */
@@ -995,9 +1084,26 @@ async function play(data){
       });
       /* the rest of the sentence, arriving late, because it is the answer to
          the question the step has spent its length asking */
-      const lateK=cl((Math.max(0,t-LEAD)/RUN-.60)/.3);
-      helps.forEach(h=>{ h.e.op=a*lateK*(.16+h.v*.6); h.e.w=.3+h.v*1.6;
-        h.e.col.setHex(CLAY); });
+      const lateK=cl((Math.max(0,t-LEAD)/RUN-.52)/.26);
+      helps.forEach(h=>{
+        /* the first leg runs, then the second, so the eye is walked from the
+           word that is doing it, through the company word it is responsible
+           for, to the word it is doing it to. Drawn at once they are one long
+           line that happens to pass near something. */
+        const l1=io(cl(lateK*2)), l2=io(cl(lateK*2-1));
+        h.e.op=a*l1*(.16+h.v*.6); h.e.w=.3+h.v*1.6; h.e.col.setHex(CLAY);
+        if(h.e2){ h.e2.op=a*l2*(.16+h.v*.6); h.e2.w=.3+h.v*1.6;
+                  h.e2.col.setHex(CLAY); }
+        /* The bridge word joins the thread rather than watching it pass. It
+           brightens, grows a little and takes the thread's own clay, so the
+           line reads as one move with a word written on the middle of it:
+           fridge, through "store", to keep. Left in its area colour it was
+           furniture the line happened to go near. */
+        if(h.via){ h.via.op=Math.max(h.via.op, a*l1*(.45+.5*h.v));
+                   h.via.hue=lerp(h.via.hue===undefined?CLAY_H:h.via.hue,CLAY_H,l1);
+                   h.via.hueS=.30+.34*l1;
+                   h.via.size=Math.max(h.via.size,(VW<560?.90:.64)+.60+.34*l1); }
+      });
 
       const e0=W[SUBJ];
       const near=e0.pool.map((w,j)=>[cr(e0.at.map(r=>r[j]),k,f),j])
