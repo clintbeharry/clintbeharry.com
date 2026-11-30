@@ -1125,11 +1125,15 @@ async function play(data){
      the thing the question is ABOUT ("fridge", "bread", "prime"). That turn
      is the whole arc of the step, and it is measured, not written. */
   const reads=v=>v.top&&v.top.length
-    ? "it is reading \u201c"+v.top[0][0]+"\u201d, "+pct(v.top[0][1])+" of its attention"
-    : "most of its attention lands on the chat template, not on you";
+    ? "reading \u201c"+v.top[0][0]+"\u201d with "+pct(v.top[0][1])+" of its attention"
+    : "reading the chat template, not you";
+  /* The layer number IS the round number: a transformer does one of these
+     per layer, so "round 4 of 32" and "layer 4" are the same fact said
+     once. The step that follows carries on the same count, which is how
+     three sampled rounds read as three of thirty-two rather than as three
+     of three. */
   const NAMES=(HV?HV.map((v,i)=>
-      "attention head "+v.h+" of layer "+v.l+" of 32 \u00b7 "
-      +(i?"by here, ":"")+reads(v)
+      "round "+v.l+" of 32 \u00b7 attention head "+v.h+", "+reads(v)
     ):VAR?[
     "principal components 1 to 3 of 960, holding "+pct(VAR[0])+" of the difference",
     "components 4 to 6, another "+pct(VAR[1])+": other words fall together",
@@ -1168,8 +1172,13 @@ async function play(data){
      it as a morph meant the move was skipped but its DESTINATION was not, so
      the cloud jumped straight to the second layout the instant step three
      began. That was the snap. */
+  /* One arrangement here, not three. The other two have not been cut, they
+     have moved: each one now opens a round of the step that follows, where
+     the cloud it draws is immediately followed by the attention shift that
+     comes out of it. Showing all three here and then all three shifts there
+     was the same material in the wrong order, two lists instead of three
+     rounds of a loop. This establishes the space; the loop runs next. */
   const CYCS=[[0,0,true]];
-  for(let c=0;c<K-1;c++) CYCS.push([c,c+1,false]);
   const CLAYPAIR=[CLAY,CLAYC];
   const allN=nodes.concat(cube), base=allN.map(n=>n.h.clone());
   const c0=[CAMR,CAMA,CAMB];
@@ -1266,7 +1275,12 @@ async function play(data){
        way: the embedding, then a third of the way, then most of the way, then
        the end. Every one is still a measurement; there are simply fewer of
        them between here and there. */
-    const PICK=C.taps.length>=9?[0,5,8,C.taps.length-1]
+    /* Four readings, chosen to sit just past each head the step shows: the
+       embedding, then layer 5, 17 and 31 against heads at layer 4, 15 and
+       27. So each round draws a head and then reads the company at the
+       depth that head was working at, rather than at some depth picked for
+       spacing. */
+    const PICK=C.taps.length>=9?[0,2,5,C.taps.length-1]
               :C.taps.map((_,i)=>i);
     /* every word of the question, because the sentence is the thing doing
        the changing and half a sentence cannot show it. What gives on a
@@ -1472,24 +1486,79 @@ async function play(data){
     };
     /* The cloud does not cut to the sentence, it lands on it: every word
        still on screen flies to the seat it will keep, and the camera comes
-       round with them. That is the handover between the two beats, so it is
-       worth the time to watch rather than something to get through. */
-    const SEGS=TAPS.length-1, LEAD=1500, RUN=4600;
+       round with them.
+
+       And then it does it twice more, because that is what the model does.
+       A transformer holds a representation, reads across positions, holds
+       the representation again, reads again: thirty-two times. The two
+       halves of this piece were the two halves of that loop, shown as two
+       separate exhibits with all the holding first and all the reading
+       after. They are interleaved now. Each round expands the company back
+       out into a cloud laid along the directions one real attention head
+       reads with, holds it long enough to be looked at, then contracts it
+       into rings ranked at the depth that head works at.
+
+       Three rounds, not thirty-two, and the caption says so. The other
+       thing the page is skipping is the MLP that follows each attention:
+       real work, and not drawable as a change of neighbours.
+
+       The sentence itself never moves through any of it. It is the one
+       fixed thing on screen, which is what lets the space around it
+       reorganise three times without the camera having to cut. */
+    const SEGS=TAPS.length-1;
+    const HVS=(G.heads&&G.heads.views)||null;
+    const ROUNDS=Math.max(1,Math.min(HVS?HVS.length:1,SEGS));
+    const LEAD=1500, OUT_T=760, HOLD_T=820, IN_T=760, READ_T=1250;
+    const PH=[{k:"dock",d:LEAD}];
+    for(let r=0;r<ROUNDS;r++){
+      if(r){ PH.push({k:"out",d:OUT_T,v:r}); PH.push({k:"hold",d:HOLD_T,v:r});
+             PH.push({k:"in",d:IN_T,v:r}); }
+      PH.push({k:"read",d:READ_T,seg:r});
+    }
+    const STARTS=[]; { let q=0; for(const x of PH){ STARTS.push(q); q+=x.d; } }
+    const TOTAL=STARTS[PH.length-1]+PH[PH.length-1].d;
+    /* how many reads are behind each phase, so tap progress carries across
+       the expansions instead of restarting at every round */
+    const DONE=PH.map((_,i)=>PH.slice(0,i).filter(x=>x.k==="read").length);
+    const phaseAt=t=>{
+      let i=PH.length-1;
+      for(let q=0;q<PH.length;q++) if(t<STARTS[q]+PH[q].d){ i=q; break; }
+      const p=PH[i], f=cl((t-STARTS[i])/p.d);
+      return { p:p, f:f, i:i,
+               u:Math.min(SEGS, DONE[i]+(p.k==="read"?f:0)),
+               ck:p.k==="out"?io(f):(p.k==="hold"?1:(p.k==="in"?io(1-f):0)),
+               vw:p.v||0 };
+    };
+    /* where each company word stands in each head's own reading of the
+       space, scaled to the frame the rings already live in so the camera
+       barely has to move between a cloud and a sentence */
+    const AXM=(G.heads&&G.heads.ax)||null;
+    const SX=((PER-1)*SPX*.5+ROUT)*1.06, SY=((ROWS-1)*ROWG2*.5+RY2)*1.04,
+          SZ=(ZF+ZB)*.42;
+    const CPOS=ring.map(row=>row.map(n=>{
+      const q=AXM&&AXM[n.w];
+      return q?[0,1,2].map(v=>q.length>v*3+2
+        ? [q[v*3]*SX,q[v*3+1]*SY,q[v*3+2]*SZ] : null):null;
+    }));
     const pullTo=W.map(()=>new Float32Array(AREA_H.length));
     let said="";
-    await clock(LEAD+RUN,(_,t)=>{
+    await clock(TOTAL,(_,t)=>{
+      const S=phaseAt(t);
+      const CLOUDY=S.ck, VIEW=S.vw;
+      /* across all the reads, ignoring the expansions, so the threads and
+         the hub keep their place in the arc while the cloud breathes */
+      const prog=S.u/SEGS;
       /* the first beat is the words walking out of the cloud they were
          standing in, and the camera walking with them */
       const a=io(cl(t/LEAD));
-      CAMR=lerp(cam0[0],CAMT,a); CAMA=lerp(cam0[1],0,a);
+      CAMR=lerp(cam0[0],CAMT,a)*(1+.09*CLOUDY); CAMA=lerp(cam0[1],0,a);
       CAMB=lerp(cam0[2],0,a);    CAMY=lerp(cam0[3],0,a);
       LOOK=V3(lerp(look0.x,0,a),lerp(look0.y,0,a),lerp(look0.z,0,a));
       const gone=io(cl(t/(LEAD*.66)));
       old.forEach((n,i)=>n.op=oldOp[i]*(1-gone));
       oldE.forEach((e,i)=>e.op=oldEOp[i]*(1-gone));
 
-      const u=cl(Math.max(0,t-LEAD)/RUN)*SEGS;
-      const k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
+      const k=Math.min(SEGS-1,Math.floor(S.u)), f=S.u-k;
       pullTo.forEach(v=>v.fill(0));
       W.forEach((e,i)=>{
         mid[i].op=a;
@@ -1497,7 +1566,7 @@ async function play(data){
         /* the hub leans a fifth of the way toward the words it is holding,
            comes forward, and grows: enough to be the subject of the picture,
            not so much that the sentence stops reading left to right */
-        const hg=(i===HUB&&hubAim)?io(cl((Math.max(0,t-LEAD)/RUN-.42)/.34)):0;
+        const hg=(i===HUB&&hubAim)?io(cl((prog-.70)/.28)):0;
         mid[i].h.set(x+(hubAim?hubAim[0]:0)*hg*.20,
                      y+(hubAim?hubAim[1]:0)*hg*.20, ZF*(.55+.62*hg));
         mid[i].size=MIDS[i]*(1+.40*hg);
@@ -1523,12 +1592,29 @@ async function play(data){
              thing the grown word had left to collide with. */
           n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96)*(1-.55*hg);
           n.size=(VW<560?.90:.64)+vis*.60;
+          /* and out into the head's own reading of the space, and back.
+             Everything comes back up in the cloud, including the company
+             that had receded almost to nothing: a cloud is the whole space,
+             and what the ring shows is a ranking of it. Sizes level out for
+             the same reason, so the expansion reads as the frame changing
+             rather than as a word suddenly mattering more. */
+          const cp=CPOS[i]&&CPOS[i][j]&&CPOS[i][j][VIEW];
+          if(CLOUDY>0&&cp){
+            n.h.x=lerp(n.h.x,cp[0],CLOUDY);
+            n.h.y=lerp(n.h.y,cp[1],CLOUDY);
+            n.h.z=lerp(n.h.z,cp[2],CLOUDY);
+            n.op=Math.max(n.op, a*CLOUDY*.80);
+            n.size=lerp(n.size,(VW<560?.94:.70),CLOUDY);
+          }
           /* the company names its family quietly; the word it is company to
              is the one that gets to be the colour */
           n.hue=AREA_H[n.area%AREA_H.length]; n.hueS=.30;
           pullTo[i][n.area%AREA_H.length]+=vis*vis;
+          /* the spokes thin out in the cloud without going: they are what
+             says which word each of these belongs to, and in the cloud that
+             is the only thing holding the picture to the sentence */
           const sk=spoke[i][j];
-          sk.op=a*vis*vis*.6; sk.w=.2+vis*.9;
+          sk.op=a*vis*vis*.6*(1-CLOUDY*.72); sk.w=.2+vis*.9;
           sk.col.setHex(!e.from[j]&&s>.55?CLAY:GREY);
         });
       });
@@ -1544,7 +1630,7 @@ async function play(data){
       });
       /* the rest of the sentence, arriving late, because it is the answer to
          the question the step has spent its length asking */
-      const lateK=cl((Math.max(0,t-LEAD)/RUN-.52)/.26);
+      const lateK=cl((prog-.66)/.30);
       helps.forEach(h=>{
         /* the first leg runs, then the second, so the eye is walked from the
            word that is doing it, through the company word it is responsible
@@ -1569,11 +1655,21 @@ async function play(data){
       const near=e0.pool.map((w,j)=>[cr(e0.at.map(r=>r[j]),k,f),j])
         .sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,j])=>e0.pool[j]).join(", ");
       const L=Math.round(lerp(TAPS[k],TAPS[k+1],f));
-      const msg=C.live
-        ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d keeps company with "+near
-        : (L<1 ? "the embedding, before any layer has run"
-               : "layer "+L+" of 32")
-          +" \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
+      /* In a cloud phase the caption names the head whose directions the
+         words have just flown out along. In a reading phase it names the
+         depth and what the subject word is keeping company with. One voice,
+         two things to say, and which one depends on what is on screen. */
+      const HV_=HVS&&HVS[VIEW];
+      const msg=CLOUDY>.5&&HV_
+        ? "round "+HV_.l+" of 32 \u00b7 attention head "+HV_.h
+          +(HV_.top&&HV_.top.length
+            ? ", reading \u201c"+HV_.top[0][0]+"\u201d with "
+              +(HV_.top[0][1]*100).toFixed(0)+"% of its attention" : "")
+        : C.live
+          ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d keeps company with "+near
+          : (L<1 ? "the embedding, before any layer has run"
+                 : "layer "+L+" of 32")
+            +" \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
       /* written only when it changes, or the line flickers every frame */
       if(msg!==said){ said=msg; hud(msg); }
     });

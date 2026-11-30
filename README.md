@@ -98,18 +98,29 @@ and a different argument, so the weights themselves are not in the sequence.
 The sink turns up anyway, in the step before. The cloud is laid out along the
 directions a real attention head reads with: not the whole 960-dimensional
 embedding space, but the 64-dimensional subspace one head projects into
-before asking which earlier word is close. Two heads are shown per question,
-picked by how much of their attention lands on the question's own words
-rather than on the template, and what they read is the arc of the step:
+before asking which earlier word is close. Three heads are shown per
+question, picked by how much of their attention lands on the question's own
+words rather than on the template, and what they read is the arc of the step:
 
-    layer  4 head 10   reading "How",    38%      layer 27 head  9   "fridge" 54%
-    layer  5 head 12   reading "Why",    39%      layer 23 head  5   "blue"   31%
-    layer  4 head 10   reading "What",   27%      layer 29 head  8   "prime"  87%
+    layer  4 head 10  "How"   38%    layer 15 head 13  "does"  30%    layer 27 head  9  "fridge" 54%
+    layer  5 head 12  "Why"   39%    layer 15 head 13  "Why"   59%    layer 23 head  5  "blue"   31%
+    layer  4 head 10  "What"  27%    layer 15 head 13  "What"  50%    layer 29 head  8  "prime"  87%
 
 Near the bottom of the stack a head is reading the question WORD. Near the
 top it is reading the thing the question is about. The layout follows: by
 layer 27, "cold" sits with ice, freezer, frost and chilly, and "keep" sits
 with kept, retain and preserve.
+
+Those three are not shown in a row and then explained. They are interleaved
+with what they produce, because that is the shape of the thing: a
+transformer holds a representation, reads across positions, holds it again,
+reads again, thirty-two times. So the piece runs three rounds of the same
+loop. The company a word keeps expands into a cloud along one head's
+directions, holds, then contracts into rings ranked at the depth that head
+works at, and the sentence itself never moves through any of it. Three of
+thirty-two rounds, and the caption counts in the model's own numbering:
+round 4, round 15, round 27. The other thing being skipped is the MLP after
+each attention, which is real work and is not a change of neighbours.
 
 Getting there meant throwing the first direction away. In several of these
 heads one direction holds 99.8% of the variance, every word has a large
