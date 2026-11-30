@@ -93,7 +93,29 @@ moves it, and nearly all the moving happens in the last quarter of the stack.
 attention weights out of a graph that fuses them, and finds that most of the
 mass in the later layers lands on the first token and on the line breaks of a
 chat template nobody sees. That is the attention sink. It is a good finding
-and a different argument, so it is not in the sequence.
+and a different argument, so the weights themselves are not in the sequence.
+
+The sink turns up anyway, in the step before. The cloud is laid out along the
+directions a real attention head reads with: not the whole 960-dimensional
+embedding space, but the 64-dimensional subspace one head projects into
+before asking which earlier word is close. Two heads are shown per question,
+picked by how much of their attention lands on the question's own words
+rather than on the template, and what they read is the arc of the step:
+
+    layer  4 head 10   reading "How",    38%      layer 27 head  9   "fridge" 54%
+    layer  5 head 12   reading "Why",    39%      layer 23 head  5   "blue"   31%
+    layer  4 head 10   reading "What",   27%      layer 29 head  8   "prime"  87%
+
+Near the bottom of the stack a head is reading the question WORD. Near the
+top it is reading the thing the question is about. The layout follows: by
+layer 27, "cold" sits with ice, freezer, frost and chilly, and "keep" sits
+with kept, retain and preserve.
+
+Getting there meant throwing the first direction away. In several of these
+heads one direction holds 99.8% of the variance, every word has a large
+component along it, and it separates nothing; it is the sink machinery seen
+from the other side. Drawn, the cloud is a line. The second, third and fourth
+are what the page shows.
 
 The finished answer stays explorable. Dragging along it swells the words back
 open around your finger, restoring the alternatives and their percentages.
@@ -131,8 +153,8 @@ are devices for legibility and are named as such on the page.
 
 ```
 python build/capture-seeds.py    --model <a local SmolLM2 export> "Your question?"
-python build/capture-axes.py     --model <a local SmolLM2 export>
 python build/capture-ctx.py      --model <a local SmolLM2 export>
+python build/capture-heads.py    --model <a local SmolLM2 export>
 python build/capture-branches.py --model <a local SmolLM2 export>
 python build/build-into-the-network.py
 ```
@@ -141,9 +163,14 @@ python build/build-into-the-network.py
 model, reading the ONNX export and the tokenizer from disk so nothing is
 downloaded. It pulls the embedding matrix straight out of the ONNX graph as an
 initializer, so no PyTorch checkpoint is needed either.
-`capture-axes.py` decomposes the whole cloud once and writes each word's
-position on principal components 1 through 12, which is what step three's four
-views read. `capture-attn.py` gets at the attention weights, which this export
+`capture-heads.py` lays the cloud out along two real attention heads, running
+every word through the model on its own and reading its key vector at the
+chosen layer straight out of the KV cache the model hands back. Order matters:
+it reads the pool `capture-ctx.py` writes, so run it after. `capture-axes.py`
+came first and decomposes the whole cloud on principal components 1 through
+12; the engine still falls back to it, but the published page drops its
+hundred kilobytes for any question that has heads.
+`capture-attn.py` gets at the attention weights, which this export
 fuses into one op per layer: the op takes its post-rotary Q as a named tensor
 and hands its K back with the KV cache, so adding the Q tensors as graph
 outputs leaves only a matmul and a softmax to do by hand. `capture-branches.py` forces each of the likeliest words the model

@@ -392,13 +392,25 @@ function buildCloud(){
      captions called them dimensions 1-3, 4-6, 7-9 and 10-12. The views
      differed; the numbers behind them did not, which made the caption the one
      thing on the page that was not true.
-     capture-axes.py now decomposes the whole cloud once and writes each
-     word's position on principal components 1 through 12, so each view reads
-     three components nobody has read yet. Where a word sits, and what it sits
-     near, changes with the slice, because that is what a slice is.
-     The fallbacks below are for a question typed in the browser, where the
-     embedding matrix is out of reach and there is nothing to project. */
-  const AX=G.axes||null;
+     capture-heads.py now lays the cloud out along the directions a real
+     attention head reads with. That is not a decoration on the same idea, it
+     is the idea: a head does not look at a word's 960 numbers, it projects
+     them into a 64-dimensional subspace it learned and asks which earlier
+     word is close IN THERE. So a head is a choice of directions, which is
+     exactly what a view of this cloud is. The two beats that follow, the
+     cloud and the company a word keeps, stop being separate exhibits and
+     become one claim: attention picks directions, and the directions decide
+     what a word means.
+     Each view is one head, and the three drawn are its second, third and
+     fourth: the first is thrown away because in several of these heads it
+     holds 99.8% of the spread, is the channel every word shares, and is the
+     attention sink rather than anything about meaning. Drawn, it is a line.
+     Dropped, "sky" lands among dust, air and gas.
+     Falls back to the whole-space components capture-axes.py writes, and then
+     to the shapes below, which are for a question typed in the browser where
+     there is no model to ask. */
+  const HD_=G.heads&&G.heads.ax?G.heads.ax:null;
+  const AX=HD_||G.axes||null;
   const onAxes=t=>r=>{ const a=AX&&AX[r.w]; return a
     ? V3(a[t*3]*RX, a[t*3+1]*RY, a[t*3+2]*RZ) : null; };
   const GUESS=[
@@ -639,9 +651,23 @@ async function play(data){
      components hold several times what the next three do, and by the tenth
      there is almost nothing left to tell words apart by. Saying so is what
      makes the fourth view worth watching rather than a repeat. */
-  const pct=v=>(v*100).toFixed(v<.1?1:0)+"%";
+  /* 99.8 rounds to 100, and a caption saying one direction holds 100% of the
+     spread reads as a mistake rather than as the finding it is. */
+  const pct=v=>(v*100).toFixed(v>=.985?1:(v<.1?1:0))+"%";
+  const HV=G.heads&&G.heads.views?G.heads.views:null;
   const VAR=G.var||null;
-  const NAMES=(VAR?[
+  /* What the head is reading, in its own words: the token of the question it
+     puts the most of its attention on. The early head reads the question
+     WORD ("How", "Why", "What"); by the top of the stack the head is reading
+     the thing the question is ABOUT ("fridge", "bread", "prime"). That turn
+     is the whole arc of the step, and it is measured, not written. */
+  const reads=v=>v.top&&v.top.length
+    ? "it is reading \u201c"+v.top[0][0]+"\u201d, "+pct(v.top[0][1])+" of its attention"
+    : "most of its attention lands on the chat template, not on you";
+  const NAMES=(HV?HV.map((v,i)=>
+      "attention head "+v.h+" of layer "+v.l+" of 32 \u00b7 "
+      +(i?"by here, ":"")+reads(v)
+    ):VAR?[
     "principal components 1 to 3 of 960, holding "+pct(VAR[0])+" of the difference",
     "components 4 to 6, another "+pct(VAR[1])+": other words fall together",
     "components 7 to 9, "+pct(VAR[2])+": finer distinctions",
@@ -806,7 +832,21 @@ async function play(data){
        is the flicker. Everything that carries over starts exactly where it
        was standing; everything new grows out of the word it belongs to. */
     const old=NODES.slice(), oldE=EDGES.slice();
-    const oldOp=old.map(n=>n.op), oldEOp=oldE.map(e=>e.op);
+    /* A word that carries over is about to exist twice: once as the cloud
+       node standing where it stands, and once as the new node starting at
+       exactly that spot and travelling to its seat. Both drawn, the label is
+       painted on itself and the carried words come out bolder than the rest,
+       and when the new one leaves, the old one is still there dimming. The
+       old copy of anything that carries over is dropped on the first frame,
+       so what the eye follows is one word, moving. */
+    const keeps=new Set();
+    ALL.forEach(e=>{ keeps.add(e.w); e.pool.forEach(w=>keeps.add(w)); });
+    const oldOp=old.map(n=>keeps.has(n.w)?0:n.op);
+    /* The mesh is not dropped with them. Lines are thin and grey and a
+       duplicated one is invisible, while pulling every line whose end carries
+       over would strip the cloud of its mesh in a single frame, which is the
+       flicker this was fixing. The lines fade; only the doubled labels go. */
+    const oldEOp=oldE.map(e=>e.op);
     const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
     BOXR=[1e9,1e9,1e9];
     setHue(CLAY_H);
@@ -891,7 +931,11 @@ async function play(data){
       return .5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f
                  +(-p0+3*p1-3*p2+p3)*f*f*f);
     };
-    const SEGS=TAPS.length-1, LEAD=900, RUN=4600;
+    /* The cloud does not cut to the sentence, it lands on it: every word
+       still on screen flies to the seat it will keep, and the camera comes
+       round with them. That is the handover between the two beats, so it is
+       worth the time to watch rather than something to get through. */
+    const SEGS=TAPS.length-1, LEAD=1500, RUN=4600;
     const pullTo=W.map(()=>new Float32Array(AREA_H.length));
     let said="";
     await clock(LEAD+RUN,(_,t)=>{
@@ -901,7 +945,7 @@ async function play(data){
       CAMR=lerp(cam0[0],CAMT,a); CAMA=lerp(cam0[1],0,a);
       CAMB=lerp(cam0[2],0,a);    CAMY=lerp(cam0[3],0,a);
       LOOK=V3(lerp(look0.x,0,a),lerp(look0.y,0,a),lerp(look0.z,0,a));
-      const gone=cl(t/(LEAD*.78));
+      const gone=io(cl(t/(LEAD*.66)));
       old.forEach((n,i)=>n.op=oldOp[i]*(1-gone));
       oldE.forEach((e,i)=>e.op=oldEOp[i]*(1-gone));
 
@@ -1125,11 +1169,37 @@ function note(){
       +"matrix, sampled one per direction from each word's 45 nearest. The "
       +"candidates and their shares in step five are the model's actual "
       +"next-token distributions.";
-  $("note").innerHTML="<b>What is real here.</b> "+real
-   +" The box, the collapse and the spreading front are staging. The four sets "
-   +"of axes in step three are named for what switching dimensions does, but the "
-   +"data carries a two-dimensional projection, so those four views re-arrange "
-   +"the same two numbers rather than reading new ones.";
+  /* The two arrangements in step three are each one real attention head.
+     Every word shown is run through the model on its own, its key vector at
+     that layer is read out of the KV cache, and the cloud is drawn along
+     three of the sixty-four directions that head reads with: the second,
+     third and fourth. The first is dropped, and that is worth saying out
+     loud, because in some of these heads it holds 99.8% of the spread. Every
+     word has a large component along it, so nothing is told apart by it; it
+     is the channel a head pushes its softmax down when it has nothing to
+     say, which is the attention sink. Draw it and you get a line. */
+  /* How big the dropped direction is varies by head, from a sixth of the
+     spread to very nearly all of it, so the note states this question's own
+     number and only calls it the sink where it is actually behaving like
+     one. A fixed sentence would have been false on four questions in five. */
+  const HVN=G.heads&&G.heads.views;
+  const sh=HVN?HVN[0].shared:0;
+  const sink=HVN
+    ? " The two arrangements in step three are two real attention heads: layer "
+      +HVN[0].l+" head "+HVN[0].h+", then layer "+HVN[1].l+" head "+HVN[1].h
+      +". Each word is placed by its key vector at that layer, along three of "
+      +"the sixty-four directions the head reads with: the second, third and "
+      +"fourth. The first is dropped, because every word has a large component "
+      +"along it and it therefore separates nothing. It holds "
+      +(sh*100).toFixed(sh>=.985?1:0)+"% of the spread in this head"
+      +(sh>=.5
+        ? ", which is the attention sink: the channel a head pushes its softmax "
+          +"down when it has nothing to say. Drawn, it is a line."
+        : ", and as much as 99.8% in some of the other heads here, where it is "
+          +"the attention sink and drawn it is a line.")
+    : "";
+  $("note").innerHTML="<b>What is real here.</b> "+real+sink
+   +" The box, the collapse and the spreading front are staging.";
 }
 window.setNote=note;
 resize(); requestAnimationFrame(frame);
