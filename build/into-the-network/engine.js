@@ -123,6 +123,25 @@ const VIEWC=[[CLAY,CLAYC],[0x5f9fd9,"#5f9fd9"],
 let ACC=CLAY, ACCV=CLAYV.slice(), ACCC=CLAYC;
 const mixv=(a,b,k)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k));
 function setAcc(hex,css){ ACC=hex; ACCC=css; ACCV=HX(css); }
+/* The four views used to hand over between four fixed accents, which made
+   four stops out of what is one pass through the space. The accent now turns
+   continuously: clay is a hue, so a full circle from it arrives back at it,
+   and the colour says how far through the sequence you are rather than which
+   of four boxes you are in. Saturation and lightness are held at clay's own,
+   so nothing jumps in weight as the hue goes round. */
+const CLAY_H=15;
+function hsl(h,sa,li){
+  h=((h%360)+360)%360;
+  const c=(1-Math.abs(2*li-1))*sa, x=c*(1-Math.abs((h/60)%2-1)), m=li-c/2;
+  const t=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]
+         :h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return t.map(v=>Math.round((v+m)*255));
+}
+function setHue(d){
+  ACCV=hsl(d,.62,.60);
+  ACCC="rgb("+ACCV.join(",")+")";
+  ACC=(ACCV[0]<<16)|(ACCV[1]<<8)|ACCV[2];
+}
 function blendAcc(c1,c2,k){
   ACCV=mixv(HX(c1[1]),HX(c2[1]),k);
   ACCC="rgb("+ACCV.join(",")+")";
@@ -621,12 +640,15 @@ async function play(data){
     "finer distinctions",
     "the last directions with signal",
   ]);
-  const MOVE=950, WIRE_T=1500, REST=340;
+  /* Half of what it was. The views were each holding for a third of a second
+     past the end of their own wiring, four times over, and the sequence read
+     as four exhibits rather than one pass. */
+  const MOVE=520, WIRE_T=760, REST=170;
   /* How long one connection takes to flare and settle. It has to be short
      next to the spread of start times below, or the band of lit edges is as
      wide as the cloud and the wiring reads as the whole thing blinking on
      rather than as something travelling outward from the middle. */
-  const PULSE=260;
+  const PULSE=190;
   /* Fired in a random order the cloud read as noise rather than as something
      spreading, so each edge now takes its turn from how far out it sits. A
      fifth of the timing stays random: pure radius order wires in visible
@@ -666,8 +688,7 @@ async function play(data){
       const tm=still?el+MOVE:el;
       const k=io(seg(tm,0,MOVE));
       /* the accent crosses over with the shape */
-      const from=still?CLAYPAIR:VIEWC[i], to=VIEWC[nx];
-      blendAcc(from,to,k);
+      setHue(CLAY_H + 360*((ci+cl(tm/DUR))/CYCS.length));
       const sc=1;
       nodes.forEach((n,j)=>{
         const r=recs[j];
@@ -756,11 +777,16 @@ async function play(data){
        this one can start from there instead of cutting to a new scene */
     const was=new Map();
     NODES.forEach(n=>{ if(n.w && !was.has(n.w)) was.set(n.w, n.h.clone()); });
-    const keepN=NODES.slice(), keepE=EDGES.slice();
+    /* The last cloud stays on screen and fades while this one arrives, rather
+       than being deleted the instant the step changes. Deleting it took a
+       hundred and thirty words away in one frame and put eighty back, which
+       is the flicker. Everything that carries over starts exactly where it
+       was standing; everything new grows out of the word it belongs to. */
+    const old=NODES.slice(), oldE=EDGES.slice();
+    const oldOp=old.map(n=>n.op), oldEOp=oldE.map(e=>e.op);
     const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
-    const frame=keepE.filter(e=>e.frame);
-    NODES.length=0; EDGES.length=0; BOXR=[1e9,1e9,1e9];
-    setAcc(CLAY,CLAYC);
+    BOXR=[1e9,1e9,1e9];
+    setHue(CLAY_H);
 
     const FIT=Math.max(1,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*1.15))));
     const ROWS=Math.ceil(N/FIT), PER=Math.ceil(N/ROWS);
@@ -768,7 +794,7 @@ async function play(data){
     const ROUT=Math.min(SPX*.46, RX*.62);
     /* close, but still a ring: pulled all the way in they land on the word
        and on each other, and a pile is not a neighbourhood */
-    const RIN=ROUT*.31;
+    const RIN=ROUT*.42;
     const ZF=140, ZB=430;               /* toward the camera, and away into the dark */
     const RY2=ROUT*.82, ROWG2=RY2*2.0;
     const TOP=(ROWS-1)*ROWG2*.5;
@@ -779,7 +805,9 @@ async function play(data){
     const mid=[], ring=[], spoke=[], from0=[];
     W.forEach((e,i)=>{
       const [x,y]=seatOf(i);
-      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.3:1.1;
+      /* the word is the thing its company is company TO, so it is set above
+         them and stands a little in front */
+      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.7:1.45;
       a.dr=0; a.am=0; a.fixed=1; a.warm=1;
       mid.push(a);
       const row=[], sp=[], st=[];
@@ -790,17 +818,19 @@ async function play(data){
         n.mono=e.from[k];                 /* grey if it came from the dictionary */
         n.fixed=!e.from[k];               /* clay if the sentence brought it */
         row.push(n); sp.push(mkEdge(a,n,GREY,0,.26));
-        st.push(was.get(w)||null);
+        st.push(was.get(w)||was.get(e.w)||null);
       });
       ring.push(row); spoke.push(sp); from0.push(st);
     });
     const midFrom=W.map(e=>was.get(e.w)||null);
-    frame.forEach(e=>EDGES.push(e));
+    /* which pool words the last cloud was already showing: those do not fade
+       in, they are simply still there */
+    const held=W.map(e=>e.pool.map(w=>was.has(w)));
 
     CAMA=0; CAMB=0; CAMY=0;
     /* the outermost ring word still has a label, and the word in the middle
        is set larger than any of them */
-    const CAMT=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+58,1.05,ZF);
+    const CAMT=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+82,1.05,ZF);
 
     /* which word the sentence changed most, by how much of its close company
        the sentence put there rather than the dictionary */
@@ -829,28 +859,37 @@ async function play(data){
       CAMR=lerp(cam0[0],CAMT,a); CAMA=lerp(cam0[1],0,a);
       CAMB=lerp(cam0[2],0,a);    CAMY=lerp(cam0[3],0,a);
       LOOK=V3(lerp(look0.x,0,a),lerp(look0.y,0,a),lerp(look0.z,0,a));
-      frame.forEach(e=>e.op=e.op*(1-cl(t/(LEAD*.7))));
+      const gone=cl(t/(LEAD*.78));
+      old.forEach((n,i)=>n.op=oldOp[i]*(1-gone));
+      oldE.forEach((e,i)=>e.op=oldEOp[i]*(1-gone));
 
       const u=cl(Math.max(0,t-LEAD)/RUN)*SEGS;
       const k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
       W.forEach((e,i)=>{
         mid[i].op=a;
         const [x,y]=seatOf(i);
-        if(midFrom[i]) mid[i].h.lerpVectors(midFrom[i],V3(x,y,0),a);
+        mid[i].h.set(x,y,ZF*.55);
+        if(midFrom[i]) mid[i].h.lerpVectors(midFrom[i],mid[i].h.clone(),a);
         e.pool.forEach((w,j)=>{
           const s=cl(cr(e.at.map(r=>r[j]),k,f));
           const n=ring[i][j];
           /* drawn in hard and flung back far: the close company sits on the
              word and the rest recedes until it is nearly gone */
-          const r=RIN+(ROUT-RIN)*Math.pow(1-s,1.5);
-          const z=lerp(-ZB,ZF,s*s);
+          /* Gone, or here. The company that loses is meant to leave rather
+             than hang about dimly: below a quarter it is out, above seven
+             tenths it is fully present, and the band between is the handover.
+             A word the last cloud was already showing does not fade in on top
+             of that, it was already on the screen. */
+          const vis=cl((s-.22)/.46);
+          const r=RIN+(ROUT-RIN)*Math.pow(1-s,1.35);
+          const z=lerp(-ZB,ZF,vis*vis);
           n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, z);
           if(from0[i][j] && a<1) n.h.lerpVectors(from0[i][j],n.h,a);
-          n.op=a*(.03+Math.pow(s,1.7)*.95);
-          n.size=(VW<560?.90:.64)+s*.56;
+          n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96);
+          n.size=(VW<560?.90:.64)+vis*.60;
           n.warm=e.from[j]?0:s;
           const sk=spoke[i][j];
-          sk.op=a*Math.pow(s,2.2)*.6; sk.w=.2+s*.9;
+          sk.op=a*vis*vis*.6; sk.w=.2+vis*.9;
           sk.col.setHex(!e.from[j]&&s>.55?CLAY:GREY);
         });
       });
@@ -860,11 +899,15 @@ async function play(data){
       const L=Math.round(lerp(TAPS[k],TAPS[k+1],f));
       const msg=C.live
         ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d keeps company with "+near
-        : "layer "+(L+1)+" of 32 \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
+        : (L<1 ? "the embedding, before any layer has run"
+               : "layer "+L+" of 32")
+          +" \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
       /* written only when it changes, or the line flickers every frame */
       if(msg!==said){ said=msg; hud(msg); }
     });
     if(me!==run) return;
+    /* and now the last cloud really is gone */
+    NODES.splice(0,old.length); EDGES.splice(0,oldE.length);
     {
       const e=W[SUBJ];
       const was=e.pool.map((w,j)=>[e.at[0][j],j]).sort((p,q)=>q[0]-p[0]);
@@ -882,7 +925,8 @@ async function play(data){
       EDGES.forEach((e,i)=>e.op=we[i]*f); });
     if(me!==run) return;
     NODES.length=0; EDGES.length=0; BOXR=box0;
-    keepN.forEach(n=>NODES.push(n)); keepE.forEach(e=>EDGES.push(e));
+    old.forEach((n,i)=>{ n.op=oldOp[i]; NODES.push(n); });
+    oldE.forEach((e,i)=>{ e.op=oldEOp[i]; EDGES.push(e); });
     CAMR=cam0[0]; CAMA=cam0[1]; CAMB=cam0[2]; CAMY=cam0[3]; LOOK=look0;
   }
 

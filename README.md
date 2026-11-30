@@ -57,8 +57,10 @@ Each word gets one pool of candidates, half its nearest neighbours in the
 embedding table and half the words that could stand in its place in this
 sentence, the second half scored by running the whole sentence with the
 candidate swapped in so the words to the right of the slot count as much as
-the words to the left. That one pool is then ranked at nine depths by reading
-the word's own vector through the model's own output layer. Those nine are
+the words to the left. That one pool is then ranked at ten depths: first
+at the embedding itself, before any layer has run, which is the company step
+two showed, and then nine times down the stack by reading the word's own
+vector through the model's own output layer. Those ten are
 the keyframes of one continuous climb: the depth runs upward without
 stopping and the company drifts with it, so what happens between two
 measurements is a glide between two readings rather than a reading of its

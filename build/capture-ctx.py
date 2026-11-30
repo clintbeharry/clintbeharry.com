@@ -205,11 +205,18 @@ def trace(text, words):
             if cid:
                 pid.append(cid[0]); keep.append(c)
         pid = np.array(pid)
+        # The first frame is the embedding itself, not the stream after one
+        # layer. Starting at layer 1 meant the sentence's words were already
+        # half-drawn-in before anything had happened, and the step read as the
+        # same words pulsing rather than as one set of words replacing
+        # another. At layer zero a word IS its embedding, so its company is
+        # the company step two showed, and the sentence has not spoken yet.
+        e = emb[tok.encode(" " + w, add_special_tokens=False).ids].mean(0)
+        e = e / max(float(np.linalg.norm(e)), 1e-9)
         rows = []
-        for k in range(len(TAPS)):
-            s = rank(H[k][pos], pid)
-            s = (s - s.min()) / max(1e-6, s.max() - s.min())
-            rows.append([round(float(v), 3) for v in s])
+        for raw in [embn[pid] @ e] + [rank(H[k][pos], pid) for k in range(len(TAPS))]:
+            lo, hi = float(raw.min()), float(raw.max())
+            rows.append([round((float(v) - lo) / max(1e-6, hi - lo), 3) for v in raw])
         out.append({"w": w, "pool": keep,
                     "from": [c in A for c in keep],     # dictionary company
                     "at": rows})
@@ -227,7 +234,8 @@ if __name__ == "__main__":
         if only and only not in g["prompt"]:
             continue
         t0 = time.time()
-        g["ctx"] = {"taps": TAPS, "words": trace(g["prompt"], [d["w"] for d in g["q"]])}
+        g["ctx"] = {"taps": [0] + TAPS,
+                    "words": trace(g["prompt"], [d["w"] for d in g["q"]])}
         print("%-40s %4.0fs" % (g["prompt"][:40], time.time() - t0), flush=True)
         for e in g["ctx"]["words"]:
             top = lambda k: ", ".join(
