@@ -55,7 +55,7 @@ def _arg(flag, default):
 M = _arg("--model", os.environ.get("SMOL360", "models/smol360"))
 SEEDS = _arg("--seeds", "build/into-the-network/seeds.js")
 TAPS = [int(x) for x in _arg("--taps", "1,5,9,13,17,21,25,28,31").split(",")]
-POOL = int(_arg("--pool", "14"))
+POOL = int(_arg("--pool", "20"))
 HALF = POOL // 2
 TRY = 26                      # candidates per half put through substitution
 SYSTEM = "You are a helpful assistant."
@@ -181,6 +181,53 @@ def rank(h, ids_):
     return emb[ids_] @ x
 
 
+def areas(pid, k=3):
+    """Split a word's company into areas of meaning, so the ring can be
+       coloured by WHAT a neighbour means rather than only by how close it
+       is. Plain k-means on the embeddings: with twenty words and three
+       groups there is nothing subtler worth doing, and the groups it finds
+       are the obvious ones (temperature words, fridge words, and whatever is
+       left over)."""
+    X = embn[pid]
+    k = min(k, max(1, len(pid) // 3))
+    if k < 2:
+        return [0] * len(pid), k
+    c = X[np.linspace(0, len(X) - 1, k).astype(int)].copy()
+    lab = np.zeros(len(X), int)
+    for _ in range(24):
+        lab = np.argmax(X @ c.T, 1)
+        for j in range(k):
+            m = X[lab == j]
+            if len(m):
+                v = m.mean(0); c[j] = v / max(np.linalg.norm(v), 1e-9)
+    return [int(v) for v in lab], k
+
+
+def pull(ids, pos, pid, other, H_last_full):
+    """Which other word of the sentence is doing this one's disambiguation.
+       Take that word out, run the sentence again, and see how far this word's
+       company falls back. River is what makes bank about water, and this is
+       the measurement that says so."""
+    base = rank(H_last_full, pid)
+    base = (base - base.mean()) / max(float(base.std()), 1e-6)
+    out = []
+    for (cpos, cw, clen) in other:
+        cut = ids[:cpos] + ids[cpos + clen:]
+        npos = pos - clen if cpos < pos else pos
+        if npos < 1 or npos >= len(cut):
+            continue
+        res = fwd(cut)
+        h = res[OUT.index(TAP % TAPS[-1])].astype(np.float32)[0][npos]
+        v = rank(h, pid)
+        v = (v - v.mean()) / max(float(v.std()), 1e-6)
+        d = 1.0 - float(base @ v) / max(1, len(pid))
+        out.append([cw, max(0.0, d)])
+    if out:
+        mx = max(v for _, v in out) or 1.0
+        out = [[w, round(v / mx, 3)] for w, v in out]
+    return out
+
+
 def trace(text, words):
     ids = tok.encode(wrap(text), add_special_tokens=False).ids
     toks = [tok.decode([i], skip_special_tokens=False) for i in ids]
@@ -217,8 +264,18 @@ def trace(text, words):
         for raw in [embn[pid] @ e] + [rank(H[k][pos], pid) for k in range(len(TAPS))]:
             lo, hi = float(raw.min()), float(raw.max())
             rows.append([round((float(v) - lo) / max(1e-6, hi - lo), 3) for v in raw])
+        grp, ng = areas(pid)
+        spots = []
+        for o in words:
+            if o.lower() == w.lower():
+                continue
+            oh = [i for i, t in enumerate(toks) if t.strip().lower() == o.lower()]
+            if oh:
+                spots.append((oh[-1], o, 1))
         out.append({"w": w, "pool": keep,
                     "from": [c in A for c in keep],     # dictionary company
+                    "grp": grp, "ng": ng,
+                    "pull": pull(ids, pos, pid, spots, H[-1][pos]),
                     "at": rows})
     return out
 

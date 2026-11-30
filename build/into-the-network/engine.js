@@ -177,9 +177,13 @@ function labels(){
        ever changes weight. */
     ctx.font=(it.n.bold?"600 ":"")+fs.toFixed(1)+"px "+(it.n.mono?MONO:FONT);
     ctx.globalAlpha=cl(it.n.op*cl((it.s-.34)/.34,.14,1));
-    ctx.fillStyle = it.n.warm!==undefined
-      ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
-      : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
+    /* a node may name its own hue, which is how the company carries which
+       area of meaning it belongs to */
+    ctx.fillStyle = it.n.hue!==undefined
+      ? "rgb("+hsl(it.n.hue,it.n.hueS===undefined?.62:it.n.hueS,.61).join(",")+")"
+      : it.n.warm!==undefined
+        ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
+        : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
     ctx.fillText(it.n.w,it.x,it.y);
   }
   ctx.globalAlpha=1;
@@ -363,6 +367,10 @@ function buildCloud(){
   const seen=new Set(recs.map(r=>r.w.toLowerCase())), pool=[];
   const take=w=>{const k=(w||"").toLowerCase();
     if(/^[A-Za-z][A-Za-z'-]{1,}$/.test(w)&&!seen.has(k)){seen.add(k);pool.push(w);}};
+  /* The company step four opens on goes in first, so the handover between
+     the two steps is the same words moving rather than one set leaving and
+     another arriving. */
+  if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>e.pool.forEach(take));
   G.emerge.forEach(take); G.reply.forEach(r=>r.cands.forEach(cd=>take((cd.w||"").trim())));
   pool.slice(0,POOL).forEach(w=>recs.push({w,role:2,parent:-1,h3:hash3(w),
     rel:cl(Math.pow(best.get(w)||.003,.18))}));
@@ -409,7 +417,11 @@ function buildCloud(){
                 Math.sin(th)*rad*RZ); },
     r=>fib(r.ord,r.ordN,[.24,.64,.98][r.role])
   ];
-  const LAYOUTS=GUESS.map((g,t)=>{ const real=onAxes(t);
+  /* Two arrangements, not four. The step was carrying more of the story
+     than it is worth: the first three components hold four times what the
+     next three do, and the two after that are mostly noise being rearranged.
+     The colour still goes all the way round, now over two passes. */
+  const LAYOUTS=GUESS.slice(0,2).map((g,t)=>{ const real=onAxes(t);
     return r=>real(r)||g(r); });
   const K=LAYOUTS.length;
   lay=recs.map(r=>LAYOUTS.map(f=>f(r)));
@@ -770,6 +782,7 @@ async function play(data){
       const keep=e.pool.map((w,j)=>[Math.max.apply(null,e.at.map(r=>r[j])),j])
         .sort((a,b)=>b[0]-a[0]).slice(0,MAXP).map(([,j])=>j).sort((a,b)=>a-b);
       return { w:e.w, pool:keep.map(j=>e.pool[j]), from:keep.map(j=>e.from[j]),
+               grp:keep.map(j=>(e.grp||[])[j]||0), pull:e.pull||[],
                at:e.at.map(r=>keep.map(j=>r[j])) };
     });
     const N=W.length;
@@ -815,8 +828,12 @@ async function play(data){
         const th=(k/e.pool.length)*6.2832 + (i*1.7);
         const n=mkNode(w,x,y,0,0);
         n.size=(VW<560?1.0:.78); n.dr=.26; n.am=4.2; n.th=th;
-        n.mono=e.from[k];                 /* grey if it came from the dictionary */
-        n.fixed=!e.from[k];               /* clay if the sentence brought it */
+        /* Hue says WHICH area of meaning a neighbour belongs to, measured by
+           clustering the company's own embeddings, so a word reads as part of
+           a family rather than only as near or far. The word in the middle
+           then takes the mix of whichever families have gathered round it,
+           which is how you watch it choose. */
+        n.area=(e.grp&&e.grp[k])||0;
         row.push(n); sp.push(mkEdge(a,n,GREY,0,.26));
         st.push(was.get(w)||was.get(e.w)||null);
       });
@@ -826,6 +843,20 @@ async function play(data){
     /* which pool words the last cloud was already showing: those do not fade
        in, they are simply still there */
     const held=W.map(e=>e.pool.map(w=>was.has(w)));
+
+    /* three families, three hues, far enough apart to tell apart and all at
+       clay's own weight so none of them shouts */
+    const AREA_H=[15,196,128];
+    /* and the threads the rest of the sentence pulls on: measured by taking
+       each other word out of the sentence and seeing how far this one's
+       company falls back toward the dictionary */
+    const byW=new Map(W.map((e,i)=>[e.w,i]));
+    const helps=[];
+    W.forEach((e,i)=>(e.pull||[]).forEach(([cw,v])=>{
+      const j=byW.get(cw);
+      if(j!==undefined && j!==i && v>.62)
+        helps.push({ e:mkEdge(mid[j],mid[i],CLAY,0,.4), v:v });
+    }));
 
     CAMA=0; CAMB=0; CAMY=0;
     /* the outermost ring word still has a label, and the word in the middle
@@ -851,6 +882,7 @@ async function play(data){
                  +(-p0+3*p1-3*p2+p3)*f*f*f);
     };
     const SEGS=TAPS.length-1, LEAD=900, RUN=4600;
+    const pullTo=W.map(()=>new Float32Array(AREA_H.length));
     let said="";
     await clock(LEAD+RUN,(_,t)=>{
       /* the first beat is the words walking out of the cloud they were
@@ -865,6 +897,7 @@ async function play(data){
 
       const u=cl(Math.max(0,t-LEAD)/RUN)*SEGS;
       const k=Math.min(SEGS-1,Math.floor(u)), f=u-k;
+      pullTo.forEach(v=>v.fill(0));
       W.forEach((e,i)=>{
         mid[i].op=a;
         const [x,y]=seatOf(i);
@@ -887,12 +920,31 @@ async function play(data){
           if(from0[i][j] && a<1) n.h.lerpVectors(from0[i][j],n.h,a);
           n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96);
           n.size=(VW<560?.90:.64)+vis*.60;
-          n.warm=e.from[j]?0:s;
+          /* the company names its family quietly; the word it is company to
+             is the one that gets to be the colour */
+          n.hue=AREA_H[n.area%AREA_H.length]; n.hueS=.30;
+          pullTo[i][n.area%AREA_H.length]+=vis*vis;
           const sk=spoke[i][j];
           sk.op=a*vis*vis*.6; sk.w=.2+vis*.9;
           sk.col.setHex(!e.from[j]&&s>.55?CLAY:GREY);
         });
       });
+      /* the word takes the colour of whatever has gathered round it, mixed
+         around the wheel rather than up the numbers, so you watch it settle
+         into one area of meaning instead of averaging to grey */
+      W.forEach((e,i)=>{
+        const v=pullTo[i]; let x=0,y=0,tot=0;
+        AREA_H.forEach((h,q)=>{ const r=h*Math.PI/180;
+          x+=Math.cos(r)*v[q]; y+=Math.sin(r)*v[q]; tot+=v[q]; });
+        mid[i].hue=tot?Math.atan2(y,x)*180/Math.PI:AREA_H[0];
+        mid[i].hueS=.74;
+      });
+      /* the rest of the sentence, arriving late, because it is the answer to
+         the question the step has spent its length asking */
+      const lateK=cl((Math.max(0,t-LEAD)/RUN-.60)/.3);
+      helps.forEach(h=>{ h.e.op=a*lateK*(.16+h.v*.6); h.e.w=.3+h.v*1.6;
+        h.e.col.setHex(CLAY); });
+
       const e0=W[SUBJ];
       const near=e0.pool.map((w,j)=>[cr(e0.at.map(r=>r[j]),k,f),j])
         .sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,j])=>e0.pool[j]).join(", ");

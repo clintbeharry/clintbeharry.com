@@ -40,7 +40,7 @@ real reply, so the influence shown is causal rather than correlational.
 
 A six-step sequence taking a question all the way through: the words arrive
 and are located in the embedding space, each reaches into its own
-neighbourhood, the cloud is re-read along four sets of principal components,
+neighbourhood, the cloud is re-read along two sets of principal components,
 each word is watched becoming a different word, it compresses into a blinking
 cursor, and the reply writes itself into the thread with every word still
 carrying the field it came from.
@@ -65,6 +65,19 @@ the keyframes of one continuous climb: the depth runs upward without
 stopping and the company drifts with it, so what happens between two
 measurements is a glide between two readings rather than a reading of its
 own.
+
+The company is clustered by its own embeddings into areas of meaning, and
+each area gets a hue, so a neighbour reads as part of a family. The word in
+the middle takes the mix of whichever families have gathered round it, which
+is how you watch it settle: "cold" opens in the temperature family and closes
+in the fridge one.
+
+Taking each other word of the sentence out and re-running says which of them
+is doing the work. For "How does a fridge keep things cold?", "things" is
+pulled by "keep" at 1.00 and "fridge" at 0.86; "cold" by "fridge" at 1.00.
+Those are the threads drawn between the sentence's own words near the end of
+the step: river is what makes bank about water, and this is the measurement
+that says so.
 
 The control behind the claim, measured on this model:
 

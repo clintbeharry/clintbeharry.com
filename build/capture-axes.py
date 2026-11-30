@@ -95,6 +95,12 @@ def cloud_words(g):
     for d in g["q"]:
         for a in d["assoc"]:
             take(a["w"], True)
+    # the company step four will show, so the two steps share their words and
+    # the handover between them is the same words moving rather than one set
+    # going out and another coming in
+    for e in g.get("ctx", {}).get("words", []):
+        for w in e["pool"]:
+            take(w, True)
     for w in g.get("emerge", []):
         take(w)
     for r in g["reply"]:
