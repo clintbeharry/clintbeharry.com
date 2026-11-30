@@ -1090,15 +1090,15 @@ async function play(data){
     "finer distinctions",
     "the last directions with signal",
   ]);
-  /* Half of what it was. The views were each holding for a third of a second
-     past the end of their own wiring, four times over, and the sequence read
-     as four exhibits rather than one pass. */
-  const MOVE=520, WIRE_T=760, REST=170;
+  /* Two arrangements can each be looked at. Four could not, which is why
+     this was cut to half speed when there were four of them; with two it
+     wants most of that back, and the colour wheel stretches over it. */
+  const MOVE=780, WIRE_T=1180, REST=620;
   /* How long one connection takes to flare and settle. It has to be short
      next to the spread of start times below, or the band of lit edges is as
      wide as the cloud and the wiring reads as the whole thing blinking on
      rather than as something travelling outward from the middle. */
-  const PULSE=190;
+  const PULSE=230;
   /* Fired in a random order the cloud read as noise rather than as something
      spreading, so each edge now takes its turn from how far out it sits. A
      fifth of the timing stays random: pure radius order wires in visible
@@ -1208,7 +1208,15 @@ async function play(data){
      between two endpoints. */
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
     $("step").textContent="4 / 6";
-    const C=G.ctx, TAPS=C.taps, ALL=C.words;
+    const C=G.ctx, ALL=C.words;
+    /* Ten readings close together had each word drifting in and out as the
+       middle layers disagreed by a little, which reads as jitter rather than
+       as a journey. Four of them, far apart, and each word mostly travels one
+       way: the embedding, then a third of the way, then most of the way, then
+       the end. Every one is still a measurement; there are simply fewer of
+       them between here and there. */
+    const PICK=C.taps.length>=9?[0,5,8,C.taps.length-1]
+              :C.taps.map((_,i)=>i);
     /* every word of the question, because the sentence is the thing doing
        the changing and half a sentence cannot show it. What gives on a
        narrow screen is how much company each one keeps, not how many of
@@ -1223,6 +1231,8 @@ async function play(data){
                grp:keep.map(j=>(e.grp||[])[j]||0), pull:e.pull||[],
                at:e.at.map(r=>keep.map(j=>r[j])) };
     });
+    const TAPS=PICK.map(i=>C.taps[i]);
+    W.forEach(e=>{ e.at=PICK.map(i=>e.at[i]); });
     const N=W.length;
     /* where each word is standing RIGHT NOW, at the end of the last step, so
        this one can start from there instead of cutting to a new scene */
@@ -1409,21 +1419,21 @@ async function play(data){
       await clock(2300,()=>{});
       if(me!==run) return;
     }
-    const wn=NODES.map(n=>n.op), we=EDGES.map(e=>e.op);
-    await clock(420,(_,t)=>{ const f=1-seg(t,0,420);
-      NODES.forEach((n,i)=>n.op=wn[i]*f);
-      EDGES.forEach((e,i)=>e.op=we[i]*f); });
-    if(me!==run) return;
-    NODES.length=0; EDGES.length=0; BOXR=box0;
-    old.forEach((n,i)=>{ n.op=oldOp[i]; NODES.push(n); });
-    oldE.forEach((e,i)=>{ e.op=oldEOp[i]; EDGES.push(e); });
-    CAMR=cam0[0]; CAMA=cam0[1]; CAMB=cam0[2]; CAMY=cam0[3]; LOOK=look0;
+    /* and it does NOT hand back to the cloud. Putting the box and its
+       hundred and thirty words back so the fold could close on them was a cut
+       in the opposite direction, and the fold does not need them: it folds
+       whatever is standing there. The words that are standing there are the
+       ones the sentence just finished choosing, which is a better thing to
+       compress into a cursor than a box they left two steps ago. */
   }
 
   /* ---------- 5 · compressed into the cursor ---------- */
   $("step").textContent="5 / 6";
   hud("32 layers, one forward pass");
-  const R4=nodes.concat(cube);   /* the frame folds away with its contents */
+  /* whatever is on screen, which is the company step's words when there was
+     one and the cloud and its frame when there was not */
+  const R4=NODES.slice();
+  const CAMSTART=CAMR;
   const xs=R4.map(n=>n.h.x), lo=Math.min.apply(null,xs), hi=Math.max.apply(null,xs);
   const ys=R4.map(n=>n.h.y), ylo=Math.min.apply(null,ys), yhi=Math.max.apply(null,ys);
   /* The bundle's width is derived, not guessed. The caret is drawn 3px wide
@@ -1445,6 +1455,15 @@ async function play(data){
      it, which is what let the stage open already clay. */
   const col0=EDGES.map(e=>e.col.clone());
   const warm0=R4.map(n=>n.warm===undefined?(n.clay?1:0):n.warm);
+  /* A word that came out of the company step is carrying an area-of-meaning
+     hue, and hue beats warm when the label is drawn, so without this the
+     stack folds into a green and blue cursor. The whole cycle drains back to
+     clay as it packs: the colour was a way of reading the cloud, and the
+     cursor is not the cloud. Nearest turn of the wheel, so a word sitting at
+     330 goes forward to 375 rather than most of the way round to 15. */
+  const hue0=R4.map(n=>{ if(n.hue===undefined) return null;
+    let h=n.hue; while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360;
+    return [h, n.hueS===undefined?.62:n.hueS]; });
   const CC=new THREE.Color(CLAY);
   let said=0;
   /* Once the stack is a cursor there is nothing left to watch, so the hold
@@ -1459,7 +1478,7 @@ async function play(data){
        Nothing waits for the shot. The cloud scales with the dolly so its
        apparent size holds until the fold itself takes it. */
     const warm=io(seg(t,800,2180));
-    const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAM3,ck);
+    const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
     LOOK=V3(0,lerp(cam0[3],22,ck),0);
     BOXR=[RX*sc,RY*sc,RZ*sc];
@@ -1481,6 +1500,9 @@ async function play(data){
       n.h.set(hx+(n.sx-hx)*k, ry+(yc-ry)*close, hz*(1-k));
       n.size=n.size0*(1-close*.94);
       n.warm=lerp(warm0[n.i4],1,warm);
+      const h0=hue0[n.i4];
+      if(h0){ if(warm>=1){ n.hue=undefined; n.hueS=undefined; }
+              else { n.hue=lerp(h0[0],CLAY_H,warm); n.hueS=lerp(h0[1],.62,warm); } }
       n.op=n.op0*(1-gone)*(1-.35*packed);
     });
     EDGES.forEach((e,ei)=>{
