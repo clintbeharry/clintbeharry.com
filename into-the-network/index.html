@@ -171,27 +171,62 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   border-radius:0;
   transition:height .44s cubic-bezier(.4,0,.2,1)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
-/* the frost: a cool lift of everything that is dark, leaving what is lit
-   alone, so the blacks go to slate and a clay word stays clay */
-.stage::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+/* The glass, in four layers, because one flat wash over everything is what
+   made it read as murk rather than as a pane.
+
+   1. the body of the glass: frost, but POOLED. A single even screen across
+      the whole surface is a cloud; real glass catches light in one place and
+      goes nearly clear elsewhere, so the lift is a radial sitting off the
+      top left corner and falling away to almost nothing at the bottom right.
+   2. the sheen: two specular bands that drift across the face, because a
+      still highlight is paint and a moving one is a surface.
+   3. the depth: what makes it sit BEHIND the doors rather than between them.
+      A long shadow thrown down from the upper lip over a third of the
+      height, a shorter one rising from the lower lip where the pane carries
+      on under the door, and the two side walls of the recess. Over the top
+      of both, a warm hairline and its spill, because the light in here comes
+      off the lit edge of a door.
+   4. the doors themselves, which cast the travelling version of the same
+      shadow and take it with them when they go. */
+.stage::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
   mix-blend-mode:screen;
   background:
-    linear-gradient(180deg, #1b1f26 0%, #151921 42%, #10141a 78%, #0c0f14 100%)}
-/* and its surface: one sheen down the face, the walls of the recess, and the
-   warm light the two lips keep */
+    radial-gradient(135% 150% at 14% -22%,
+      #2b3242 0%, #1d2330 28%, #121720 52%, #0a0d12 76%, #06080b 100%)}
+.sheen{position:absolute;top:-25%;bottom:-25%;left:-40%;right:-40%;
+  z-index:2;pointer-events:none;mix-blend-mode:screen;
+  background:
+    linear-gradient(104deg,
+      rgba(255,255,255,0) 4%,    rgba(255,255,255,.05) 9%,
+      rgba(255,255,255,.085) 11%, rgba(255,255,255,0) 16%,
+      rgba(255,255,255,0) 30%,   rgba(255,255,255,.045) 35.5%,
+      rgba(255,255,255,.15) 38.5%, rgba(255,255,255,.05) 41.5%,
+      rgba(255,255,255,0) 47%,
+      rgba(255,255,255,0) 60%,   rgba(255,255,255,.055) 64%,
+      rgba(255,255,255,.1) 65.5%, rgba(255,255,255,0) 71%,
+      rgba(255,255,255,0) 84%,   rgba(255,255,255,.07) 88%,
+      rgba(255,255,255,.04) 90%, rgba(255,255,255,0) 95%);
+  animation:glide 19s linear infinite}
+@keyframes glide{0%{transform:translateX(-26%)}100%{transform:translateX(26%)}}
 .stage::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
   background:
-    linear-gradient(176deg,
-      rgba(255,255,255,.13) 0%, rgba(255,255,255,.035) 14%,
-      rgba(255,255,255,0) 38%, rgba(255,255,255,0) 66%,
-      rgba(255,255,255,.028) 86%, rgba(255,255,255,.085) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(233,142,104,.62),
-    inset 0 14px 26px -10px rgba(201,97,58,.30),
-    inset 0 -1px 0 rgba(233,142,104,.5),
-    inset 0 -13px 24px -10px rgba(201,97,58,.22),
-    inset 0 20px 26px -16px rgba(0,0,0,.88),
-    inset 0 -18px 24px -16px rgba(0,0,0,.7)}
+    /* the lit lip of each door, and the warm light it throws in */
+    linear-gradient(180deg, rgba(255,196,158,.82) 0,
+      rgba(255,178,136,.30) 1.1%, rgba(226,112,62,.14) 3%,
+      rgba(226,112,62,.04) 7%, rgba(226,112,62,0) 12%),
+    linear-gradient(0deg, rgba(255,178,138,.56) 0,
+      rgba(255,170,128,.26) 1.4%, rgba(226,112,62,.13) 3.5%,
+      rgba(226,112,62,0) 12%),
+    /* the overhang above, thrown a long way down the pane */
+    linear-gradient(180deg, rgba(0,0,0,.96) 0, rgba(0,0,0,.8) 2.5%,
+      rgba(0,0,0,.46) 9%, rgba(0,0,0,.2) 19%, rgba(0,0,0,.06) 30%,
+      rgba(0,0,0,0) 42%),
+    /* the pane running on underneath the door below */
+    linear-gradient(0deg, rgba(0,0,0,.94) 0, rgba(0,0,0,.68) 2.5%,
+      rgba(0,0,0,.34) 8%, rgba(0,0,0,.1) 17%, rgba(0,0,0,0) 28%),
+    /* and the two walls of the cut */
+    linear-gradient(90deg, rgba(0,0,0,.62) 0, rgba(0,0,0,.2) 1.6%, rgba(0,0,0,0) 5%),
+    linear-gradient(270deg, rgba(0,0,0,.62) 0, rgba(0,0,0,.2) 1.6%, rgba(0,0,0,0) 5%)}
 
 /* the two doors, which are the chat surface itself. Each door covers just
    over half, so shut they overlap and what shows at the join is the seam
@@ -202,19 +237,25 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      per cent open in under half the time, which reads as a cut rather than
      as two panels moving. */
   transition:transform .62s cubic-bezier(.45,.04,.25,1)}
-/* the lit leading edge, and the light and shadow it throws down the glass */
+/* A door is a plate held in front of the pane: a lit edge, a warm spill just
+   under it, and then a long hard shadow. Retracted it sits just outside the
+   opening, so the shadow is still thrown across the first inch of glass and
+   the light still comes off its edge. That is the whole depth cue. */
 .door.up{top:0;transform:translateY(0);
-  box-shadow:0 1px 0 rgba(236,150,112,.8),
-             0 13px 26px -6px rgba(201,97,58,.42),
-             0 16px 30px -4px rgba(0,0,0,.85)}
+  box-shadow:0 1px 0 rgba(255,190,150,.92),
+             0 4px 12px rgba(236,126,76,.5),
+             0 16px 26px rgba(0,0,0,.95),
+             0 44px 64px rgba(0,0,0,.66)}
 .door.dn{bottom:0;transform:translateY(0);
-  box-shadow:0 -1px 0 rgba(236,150,112,.72),
-             0 -13px 26px -6px rgba(201,97,58,.34),
-             0 -16px 30px -4px rgba(0,0,0,.8)}
+  box-shadow:0 -1px 0 rgba(255,182,142,.8),
+             0 -4px 11px rgba(236,126,76,.4),
+             0 -14px 24px rgba(0,0,0,.92),
+             0 -38px 56px rgba(0,0,0,.56)}
 .stage.open .door.up{transform:translateY(-101%)}
 .stage.open .door.dn{transform:translateY(101%)}
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
+  .sheen{animation:none}
 }
 
 #ov{pointer-events:none}
@@ -552,6 +593,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   <div class="stage" id="stage">
     <canvas id="gl"></canvas>
     <canvas id="ov"></canvas>
+    <i class="sheen"></i>
     <i class="door up"></i><i class="door dn"></i>
     <div class="hud" id="hud"></div>
   </div>
