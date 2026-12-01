@@ -48,11 +48,11 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     w.appendChild(mark);
     t.appendChild(w);
-    /* The control is one element handed from turn to turn, the way the
+    /* The transport is one element handed from turn to turn, the way the
        caption is: there is only ever one sequence running, so there is only
-       ever one thing to pause. */
-    const pz = $("pause");
-    if(pz) claim(pz, w);
+       ever one thing to steer. */
+    const tr = $("tr");
+    if(tr) claim(tr, w);
     const h = $("hud");
     if(h){ claim(h, w); h.textContent = ""; }
   }
@@ -237,9 +237,9 @@ async function ask(text){
 let answering = null;
 window.onCursor = () => { if(answering) answering.classList.add("answering"); };
 
-/* One listener, on the one control, set once. It drives the engine's flag and
-   its own glyph, and the engine reads the same flag back when a run starts so
-   a replay never begins paused. */
+/* One set of listeners, on the one transport, set once. They drive the
+   engine's flags and their own glyphs, and the engine reads the same flags
+   back when a run starts, so a replay never begins paused or mid-seek. */
 function pauseUI(){
   const b = $("pause");
   if(!b) return;
@@ -248,22 +248,35 @@ function pauseUI(){
   b.setAttribute("aria-label", on ? "Play" : "Pause");
 }
 window.pauseUI = pauseUI;
+/* Called by the engine every time it crosses a step boundary, including the
+   ones it crosses at speed while seeking. */
+window.transportUI = (at, n, seeking) => {
+  const p = $("prev"), x = $("next");
+  if(p) p.disabled = seeking || at <= 1;
+  if(x) x.disabled = seeking || at >= n;
+};
 (function(){
-  const b = $("pause");
+  const b = $("pause"), p = $("prev"), x = $("next");
   if(!b) return;
   b.onclick = () => {
     if(window.setPaused) window.setPaused(!(window.isPaused && window.isPaused()));
     pauseUI();
   };
+  const seek = d => () => { if(window.seekStep) window.seekStep(d); };
+  if(p) p.onclick = seek(-1);
+  if(x) x.onclick = seek(1);
   pauseUI();
+  if(window.transportUI) window.transportUI(0, 6, false);
 })();
-/* Space is what every player in the world uses, so it works here too, except
-   while someone is typing their own question into the composer. */
+/* Space holds, the arrow keys step: what every player in the world does,
+   except while somebody is typing their own question into the composer. */
 addEventListener("keydown", e => {
-  if(e.code !== "Space" || e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+  if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   const b = $("pause");
   if(!b || !b.offsetParent) return;
-  e.preventDefault(); b.onclick();
+  if(e.code === "Space"){ e.preventDefault(); b.onclick(); return; }
+  if(e.code === "ArrowLeft" && !$("prev").disabled){ e.preventDefault(); $("prev").onclick(); }
+  if(e.code === "ArrowRight" && !$("next").disabled){ e.preventDefault(); $("next").onclick(); }
 });
 
 /* The sequence folded the whole network into a blinking cursor. The cursor
@@ -945,9 +958,17 @@ function actions(t){
     b.dataset.a = key; b.textContent = label;
     a.appendChild(b); return b;
   };
-  /* Pause steered the sequence, which by now has finished and gone. Replay
-     is the only thing left that means anything here. */
-  mk("replay", "Replay").onclick = () => { if(last) ask(last.prompt); };
+  /* The transport steered the sequence, which by now has finished and gone.
+     Replay is the only thing left that means anything here, and it is drawn
+     as the same control wearing a name: the glyph in its round target, the
+     hairline that a control standing on its own needs in order to read as
+     one at all. */
+  mk("replay", "Replay").innerHTML =
+    '<svg viewBox="0 0 13 13" aria-hidden="true">'
+    + '<path d="M6.5 1.7a4.8 4.8 0 1 0 4.6 6.1l-1.6-.4A3.15 3.15 0 1 1 6.5 3.3'
+    + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
+    + '</svg><span>Replay</span>';
+  a.querySelector('[data-a="replay"]').onclick = () => { if(last) ask(last.prompt); };
   t.appendChild(a);
 }
 

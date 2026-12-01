@@ -24,6 +24,9 @@
   --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
   --rule:#ffffff0a; --rule-2:#ffffff14;
   --clay:#d97757; --clay-hot:#c6613f;
+  /* the transport's three weights of clay: a resting glyph, the ghost it
+     sits on when pointed at, and the hairline a labelled control wears */
+  --clay-wash:#d9775721; --clay-wash-2:#d9775734; --clay-line:#d9775747;
   --sans:ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --col:760px;
@@ -73,21 +76,40 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
 
-/* Pause, beside the mark. The sequence is twenty-three seconds of things
-   worth looking at and no way to stop on any of them, which is a poor deal
-   for someone who wants to read a caption or find out what a word is doing.
-   It sits with the mark because that is where the page says what it is
-   doing, and stopping it is a kind of saying. */
-.pz{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
-  margin:3px 0 0;width:13px;height:13px;flex:0 0 auto;cursor:pointer;
-  color:var(--clay);opacity:.5;transition:opacity .2s ease}
-.pz:hover,.pz:focus-visible{opacity:1}
-.pz svg{display:block;width:13px;height:13px;fill:currentColor}
-.pz .pl{display:none}
-.pz[data-p="1"]{opacity:1}
-.pz[data-p="1"] .ps{display:none}
-.pz[data-p="1"] .pl{display:block}
-.turn.bot.spoken .pz{opacity:0;pointer-events:none}
+/* ---- the transport ----
+   The sequence is twenty-five seconds of things worth looking at and used to
+   offer no way to stop on any of them, which is a poor deal for somebody who
+   wants to read a caption or work out what a word is doing. Back, hold,
+   forward: the three things anyone already knows how to do to a thing that
+   is playing.
+
+   It is one design, used twice. A control is a clay glyph in a round target,
+   dim until it is wanted. The middle one is a step larger and a shade
+   brighter because it is the one being reached for. The same glyph in the
+   same target, given a label and a hairline around it, is how the page draws
+   Replay under a finished answer: a bare glyph has to sit in a row of its
+   own kind to be read, and that one stands alone.
+
+   It keeps its distance from the thinking mark. Pressed up against the dots
+   the pause bars read as a fourth and fifth dot, which is a poor first
+   impression for the only control on the page. */
+.tr{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;
+  margin:-4px 0 0 11px;transition:opacity .5s ease}
+.trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
+  width:22px;height:22px;flex:0 0 auto;cursor:pointer;color:var(--clay);
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;opacity:.42;
+  transition:opacity .18s ease,background-color .18s ease}
+.trb:hover:not(:disabled),.trb:focus-visible{opacity:1;background:var(--clay-wash)}
+.trb:disabled{opacity:.14;cursor:default}
+.trb svg{display:block;width:11px;height:11px;fill:currentColor}
+.trb.mid{width:25px;height:25px;opacity:.6}
+.trb.mid svg{width:13px;height:13px}
+.trb.mid[data-p="1"]{opacity:1;background:var(--clay-wash)}
+.trb .pl{display:none}
+.trb[data-p="1"] .ps{display:none}
+.trb[data-p="1"] .pl{display:block}
+.turn.bot.spoken .tr{opacity:0;pointer-events:none}
 
 /* What the machine is doing, with a pulse travelling along it so the line
    itself reads as work in progress. */
@@ -318,12 +340,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   height:1.15em;vertical-align:baseline}
 @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
 
-/* message actions, the way a chat shows copy and retry */
-.acts{display:flex;gap:4px;margin:9px 0 0}
-.acts button{appearance:none;background:none;border:0;cursor:pointer;
-  color:var(--dimmer);font:inherit;font-size:12px;padding:4px 8px;border-radius:7px}
-.acts button:hover:not(:disabled){color:var(--ink);background:#ffffff0f}
-.acts button:disabled{opacity:.35;cursor:default}
+/* Message actions, the way a chat shows copy and retry, and the transport's
+   own glyph given a name. Same clay, same round target inside a pill, so
+   Replay under a finished answer is recognisably the same family of control
+   as the one that was steering the sequence a moment ago. */
+.acts{display:flex;gap:6px;margin:11px 0 0}
+.acts button{appearance:none;-webkit-appearance:none;cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;height:27px;
+  padding:0 12px 0 9px;border-radius:14px;
+  border:1px solid var(--clay-line);background:none;color:var(--clay);
+  font:inherit;font-size:12px;opacity:.68;
+  transition:opacity .18s ease,background-color .18s ease,border-color .18s ease}
+.acts button:hover:not(:disabled){opacity:1;background:var(--clay-wash);
+  border-color:var(--clay)}
+.acts button:disabled{opacity:.3;cursor:default}
+.acts button svg{display:block;width:12px;height:12px;fill:currentColor;
+  flex:0 0 auto}
 
 /* the one thing the page does ask, before spending someone's bandwidth */
 .gate{border:1px solid var(--panel-line);border-radius:12px;padding:14px 16px;
@@ -444,11 +476,19 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <canvas id="ov"></canvas>
     <div class="hud" id="hud"></div>
   </div>
-  <button class="pz" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
-    <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
-                  <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
-    <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
-  </svg></button>
+  <span class="tr" id="tr">
+    <button class="trb" id="prev" aria-label="Previous step"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <path d="M10.2 2.5 4.6 6.5l5.6 4Z"/><rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>
+    </svg></button>
+    <button class="trb mid" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
+                    <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
+      <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
+    </svg></button>
+    <button class="trb" id="next" aria-label="Next step"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <path d="M2.8 2.5 8.4 6.5l-5.6 4Z"/><rect x="8.7" y="2.5" width="1.7" height="8" rx=".7"/>
+    </svg></button>
+  </span>
   <span id="step"></span><span id="note"></span>
 </div>
 

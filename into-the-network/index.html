@@ -24,6 +24,9 @@
   --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
   --rule:#ffffff0a; --rule-2:#ffffff14;
   --clay:#d97757; --clay-hot:#c6613f;
+  /* the transport's three weights of clay: a resting glyph, the ghost it
+     sits on when pointed at, and the hairline a labelled control wears */
+  --clay-wash:#d9775721; --clay-wash-2:#d9775734; --clay-line:#d9775747;
   --sans:ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --col:760px;
@@ -73,21 +76,40 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
 
-/* Pause, beside the mark. The sequence is twenty-three seconds of things
-   worth looking at and no way to stop on any of them, which is a poor deal
-   for someone who wants to read a caption or find out what a word is doing.
-   It sits with the mark because that is where the page says what it is
-   doing, and stopping it is a kind of saying. */
-.pz{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
-  margin:3px 0 0;width:13px;height:13px;flex:0 0 auto;cursor:pointer;
-  color:var(--clay);opacity:.5;transition:opacity .2s ease}
-.pz:hover,.pz:focus-visible{opacity:1}
-.pz svg{display:block;width:13px;height:13px;fill:currentColor}
-.pz .pl{display:none}
-.pz[data-p="1"]{opacity:1}
-.pz[data-p="1"] .ps{display:none}
-.pz[data-p="1"] .pl{display:block}
-.turn.bot.spoken .pz{opacity:0;pointer-events:none}
+/* ---- the transport ----
+   The sequence is twenty-five seconds of things worth looking at and used to
+   offer no way to stop on any of them, which is a poor deal for somebody who
+   wants to read a caption or work out what a word is doing. Back, hold,
+   forward: the three things anyone already knows how to do to a thing that
+   is playing.
+
+   It is one design, used twice. A control is a clay glyph in a round target,
+   dim until it is wanted. The middle one is a step larger and a shade
+   brighter because it is the one being reached for. The same glyph in the
+   same target, given a label and a hairline around it, is how the page draws
+   Replay under a finished answer: a bare glyph has to sit in a row of its
+   own kind to be read, and that one stands alone.
+
+   It keeps its distance from the thinking mark. Pressed up against the dots
+   the pause bars read as a fourth and fifth dot, which is a poor first
+   impression for the only control on the page. */
+.tr{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;
+  margin:-4px 0 0 11px;transition:opacity .5s ease}
+.trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
+  width:22px;height:22px;flex:0 0 auto;cursor:pointer;color:var(--clay);
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;opacity:.42;
+  transition:opacity .18s ease,background-color .18s ease}
+.trb:hover:not(:disabled),.trb:focus-visible{opacity:1;background:var(--clay-wash)}
+.trb:disabled{opacity:.14;cursor:default}
+.trb svg{display:block;width:11px;height:11px;fill:currentColor}
+.trb.mid{width:25px;height:25px;opacity:.6}
+.trb.mid svg{width:13px;height:13px}
+.trb.mid[data-p="1"]{opacity:1;background:var(--clay-wash)}
+.trb .pl{display:none}
+.trb[data-p="1"] .ps{display:none}
+.trb[data-p="1"] .pl{display:block}
+.turn.bot.spoken .tr{opacity:0;pointer-events:none}
 
 /* What the machine is doing, with a pulse travelling along it so the line
    itself reads as work in progress. */
@@ -318,12 +340,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   height:1.15em;vertical-align:baseline}
 @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
 
-/* message actions, the way a chat shows copy and retry */
-.acts{display:flex;gap:4px;margin:9px 0 0}
-.acts button{appearance:none;background:none;border:0;cursor:pointer;
-  color:var(--dimmer);font:inherit;font-size:12px;padding:4px 8px;border-radius:7px}
-.acts button:hover:not(:disabled){color:var(--ink);background:#ffffff0f}
-.acts button:disabled{opacity:.35;cursor:default}
+/* Message actions, the way a chat shows copy and retry, and the transport's
+   own glyph given a name. Same clay, same round target inside a pill, so
+   Replay under a finished answer is recognisably the same family of control
+   as the one that was steering the sequence a moment ago. */
+.acts{display:flex;gap:6px;margin:11px 0 0}
+.acts button{appearance:none;-webkit-appearance:none;cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;height:27px;
+  padding:0 12px 0 9px;border-radius:14px;
+  border:1px solid var(--clay-line);background:none;color:var(--clay);
+  font:inherit;font-size:12px;opacity:.68;
+  transition:opacity .18s ease,background-color .18s ease,border-color .18s ease}
+.acts button:hover:not(:disabled){opacity:1;background:var(--clay-wash);
+  border-color:var(--clay)}
+.acts button:disabled{opacity:.3;cursor:default}
+.acts button svg{display:block;width:12px;height:12px;fill:currentColor;
+  flex:0 0 auto}
 
 /* the one thing the page does ask, before spending someone's bandwidth */
 .gate{border:1px solid var(--panel-line);border-radius:12px;padding:14px 16px;
@@ -444,11 +476,19 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <canvas id="ov"></canvas>
     <div class="hud" id="hud"></div>
   </div>
-  <button class="pz" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
-    <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
-                  <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
-    <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
-  </svg></button>
+  <span class="tr" id="tr">
+    <button class="trb" id="prev" aria-label="Previous step"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <path d="M10.2 2.5 4.6 6.5l5.6 4Z"/><rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>
+    </svg></button>
+    <button class="trb mid" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
+                    <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
+      <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
+    </svg></button>
+    <button class="trb" id="next" aria-label="Next step"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <path d="M2.8 2.5 8.4 6.5l-5.6 4Z"/><rect x="8.7" y="2.5" width="1.7" height="8" rx=".7"/>
+    </svg></button>
+  </span>
   <span id="step"></span><span id="note"></span>
 </div>
 
@@ -690,12 +730,37 @@ function s2w(px,py){
 
 /* ------------------------------------------------------------------ clock */
 let run=0, paused=false, drifting=true, GT=0;
+/* Stepping.
+
+   The sequence is a chain of awaited clocks, which is the right shape for
+   writing it and the wrong shape for seeking through it: there is no frame
+   number to jump to, only a program that has to have run. So seeking does
+   not jump, it RUNS, with every clock finishing in a single frame at its own
+   last tick. Each tick function is a function of progress and nothing else,
+   so a clock asked for its last frame leaves the same state behind as one
+   that spent two seconds getting there, and the step after it opens on
+   exactly what it would have opened on.
+
+   Forward is therefore: keep running, instantly, until the next step mark.
+   Back is: start the whole thing again and run instantly until the mark
+   before the one we were on. Back costs a few hundred milliseconds of real
+   time on a sequence that takes twenty-five seconds to watch, which is a
+   better trade than keeping a snapshot of the world at every boundary. */
+let seekTo=-1, curStep=0, stepsN=6;
+function mark(i,label){
+  curStep=i;
+  $("step").textContent=label;
+  if(seekTo>=0 && i>=seekTo) seekTo=-1;
+  if(window.transportUI) window.transportUI(i, stepsN, seekTo>=0);
+}
 function clock(ms,onTick){
   const me=run;
+  if(seekTo>=0){ onTick(1,ms); return Promise.resolve(); }
   return new Promise(res=>{
     let el=0,last=performance.now();
     (function step(t){
       if(me!==run) return res();
+      if(seekTo>=0){ onTick(1,ms); return res(); }
       const dt=t-last; last=t; if(!paused) el+=dt;
       onTick(Math.min(1,el/ms),el);
       el>=ms?res():requestAnimationFrame(step);
@@ -990,7 +1055,7 @@ async function play(data){
   await sleep(760); if(me!==run) return;
 
   /* ---------- 1 · the words come across ---------- */
-  $("step").textContent="1 / 6";
+  mark(1,"1 / 6");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -1010,7 +1075,7 @@ async function play(data){
   marks.forEach(b=>b.classList.add("sent"));
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  $("step").textContent="2 / 6";
+  mark(2,"2 / 6");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -1104,7 +1169,7 @@ async function play(data){
   recs.forEach(r=>{ if(r.e2) r.e2.op=0; });
 
   /* ---------- 3 · the same space, along different axes ---------- */
-  $("step").textContent="3 / 6";
+  mark(3,"3 / 6");
   /* What the pass is doing, in the fewest words that are still true. */
   /* These are not four pictures of the same thing. Each reads a different
      slice of the space the words are held in, and what falls near what
@@ -1267,7 +1332,7 @@ async function play(data){
      that depth, so a word drawing closer drew closer. Nothing is tweened
      between two endpoints. */
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
-    $("step").textContent="4 / 6";
+    mark(4,"4 / 6");
     const C=G.ctx, ALL=C.words;
     /* Ten readings close together had each word drifting in and out as the
        middle layers disagreed by a little, which reads as jitter rather than
@@ -1696,7 +1761,7 @@ async function play(data){
   }
 
   /* ---------- 5 · compressed into the cursor ---------- */
-  $("step").textContent="5 / 6";
+  mark(5,"5 / 6");
   hud("32 layers, one forward pass");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
@@ -1801,7 +1866,7 @@ async function play(data){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  $("step").textContent="writing";
+  mark(6,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -1813,6 +1878,24 @@ window.stopRun=()=>{ run++; LATE=null; NODES.length=0; EDGES.length=0; HITS.leng
   ctx.clearRect(0,0,ov.width,ov.height); renderer.render(scene,cam); };
 window.isPaused=()=>paused;
 window.setPaused=v=>{paused=v;};
+/* Forward skips to the next mark by running the rest of this step in one
+   frame. Back starts the run again and does the same until the mark before
+   the one we were on. Either way the sequence arrives paused, because
+   somebody who is stepping wants to look at where they landed, not to be
+   carried off it. */
+window.stepAt=()=>curStep;
+window.stepCount=()=>stepsN;
+window.seekStep=d=>{
+  if(!G) return;
+  const want=Math.max(1,Math.min(stepsN,curStep+d));
+  if(want===curStep && d>0) return;
+  paused=false;
+  if(d>0 && want>curStep){ seekTo=want; }
+  else { seekTo=want; play(G); }
+  const hold=()=>{ if(seekTo>=0) return requestAnimationFrame(hold);
+                   paused=true; if(window.pauseUI) window.pauseUI(); };
+  requestAnimationFrame(hold);
+};
 /* The provenance line has to change with the question, because the two kinds
    of run are honest about different things. A recorded question carries a real
    MDS projection of the embedding matrix. A typed one cannot: that table is
@@ -1916,11 +1999,11 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     w.appendChild(mark);
     t.appendChild(w);
-    /* The control is one element handed from turn to turn, the way the
+    /* The transport is one element handed from turn to turn, the way the
        caption is: there is only ever one sequence running, so there is only
-       ever one thing to pause. */
-    const pz = $("pause");
-    if(pz) claim(pz, w);
+       ever one thing to steer. */
+    const tr = $("tr");
+    if(tr) claim(tr, w);
     const h = $("hud");
     if(h){ claim(h, w); h.textContent = ""; }
   }
@@ -2105,9 +2188,9 @@ async function ask(text){
 let answering = null;
 window.onCursor = () => { if(answering) answering.classList.add("answering"); };
 
-/* One listener, on the one control, set once. It drives the engine's flag and
-   its own glyph, and the engine reads the same flag back when a run starts so
-   a replay never begins paused. */
+/* One set of listeners, on the one transport, set once. They drive the
+   engine's flags and their own glyphs, and the engine reads the same flags
+   back when a run starts, so a replay never begins paused or mid-seek. */
 function pauseUI(){
   const b = $("pause");
   if(!b) return;
@@ -2116,22 +2199,35 @@ function pauseUI(){
   b.setAttribute("aria-label", on ? "Play" : "Pause");
 }
 window.pauseUI = pauseUI;
+/* Called by the engine every time it crosses a step boundary, including the
+   ones it crosses at speed while seeking. */
+window.transportUI = (at, n, seeking) => {
+  const p = $("prev"), x = $("next");
+  if(p) p.disabled = seeking || at <= 1;
+  if(x) x.disabled = seeking || at >= n;
+};
 (function(){
-  const b = $("pause");
+  const b = $("pause"), p = $("prev"), x = $("next");
   if(!b) return;
   b.onclick = () => {
     if(window.setPaused) window.setPaused(!(window.isPaused && window.isPaused()));
     pauseUI();
   };
+  const seek = d => () => { if(window.seekStep) window.seekStep(d); };
+  if(p) p.onclick = seek(-1);
+  if(x) x.onclick = seek(1);
   pauseUI();
+  if(window.transportUI) window.transportUI(0, 6, false);
 })();
-/* Space is what every player in the world uses, so it works here too, except
-   while someone is typing their own question into the composer. */
+/* Space holds, the arrow keys step: what every player in the world does,
+   except while somebody is typing their own question into the composer. */
 addEventListener("keydown", e => {
-  if(e.code !== "Space" || e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+  if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   const b = $("pause");
   if(!b || !b.offsetParent) return;
-  e.preventDefault(); b.onclick();
+  if(e.code === "Space"){ e.preventDefault(); b.onclick(); return; }
+  if(e.code === "ArrowLeft" && !$("prev").disabled){ e.preventDefault(); $("prev").onclick(); }
+  if(e.code === "ArrowRight" && !$("next").disabled){ e.preventDefault(); $("next").onclick(); }
 });
 
 /* The sequence folded the whole network into a blinking cursor. The cursor
@@ -2813,9 +2909,17 @@ function actions(t){
     b.dataset.a = key; b.textContent = label;
     a.appendChild(b); return b;
   };
-  /* Pause steered the sequence, which by now has finished and gone. Replay
-     is the only thing left that means anything here. */
-  mk("replay", "Replay").onclick = () => { if(last) ask(last.prompt); };
+  /* The transport steered the sequence, which by now has finished and gone.
+     Replay is the only thing left that means anything here, and it is drawn
+     as the same control wearing a name: the glyph in its round target, the
+     hairline that a control standing on its own needs in order to read as
+     one at all. */
+  mk("replay", "Replay").innerHTML =
+    '<svg viewBox="0 0 13 13" aria-hidden="true">'
+    + '<path d="M6.5 1.7a4.8 4.8 0 1 0 4.6 6.1l-1.6-.4A3.15 3.15 0 1 1 6.5 3.3'
+    + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
+    + '</svg><span>Replay</span>';
+  a.querySelector('[data-a="replay"]').onclick = () => { if(last) ask(last.prompt); };
   t.appendChild(a);
 }
 

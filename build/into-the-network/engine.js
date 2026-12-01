@@ -230,12 +230,37 @@ function s2w(px,py){
 
 /* ------------------------------------------------------------------ clock */
 let run=0, paused=false, drifting=true, GT=0;
+/* Stepping.
+
+   The sequence is a chain of awaited clocks, which is the right shape for
+   writing it and the wrong shape for seeking through it: there is no frame
+   number to jump to, only a program that has to have run. So seeking does
+   not jump, it RUNS, with every clock finishing in a single frame at its own
+   last tick. Each tick function is a function of progress and nothing else,
+   so a clock asked for its last frame leaves the same state behind as one
+   that spent two seconds getting there, and the step after it opens on
+   exactly what it would have opened on.
+
+   Forward is therefore: keep running, instantly, until the next step mark.
+   Back is: start the whole thing again and run instantly until the mark
+   before the one we were on. Back costs a few hundred milliseconds of real
+   time on a sequence that takes twenty-five seconds to watch, which is a
+   better trade than keeping a snapshot of the world at every boundary. */
+let seekTo=-1, curStep=0, stepsN=6;
+function mark(i,label){
+  curStep=i;
+  $("step").textContent=label;
+  if(seekTo>=0 && i>=seekTo) seekTo=-1;
+  if(window.transportUI) window.transportUI(i, stepsN, seekTo>=0);
+}
 function clock(ms,onTick){
   const me=run;
+  if(seekTo>=0){ onTick(1,ms); return Promise.resolve(); }
   return new Promise(res=>{
     let el=0,last=performance.now();
     (function step(t){
       if(me!==run) return res();
+      if(seekTo>=0){ onTick(1,ms); return res(); }
       const dt=t-last; last=t; if(!paused) el+=dt;
       onTick(Math.min(1,el/ms),el);
       el>=ms?res():requestAnimationFrame(step);
@@ -530,7 +555,7 @@ async function play(data){
   await sleep(760); if(me!==run) return;
 
   /* ---------- 1 · the words come across ---------- */
-  $("step").textContent="1 / 6";
+  mark(1,"1 / 6");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -550,7 +575,7 @@ async function play(data){
   marks.forEach(b=>b.classList.add("sent"));
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  $("step").textContent="2 / 6";
+  mark(2,"2 / 6");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -644,7 +669,7 @@ async function play(data){
   recs.forEach(r=>{ if(r.e2) r.e2.op=0; });
 
   /* ---------- 3 · the same space, along different axes ---------- */
-  $("step").textContent="3 / 6";
+  mark(3,"3 / 6");
   /* What the pass is doing, in the fewest words that are still true. */
   /* These are not four pictures of the same thing. Each reads a different
      slice of the space the words are held in, and what falls near what
@@ -807,7 +832,7 @@ async function play(data){
      that depth, so a word drawing closer drew closer. Nothing is tweened
      between two endpoints. */
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
-    $("step").textContent="4 / 6";
+    mark(4,"4 / 6");
     const C=G.ctx, ALL=C.words;
     /* Ten readings close together had each word drifting in and out as the
        middle layers disagreed by a little, which reads as jitter rather than
@@ -1236,7 +1261,7 @@ async function play(data){
   }
 
   /* ---------- 5 · compressed into the cursor ---------- */
-  $("step").textContent="5 / 6";
+  mark(5,"5 / 6");
   hud("32 layers, one forward pass");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
@@ -1341,7 +1366,7 @@ async function play(data){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  $("step").textContent="writing";
+  mark(6,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -1353,6 +1378,24 @@ window.stopRun=()=>{ run++; LATE=null; NODES.length=0; EDGES.length=0; HITS.leng
   ctx.clearRect(0,0,ov.width,ov.height); renderer.render(scene,cam); };
 window.isPaused=()=>paused;
 window.setPaused=v=>{paused=v;};
+/* Forward skips to the next mark by running the rest of this step in one
+   frame. Back starts the run again and does the same until the mark before
+   the one we were on. Either way the sequence arrives paused, because
+   somebody who is stepping wants to look at where they landed, not to be
+   carried off it. */
+window.stepAt=()=>curStep;
+window.stepCount=()=>stepsN;
+window.seekStep=d=>{
+  if(!G) return;
+  const want=Math.max(1,Math.min(stepsN,curStep+d));
+  if(want===curStep && d>0) return;
+  paused=false;
+  if(d>0 && want>curStep){ seekTo=want; }
+  else { seekTo=want; play(G); }
+  const hold=()=>{ if(seekTo>=0) return requestAnimationFrame(hold);
+                   paused=true; if(window.pauseUI) window.pauseUI(); };
+  requestAnimationFrame(hold);
+};
 /* The provenance line has to change with the question, because the two kinds
    of run are honest about different things. A recorded question carries a real
    MDS projection of the embedding matrix. A typed one cannot: that table is
