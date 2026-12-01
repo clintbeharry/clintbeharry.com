@@ -1,0 +1,591 @@
+<title>Transparent Housing</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500&display=swap">
+<style>
+/* Layout: a colourway sheet. Six windows onto the same running machine, each
+   behind a different housing, with the spec written under it the way a
+   hardware sheet writes a finish code. The page is the bench; the materials
+   are the only colour on it. */
+:root{
+  --ink:#f2efed; --dim:#a8a19c; --dimmer:#6f6865;
+  --bench:#141312; --bench-2:#1b1a18; --rule:#ffffff14;
+  --clay:#d97757; --clay-wash:#d9775721; --clay-line:#d9775747;
+  --display:"Archivo",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --body:"Inter",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bench);color:var(--ink);font-family:var(--body);
+  font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1140px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0}
+
+/* ---- masthead ---- */
+.top{padding-block:56px 26px;border-bottom:1px solid var(--rule)}
+.kick{font-family:var(--mono);font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--clay);margin:0 0 18px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(34px,6.4vw,62px);
+  line-height:1.02;letter-spacing:-.025em;margin:0;text-wrap:balance;max-width:16ch}
+.lede{margin:20px 0 0;max-width:62ch;color:var(--dim);font-size:16.5px}
+.lede b{color:var(--ink);font-weight:500}
+
+/* ---- the shared transport, carried over from the piece itself ---- */
+.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap;
+  padding-block:16px;border-bottom:1px solid var(--rule)}
+.trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
+  width:25px;height:25px;flex:0 0 auto;cursor:pointer;color:var(--clay);
+  display:inline-flex;align-items:center;justify-content:center;border-radius:50%;
+  opacity:.6;transition:opacity .18s ease,background-color .18s ease}
+.trb:hover,.trb:focus-visible{opacity:1;background:var(--clay-wash)}
+.trb svg{display:block;width:13px;height:13px;fill:currentColor}
+.trb .pl{display:none}
+.trb[data-p="1"]{opacity:1;background:var(--clay-wash)}
+.trb[data-p="1"] .ps{display:none}
+.trb[data-p="1"] .pl{display:block}
+.barnote{font-family:var(--mono);font-size:11.5px;color:var(--dimmer);
+  letter-spacing:.02em;min-width:0}
+
+/* ---- sections ---- */
+section{padding-block:44px 8px}
+.shead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 6px}
+h2{font-family:var(--display);font-weight:600;font-size:23px;letter-spacing:-.01em;
+  margin:0}
+.snum{font-family:var(--mono);font-size:11px;color:var(--clay);letter-spacing:.14em}
+.sdek{margin:0 0 30px;max-width:60ch;color:var(--dim);font-size:14.5px}
+
+/* ---- the cards ---- */
+.grid{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{display:flex;flex-direction:column;gap:0;min-width:0}
+.win{position:relative;width:100%;aspect-ratio:420/262;max-width:100%;
+  border-radius:16px;overflow:hidden;background:#0d0c0c}
+.win canvas{display:block;width:100%;height:100%}
+.meta{display:flex;align-items:baseline;gap:10px;margin:14px 0 0;flex-wrap:wrap}
+.name{font-family:var(--display);font-weight:600;font-size:16.5px;letter-spacing:-.005em}
+.code{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  color:var(--clay);border:1px solid var(--clay-line);border-radius:999px;
+  padding:2px 8px;white-space:nowrap}
+.note{margin:7px 0 0;color:var(--dim);font-size:13.5px;line-height:1.55;max-width:46ch}
+
+/* ---- closing ---- */
+.end{padding-block:48px 64px;border-top:1px solid var(--rule);margin-top:46px}
+.end h2{margin-bottom:14px}
+.end p{margin:0 0 14px;max-width:62ch;color:var(--dim);font-size:14.5px}
+.end p:last-child{margin-bottom:0}
+.end strong{color:var(--ink);font-weight:500}
+@media (prefers-reduced-motion:reduce){
+  .trb{transition:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <p class="kick">Into the Network · housing study</p>
+    <h1>What if you could see the model working?</h1>
+    <p class="lede">The sequence between a question and an answer is the inside
+    of the machine: embeddings, three rounds of attention, a field of candidates
+    collapsing into one word. Right now it plays on a flat dark stage. These six
+    studies ask what it looks like <b>through something</b> — the tinted
+    polycarbonate of a 1998 console, or a sheet of optical glass.
+    Every window below is the same animation, running live, composited through a
+    different housing.</p>
+  </header>
+
+  <div class="bar">
+    <button class="trb" id="pz" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
+                    <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
+      <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
+    </svg></button>
+    <span class="barnote" id="barnote">one machine, six housings · all six windows share a single clock</span>
+  </div>
+
+  <section>
+    <div class="shead"><span class="snum">A</span><h2>Translucent shell</h2></div>
+    <p class="sdek">Tinted polycarbonate, the way Apple, Nintendo and Sega sold it
+    between 1998 and 2001. The point was never clarity. It was that the thing
+    admitted to being a machine: you saw ribs, bosses, a seam, and the parts
+    going about their business behind a colour.</p>
+    <div class="grid" id="gridA"></div>
+  </section>
+
+  <section>
+    <div class="shead"><span class="snum">B</span><h2>Optical glass</h2></div>
+    <p class="sdek">The other tradition. Glass does not tint what is behind it,
+    it <em>bends</em> it: a thick edge magnifies, a frosted face scatters, and a
+    bright specular line tells you where the surface is. Nothing is hidden.
+    Things further from the surface are simply harder to resolve.</p>
+    <div class="grid" id="gridB"></div>
+  </section>
+
+  <div class="end">
+    <h2>Which one argues for the piece</h2>
+    <p><strong>The shell is the honest one.</strong> The claim the piece makes is
+    that a language model is a mechanism, not an oracle, and translucent plastic
+    is the only material in consumer history that was sold on exactly that claim.
+    Tinting the interstitial animation clay and leaving the ribs visible says
+    "this is the inside of the thing" before a word of the caption is read.</p>
+    <p><strong>The glass is the one that scales.</strong> Frost gives a reason
+    for the answer to arrive legible while the working is still soft behind it:
+    depth becomes focus, and the caption can sit on the surface without a panel
+    behind it. It also survives being a small element on a page rather than the
+    whole page.</p>
+    <p>The study worth running next is a hybrid: glass optics for the stage so
+    the text stays crisp, and one honest shell detail — a seam, a boss, a rib
+    at the edge — to keep the admission that there is a machine in here.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ------------------------------------------------------------------
+   One machine, six housings.
+
+   The content is drawn once per frame into an offscreen canvas: a small
+   version of the real sequence, with the words of a recorded question, the
+   company each one keeps, the threads between them and a caret waiting at the
+   bottom. Every window then composites that same image through its own
+   material. Nothing here is a picture of the animation; it is the animation,
+   six times, which is the only way to judge a housing.
+
+   The blur used by the glass studies is computed once into a second offscreen
+   rather than three times at draw, because a 12px canvas blur is the most
+   expensive thing on this page by an order of magnitude.
+------------------------------------------------------------------ */
+var MW=420, MH=262, DPR=Math.min(2, window.devicePixelRatio||1);
+var CLAY="#d97757", RGB=[217,119,87];
+
+function mk(w,h){ var c=document.createElement("canvas");
+  c.width=Math.round(w*DPR); c.height=Math.round(h*DPR);
+  var x=c.getContext("2d"); x.scale(DPR,DPR); return {c:c,x:x}; }
+
+var off=mk(MW,MH), blur=mk(MW,MH);
+
+/* the recorded question, and the company its words keep */
+var SEQ=[
+  {w:"How",   co:["does","can","what"]},
+  {w:"fridge",co:["freezer","refrigerator","grocer","kitchen"]},
+  {w:"keep",  co:["store","retain","kept","stay"]},
+  {w:"things",co:["contents","ice","food","stuff"]},
+  {w:"cold",  co:["inside","chilly","frozen","cool"]}
+];
+var NODES=[];
+(function seed(){
+  for(var i=0;i<SEQ.length;i++){
+    var e=SEQ[i], cx=(i+.5)/SEQ.length*MW, cy=MH*.52;
+    NODES.push({t:e.w,x:cx,y:cy,r:0,i:i,lead:1,ph:i*1.1});
+    for(var j=0;j<e.co.length;j++){
+      var a=(j/e.co.length)*6.283+i*1.7;
+      NODES.push({t:e.co[j],x:cx,y:cy,r:26+(j%2)*11,a:a,i:i,lead:0,ph:i+j*.7});
+    }
+  }
+})();
+
+var T=0, paused=false, last=0;
+
+function drawMachine(t){
+  var x=off.x;
+  x.clearRect(0,0,MW,MH);
+  x.fillStyle="#0e0d0d"; x.fillRect(0,0,MW,MH);
+
+  /* a slow breath: the company swings out into the cloud and back in, which
+     is the shape of the real step */
+  var breath=.5-.5*Math.cos(t*.00042);
+  var swing=.5+.5*Math.sin(t*.00042);
+
+  for(var n=0;n<NODES.length;n++){
+    var d=NODES[n];
+    if(d.lead){ d.px=d.x; d.py=d.y; d.pz=1; continue; }
+    var ang=d.a+t*.00016+d.i*.4;
+    var rad=d.r*(1+breath*2.25);
+    var z=Math.sin(ang*1.3+t*.00031+d.ph);
+    d.px=d.x+Math.cos(ang)*rad*(1+swing*.5);
+    d.py=d.y+Math.sin(ang)*rad*.78 - breath*6;
+    d.pz=.62+z*.3;
+  }
+  /* threads, back to front */
+  x.lineWidth=1;
+  for(var i2=0;i2<NODES.length;i2++){
+    var q=NODES[i2];
+    if(q.lead) continue;
+    var home=NODES.find(function(k){return k.lead&&k.i===q.i;});
+    x.strokeStyle="rgba(255,255,255,"+(0.05+q.pz*0.06)+")";
+    x.beginPath(); x.moveTo(home.px,home.py); x.lineTo(q.px,q.py); x.stroke();
+  }
+  /* the chain the ablations found: fridge holds store in the company of keep */
+  var chain=[[1,"store",2],[2,"ice",3],[3,"frozen",4]];
+  var lit=(t*.0006)%1;
+  x.lineWidth=1.4;
+  for(var c2=0;c2<chain.length;c2++){
+    var from=NODES.find(function(k){return k.lead&&k.i===chain[c2][0];});
+    var to=NODES.find(function(k){return k.lead&&k.i===chain[c2][2];});
+    var via=NODES.find(function(k){return k.t===chain[c2][1];});
+    if(!from||!to||!via) continue;
+    var on=Math.max(0,Math.min(1,(lit-c2*.17)*3));
+    x.strokeStyle="rgba("+RGB.join(",")+","+(.14+on*.5)+")";
+    x.beginPath(); x.moveTo(from.px,from.py);
+    x.lineTo(via.px,via.py); x.lineTo(to.px,to.py); x.stroke();
+  }
+  /* words */
+  x.textAlign="center"; x.textBaseline="middle";
+  var order=NODES.slice().sort(function(a,b){return (a.pz||1)-(b.pz||1);});
+  for(var k2=0;k2<order.length;k2++){
+    var m=order[k2];
+    if(m.lead){
+      x.font="600 15px "+getComputedStyle(document.body).fontFamily;
+      x.fillStyle="rgba("+RGB.join(",")+",.96)";
+    }else{
+      x.font="400 "+(8.5+m.pz*3.4).toFixed(1)+"px "+getComputedStyle(document.body).fontFamily;
+      x.fillStyle="rgba(236,232,229,"+(0.22+m.pz*0.55)+")";
+    }
+    x.fillText(m.t,m.px,m.py);
+  }
+  /* the caret the whole thing folds into */
+  var bl=(t%1100)<620?1:.12;
+  x.fillStyle="rgba("+RGB.join(",")+","+bl+")";
+  x.fillRect(24,MH-34,2.4,17);
+  x.font="400 12px "+getComputedStyle(document.body).fontFamily;
+  x.textAlign="left"; x.fillStyle="rgba(236,232,229,.34)";
+  x.fillText("A fridge keeps things cold by", 33, MH-26);
+
+  /* and the blurred copy the glass studies read from */
+  var b=blur.x;
+  b.clearRect(0,0,MW,MH);
+  b.filter="blur(9px)";
+  b.drawImage(off.c,0,0,MW,MH);
+  b.filter="none";
+}
+
+/* ---------------- housings ---------------- */
+function rr(x,a,b,w,h,r,cont){ if(!cont) x.beginPath();
+  if(x.roundRect) x.roundRect(a,b,w,h,r);
+  else { x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r);
+         x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
+}
+function sweep(x,t,w,h,alpha,speed){
+  var p=((t*(speed||0.00006))%1.6)-0.3;
+  var g=x.createLinearGradient(p*w-w*.5,0,p*w+w*.45,h);
+  g.addColorStop(0,"rgba(255,255,255,0)");
+  g.addColorStop(.5,"rgba(255,255,255,"+alpha+")");
+  g.addColorStop(1,"rgba(255,255,255,0)");
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+}
+function vignette(x,w,h,a){
+  var g=x.createRadialGradient(w*.5,h*.45,h*.2,w*.5,h*.5,h*.95);
+  g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(1,"rgba(0,0,0,"+a+")");
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+}
+function grain(x,w,h,t,a){
+  x.save(); x.globalAlpha=a;
+  for(var i=0;i<70;i++){
+    var s=(i*97+Math.floor(t*.03))%977;
+    x.fillStyle=i%3?"#ffffff":"#000000";
+    x.fillRect((s*13)%w,(s*29)%h,1,1);
+  }
+  x.restore();
+}
+
+var HOUSINGS=[
+/* ---- A · translucent shell ---------------------------------------- */
+{
+  grid:"gridA", name:"Tangerine", code:"PC-01 / CLAY 30%",
+  note:"The content tinted through the shell rather than drawn in clay. Ribs, a moulding seam and four bosses sit in front of it, and a specular sweep crosses the face every eleven seconds.",
+  draw:function(x,w,h,t){
+    var sx=w/MW;
+    /* The shell is lit from behind, which is the whole trick of the material:
+       the colour is the plastic, and the machine is light coming through it.
+       Tinting the content instead only ever produced a dark orange picture. */
+    var bgg=x.createLinearGradient(0,0,w*.3,h);
+    bgg.addColorStop(0,"#b2522c"); bgg.addColorStop(.52,"#8d3d20");
+    bgg.addColorStop(1,"#6d2d17");
+    x.fillStyle=bgg; x.fillRect(0,0,w,h);
+    x.save(); x.globalCompositeOperation="screen"; x.globalAlpha=.92;
+    x.filter="saturate(.3) brightness(1.25)";
+    x.drawImage(off.c,0,0,w,h); x.filter="none"; x.restore();
+    x.save(); x.globalCompositeOperation="overlay"; x.globalAlpha=.5;
+    x.drawImage(off.c,0,0,w,h); x.restore();
+    /* internal ribs */
+    x.save(); x.globalAlpha=.62;
+    for(var i=0;i<w;i+=11*sx){
+      x.fillStyle="rgba(255,228,210,.06)"; x.fillRect(i,0,4*sx,h);
+      x.fillStyle="rgba(60,16,0,.12)"; x.fillRect(i+4*sx,0,2*sx,h);
+    }
+    x.restore();
+    /* the seam where two halves of the shell meet */
+    x.fillStyle="rgba(0,0,0,.34)"; x.fillRect(0,h*.5-0.5*sx,w,1.2*sx);
+    x.fillStyle="rgba(255,255,255,.07)"; x.fillRect(0,h*.5+0.7*sx,w,.8*sx);
+    /* bosses */
+    var pads=[[20,20],[w-20,20],[20,h-20],[w-20,h-20]];
+    for(var p2=0;p2<4;p2++){
+      x.beginPath(); x.arc(pads[p2][0],pads[p2][1],7.5*sx,0,6.283);
+      x.fillStyle="rgba(255,255,255,.055)"; x.fill();
+      x.lineWidth=1.1*sx; x.strokeStyle="rgba(0,0,0,.25)"; x.stroke();
+      x.beginPath(); x.arc(pads[p2][0],pads[p2][1],3.1*sx,0,6.283);
+      x.fillStyle="rgba(0,0,0,.26)"; x.fill();
+    }
+    x.save(); x.globalCompositeOperation="screen"; sweep(x,t,w,h,.13); x.restore();
+    vignette(x,w,h,.42);
+    x.lineWidth=1.4; x.strokeStyle="rgba(255,206,180,.46)";
+    rr(x,.7,.7,w-1.4,h-1.4,15); x.stroke();
+  }
+},
+{
+  grid:"gridA", name:"Atomic", code:"PC-02 / SMOKE",
+  note:"Milky rather than clear, the Game Boy Color finish. Depth is doing the work: anything further back is hazed by the diffuser, so the question's own words read and their company recedes into the plastic.",
+  draw:function(x,w,h,t){
+    x.fillStyle="#17161a"; x.fillRect(0,0,w,h);
+    x.save(); x.globalAlpha=.55; x.drawImage(blur.c,0,0,w,h); x.restore();
+    x.save(); x.globalAlpha=.9; x.filter="saturate(.7)";
+    x.drawImage(off.c,0,0,w,h); x.filter="none"; x.restore();
+    /* the diffuser: a milk veil, heavier at the back of the box */
+    var g=x.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,"rgba(226,223,232,.22)");
+    g.addColorStop(.45,"rgba(214,210,220,.09)");
+    g.addColorStop(1,"rgba(226,223,232,.20)");
+    x.fillStyle=g; x.fillRect(0,0,w,h);
+    x.save(); x.globalCompositeOperation="overlay";
+    x.fillStyle="rgba(168,152,200,.34)"; x.fillRect(0,0,w,h); x.restore();
+    x.save(); x.globalCompositeOperation="screen"; x.globalAlpha=.3;
+    x.drawImage(off.c,0,0,w,h); x.restore();
+    grain(x,w,h,t,.14);
+    x.save(); x.globalCompositeOperation="screen"; sweep(x,t,w,h,.05,.00004); x.restore();
+    vignette(x,w,h,.44);
+    x.lineWidth=1.4; x.strokeStyle="rgba(228,224,236,.22)";
+    rr(x,.7,.7,w-1.4,h-1.4,15); x.stroke();
+  }
+},
+{
+  grid:"gridA", name:"Funtastic", code:"PC-03 / EXPLODED",
+  note:"The most literal reading: the animation is not behind the machine, it is the machine. A board grid and a ribbon run behind the words, and a thick clay bezel frames the window the way a console frames a cartridge port.",
+  draw:function(x,w,h,t){
+    var sx=w/MW, pad=13*sx;
+    x.fillStyle="#141110"; x.fillRect(0,0,w,h);
+    x.save();
+    rr(x,pad,pad,w-pad*2,h-pad*2,9); x.clip();
+    x.fillStyle="#0c1310"; x.fillRect(0,0,w,h);
+    /* the board */
+    x.strokeStyle="rgba(120,220,170,.13)"; x.lineWidth=1;
+    for(var gx=pad;gx<w;gx+=15*sx){ x.beginPath(); x.moveTo(gx,0); x.lineTo(gx,h); x.stroke(); }
+    for(var gy=pad;gy<h;gy+=15*sx){ x.beginPath(); x.moveTo(0,gy); x.lineTo(w,gy); x.stroke(); }
+    x.strokeStyle="rgba(120,220,170,.26)"; x.lineWidth=2*sx;
+    x.beginPath(); x.moveTo(pad,h*.78); x.lineTo(w*.42,h*.78);
+    x.lineTo(w*.52,h*.62); x.lineTo(w-pad,h*.62); x.stroke();
+    /* ribbon cable */
+    for(var rb=0;rb<7;rb++){
+      x.strokeStyle="rgba(214,170,120,"+(.1+rb*.016)+")"; x.lineWidth=1.6*sx;
+      x.beginPath();
+      x.moveTo(pad,h*.2+rb*2.6*sx);
+      x.bezierCurveTo(w*.35,h*.06+rb*2.6*sx,w*.62,h*.34+rb*2.6*sx,w-pad,h*.17+rb*2.6*sx);
+      x.stroke();
+    }
+    x.save(); x.globalAlpha=.97; x.drawImage(off.c,0,0,w,h); x.restore();
+    x.save(); x.globalCompositeOperation="overlay";
+    x.fillStyle="rgba("+RGB.join(",")+",.34)"; x.fillRect(0,0,w,h); x.restore();
+    x.save(); x.globalCompositeOperation="screen"; sweep(x,t,w,h,.06); x.restore();
+    x.restore();
+    /* the bezel */
+    x.save();
+    rr(x,0,0,w,h,16);
+    rr(x,pad,pad,w-pad*2,h-pad*2,9,true);
+    x.fillStyle="rgba(182,88,54,.95)"; x.fill("evenodd");
+    x.restore();
+    x.save(); x.globalAlpha=.4;
+    rr(x,0,0,w,h,16); rr(x,pad,pad,w-pad*2,h-pad*2,9,true);
+    var bg=x.createLinearGradient(0,0,w*.4,h);
+    bg.addColorStop(0,"rgba(255,215,195,.5)"); bg.addColorStop(.5,"rgba(255,255,255,0)");
+    bg.addColorStop(1,"rgba(0,0,0,.4)");
+    x.fillStyle=bg; x.fill("evenodd"); x.restore();
+    x.fillStyle="rgba(26,14,10,.62)";
+    x.font="600 "+(7.2*sx).toFixed(1)+"px "+getComputedStyle(document.body).fontFamily;
+    x.textAlign="left"; x.textBaseline="alphabetic";
+    x.fillText("ATTN 15 / 32", pad+1, h-4.2*sx);
+    x.textAlign="right"; x.fillText("SMOLLM2-360M", w-pad-1, h-4.2*sx);
+    x.lineWidth=1.2; x.strokeStyle="rgba(255,190,160,.34)";
+    rr(x,.6,.6,w-1.2,h-1.2,16); x.stroke();
+  }
+},
+/* ---- B · optical glass -------------------------------------------- */
+{
+  grid:"gridB", name:"Lens", code:"GL-01 / FROST 9",
+  note:"A thick plate with a polished edge. The face is frosted so the working stays soft, the rim magnifies what passes under it, and a specular line along the top says where the surface is.",
+  draw:function(x,w,h,t){
+    x.fillStyle="#0f0f10"; x.fillRect(0,0,w,h);
+    x.drawImage(blur.c,0,0,w,h);
+    /* the thick edge: a ring that magnifies what is behind it */
+    var inset=Math.max(10,w*0.062);
+    x.save();
+    rr(x,0,0,w,h,16); rr(x,inset,inset,w-inset*2,h-inset*2,8,true);
+    x.clip("evenodd");
+    x.drawImage(off.c, -w*.07, -h*.07, w*1.14, h*1.14);
+    x.save(); x.globalCompositeOperation="screen"; x.globalAlpha=.34;
+    x.drawImage(off.c, -w*.07+1.6, -h*.07, w*1.14, h*1.14);
+    x.fillStyle="rgba(120,40,0,.5)"; x.fillRect(0,0,w,h);
+    x.restore();
+    var eg=x.createLinearGradient(0,0,w*.5,h);
+    eg.addColorStop(0,"rgba(255,255,255,.17)");
+    eg.addColorStop(.42,"rgba(255,255,255,.02)");
+    eg.addColorStop(1,"rgba(255,255,255,.10)");
+    x.fillStyle=eg; x.fillRect(0,0,w,h);
+    x.restore();
+    /* the face */
+    x.save();
+    rr(x,inset,inset,w-inset*2,h-inset*2,8); x.clip();
+    x.globalAlpha=.8; x.drawImage(blur.c,0,0,w,h); x.globalAlpha=1;
+    x.fillStyle="rgba(222,228,238,.075)"; x.fillRect(0,0,w,h);
+    x.globalAlpha=.88; x.drawImage(off.c,0,0,w,h); x.globalAlpha=1;
+    x.restore();
+    /* specular */
+    x.save(); x.globalCompositeOperation="screen";
+    var sg=x.createLinearGradient(0,0,w*.35,h*.6);
+    sg.addColorStop(0,"rgba(255,255,255,.14)");
+    sg.addColorStop(.6,"rgba(255,255,255,0)");
+    x.fillStyle=sg; rr(x,0,0,w,h,16); x.fill();
+    x.restore();
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.26)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+    x.lineWidth=1; x.strokeStyle="rgba(255,255,255,.1)";
+    rr(x,inset,inset,w-inset*2,h-inset*2,8); x.stroke();
+  }
+},
+{
+  grid:"gridB", name:"Sheet", code:"GL-02 / SLIDE",
+  note:"The answer arrives on a pane that slides up over the working. What is behind the pane blurs and what is in front stays sharp, so the model's reasoning is present without competing with the sentence you came for.",
+  draw:function(x,w,h,t){
+    x.fillStyle="#101011"; x.fillRect(0,0,w,h);
+    var up=.5-.5*Math.cos(t*.00036);
+    var top=h*(0.92-0.44*up);
+    x.drawImage(off.c,0,0,w,h);
+    x.save();
+    x.beginPath(); x.rect(0,top,w,h-top); x.clip();
+    x.drawImage(blur.c,0,0,w,h);
+    x.fillStyle="rgba(228,231,238,.10)"; x.fillRect(0,top,w,h-top);
+    var pg=x.createLinearGradient(0,top,0,h);
+    pg.addColorStop(0,"rgba(255,255,255,.12)");
+    pg.addColorStop(.3,"rgba(255,255,255,.02)");
+    pg.addColorStop(1,"rgba(255,255,255,.07)");
+    x.fillStyle=pg; x.fillRect(0,top,w,h-top);
+    x.fillStyle="rgba(240,238,236,"+(.35+up*.55)+")";
+    x.font="500 "+(w*0.0345).toFixed(1)+"px "+getComputedStyle(document.body).fontFamily;
+    x.textAlign="left"; x.textBaseline="top";
+    x.fillText("A fridge keeps things cold by", w*.055, top+h*.085);
+    x.fillStyle="rgba(240,238,236,"+(.18+up*.42)+")";
+    x.fillText("moving heat out of the box.", w*.055, top+h*.085+w*.05);
+    x.restore();
+    x.fillStyle="rgba(255,255,255,.3)"; x.fillRect(0,top,w,1);
+    x.save(); x.globalCompositeOperation="screen";
+    var sg2=x.createLinearGradient(0,top,w*.5,top+h*.3);
+    sg2.addColorStop(0,"rgba(255,255,255,.1)");
+    sg2.addColorStop(1,"rgba(255,255,255,0)");
+    x.fillStyle=sg2; x.fillRect(0,top,w,h-top); x.restore();
+    vignette(x,w,h,.4);
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.18)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+  }
+},
+{
+  grid:"gridB", name:"Droplet", code:"GL-03 / REFRACT",
+  note:"Real refraction rather than a blur standing in for it. A lens travels across the face, magnifying and splitting what passes under it into a colour fringe, the way a bead of glass does.",
+  draw:function(x,w,h,t){
+    x.fillStyle="#0f0f11"; x.fillRect(0,0,w,h);
+    x.save(); x.globalAlpha=.86; x.drawImage(blur.c,0,0,w,h); x.restore();
+    x.save(); x.globalAlpha=.5; x.drawImage(off.c,0,0,w,h); x.restore();
+    var cx=w*(.5+.34*Math.sin(t*.00029)), cy=h*(.5+.19*Math.cos(t*.00041));
+    var R=Math.min(w,h)*0.33;
+    x.save();
+    x.beginPath(); x.arc(cx,cy,R,0,6.283); x.clip();
+    var k=1.42, ox=cx-(cx*k), oy=cy-(cy*k);
+    x.drawImage(off.c, ox, oy, w*k, h*k);
+    x.save(); x.globalCompositeOperation="screen"; x.globalAlpha=.4;
+    x.drawImage(off.c, ox+2.4, oy, w*k, h*k);
+    x.fillStyle="rgba(150,40,0,.55)"; x.fillRect(0,0,w,h);
+    x.drawImage(off.c, ox-2.4, oy, w*k, h*k);
+    x.fillStyle="rgba(0,70,150,.4)"; x.fillRect(0,0,w,h);
+    x.restore();
+    var lg=x.createRadialGradient(cx-R*.35,cy-R*.4,R*.05,cx,cy,R);
+    lg.addColorStop(0,"rgba(255,255,255,.17)");
+    lg.addColorStop(.55,"rgba(255,255,255,0)");
+    lg.addColorStop(.92,"rgba(255,255,255,.05)");
+    lg.addColorStop(1,"rgba(255,255,255,.3)");
+    x.fillStyle=lg; x.fillRect(0,0,w,h);
+    x.restore();
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.3)";
+    x.beginPath(); x.arc(cx,cy,R,0,6.283); x.stroke();
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.14)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+  }
+}];
+
+/* ---------------- build the cards ---------------- */
+var VIEWS=[];
+HOUSINGS.forEach(function(H){
+  var host=document.getElementById(H.grid);
+  var card=document.createElement("div"); card.className="card";
+  var win=document.createElement("div"); win.className="win";
+  var cv=document.createElement("canvas");
+  win.appendChild(cv); card.appendChild(win);
+  var meta=document.createElement("div"); meta.className="meta";
+  var nm=document.createElement("span"); nm.className="name"; nm.textContent=H.name;
+  var cd=document.createElement("span"); cd.className="code"; cd.textContent=H.code;
+  meta.appendChild(nm); meta.appendChild(cd); card.appendChild(meta);
+  var nt=document.createElement("p"); nt.className="note"; nt.textContent=H.note;
+  card.appendChild(nt);
+  host.appendChild(card);
+  VIEWS.push({H:H,cv:cv,x:cv.getContext("2d"),w:0,h:0});
+});
+
+function size(){
+  VIEWS.forEach(function(v){
+    var r=v.cv.parentNode.getBoundingClientRect();
+    var w=Math.max(200,Math.round(r.width)), h=Math.max(120,Math.round(r.height));
+    if(w===v.w&&h===v.h) return;
+    v.w=w; v.h=h;
+    v.cv.width=Math.round(w*DPR); v.cv.height=Math.round(h*DPR);
+    v.x.setTransform(DPR,0,0,DPR,0,0);
+  });
+}
+addEventListener("resize",size);
+
+/* one clock for all six, capped at a frame rate a page of canvases can hold */
+var MIN=1000/30;
+function tick(now){
+  requestAnimationFrame(tick);
+  if(!last) last=now;
+  var dt=now-last;
+  if(dt<MIN) return;
+  last=now;
+  if(!paused) T+=dt;
+  size();
+  drawMachine(T);
+  for(var i=0;i<VIEWS.length;i++){
+    var v=VIEWS[i];
+    v.x.clearRect(0,0,v.w,v.h);
+    v.x.save();
+    rr(v.x,0,0,v.w,v.h,16); v.x.clip();
+    v.H.draw(v.x,v.w,v.h,T);
+    v.x.restore();
+  }
+}
+size(); requestAnimationFrame(tick);
+
+var pz=document.getElementById("pz"), bn=document.getElementById("barnote");
+function pzUI(){
+  pz.dataset.p=paused?"1":"0";
+  pz.setAttribute("aria-label",paused?"Play":"Pause");
+  bn.textContent=paused
+    ? "held · every window is stopped on the same frame"
+    : "one machine, six housings · all six windows share a single clock";
+}
+pz.onclick=function(){ paused=!paused; pzUI(); };
+addEventListener("keydown",function(e){
+  if(e.code==="Space"&&e.target.tagName!=="INPUT"){ e.preventDefault(); pz.click(); }
+});
+if(matchMedia("(prefers-reduced-motion: reduce)").matches){ paused=true; }
+pzUI();
+})();
+</script>

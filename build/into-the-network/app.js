@@ -249,11 +249,15 @@ function pauseUI(){
 }
 window.pauseUI = pauseUI;
 /* Called by the engine every time it crosses a step boundary, including the
-   ones it crosses at speed while seeking. */
-window.transportUI = (at, n, seeking) => {
+   ones it crosses at speed while seeking. A control is dimmed only where
+   there is genuinely nowhere to go: the first step has no previous and the
+   last has no next. Disabling them during a seek, which is what this did
+   first, meant a press often landed on a dead button and did nothing, which
+   is exactly the unreliability it was meant to prevent. */
+window.transportUI = (at, n) => {
   const p = $("prev"), x = $("next");
-  if(p) p.disabled = seeking || at <= 1;
-  if(x) x.disabled = seeking || at >= n;
+  if(p) p.disabled = at <= 1;
+  if(x) x.disabled = at >= n;
 };
 (function(){
   const b = $("pause"), p = $("prev"), x = $("next");
@@ -262,7 +266,19 @@ window.transportUI = (at, n, seeking) => {
     if(window.setPaused) window.setPaused(!(window.isPaused && window.isPaused()));
     pauseUI();
   };
-  const seek = d => () => { if(window.seekStep) window.seekStep(d); };
+  /* Stepping back out of the written answer is the one move the engine
+     cannot make on its own: by then its sequence has finished and handed the
+     caret to the page, and there is nothing in flight to rewind. So the page
+     does it, by asking the question again with the step to stop on already
+     set. The answer on screen is cleared, which is the honest thing: it has
+     not been written yet at step five. */
+  const seek = d => () => {
+    if(window.seekStep && window.seekStep(d)) return;
+    if(d < 0 && last && window.setPendingSeek){
+      window.setPendingSeek(Math.max(1, (window.stepAt ? window.stepAt() : 2) - 1));
+      ask(last.prompt);
+    }
+  };
   if(p) p.onclick = seek(-1);
   if(x) x.onclick = seek(1);
   pauseUI();

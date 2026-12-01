@@ -246,20 +246,39 @@ let run=0, paused=false, drifting=true, GT=0;
    before the one we were on. Back costs a few hundred milliseconds of real
    time on a sequence that takes twenty-five seconds to watch, which is a
    better trade than keeping a snapshot of the world at every boundary. */
-let seekTo=-1, curStep=0, stepsN=6;
-function mark(i,label){
+/* A cancelled run must STOP, not fall out quietly. Every wait used to resolve
+   when the run went stale, so the dead sequence carried on past its await,
+   kept writing into the node and edge arrays the live run now owned, and
+   eventually returned a caret position to a page that had moved on. Two runs
+   mutating one scene is most of what "it seems buggy" was. A stale wait now
+   rejects with this, every guard inside the sequence throws it, and the only
+   thing that catches it is the loop in play(), which either goes round again
+   for a backward seek or stops dead. */
+const ABORT={aborted:true};
+let seekTo=-1, curStep=0, stepsN=6, restarting=false, live=false, pendingSeek=0;
+/* The mark belongs to the run that made it. A dead run crossing a boundary
+   on its way out used to move the step counter and, worse, clear the seek
+   the LIVE run was still travelling toward. */
+function mark(me,i,label){
+  if(me!==run) throw ABORT;
   curStep=i;
   $("step").textContent=label;
-  if(seekTo>=0 && i>=seekTo) seekTo=-1;
-  if(window.transportUI) window.transportUI(i, stepsN, seekTo>=0);
+  if(seekTo>=0 && i>=seekTo){
+    seekTo=-1;
+    /* landed: stop here, because somebody stepping wants to look at where
+       they landed rather than be carried off it */
+    paused=true; if(window.pauseUI) window.pauseUI();
+  }
+  if(window.transportUI) window.transportUI(i, stepsN);
 }
 function clock(ms,onTick){
   const me=run;
+  if(me!==run) return Promise.reject(ABORT);
   if(seekTo>=0){ onTick(1,ms); return Promise.resolve(); }
-  return new Promise(res=>{
+  return new Promise((res,rej)=>{
     let el=0,last=performance.now();
     (function step(t){
-      if(me!==run) return res();
+      if(me!==run) return rej(ABORT);
       if(seekTo>=0){ onTick(1,ms); return res(); }
       const dt=t-last; last=t; if(!paused) el+=dt;
       onTick(Math.min(1,el/ms),el);
@@ -504,13 +523,39 @@ function buildCloud(){
   return K;
 }
 
-/* =================================================================== play */
+/* =================================================================== play
+   The sequence is run inside a loop so that stepping BACK can simply abort
+   whatever is in flight and start it again, fast-forwarding to the step
+   before the one we were on. The promise the page is awaiting is never
+   resolved or replaced while that happens, so the reply still gets written
+   when the sequence finally reaches the end, however many times it was
+   rewound on the way. */
 async function play(data){
   if(data) G=data;
   if(!G) return;
+  /* a seek arranged from outside, before this run has started a single step */
+  if(pendingSeek){ seekTo=pendingSeek; pendingSeek=0; }
+  live=true;
+  try{
+  for(;;){
+    try { return await sequence(); }
+    catch(e){
+      if(e!==ABORT) throw e;
+      /* our own rewind goes round again; anything else that cancelled this
+         run (a new question, a stop) means we are finished here */
+      if(!restarting) return;
+      restarting=false;
+    }
+  }
+  } finally { live=false; seekTo=-1; restarting=false;
+              if(window.transportUI) window.transportUI(curStep,stepsN); }
+}
+async function sequence(){
   NQ=G.q.length;
   note();
   const me=++run;
+  /* a run that is seeking starts unpaused whatever the button last said; it
+     will stop itself the moment it reaches the step it was sent to */
   paused=false; if(window.pauseUI) window.pauseUI();
   NODES.length=0; EDGES.length=0; HITS.length=0; LATE=null;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
@@ -550,12 +595,12 @@ async function play(data){
   const qel=$("q"); qel.innerHTML=""; qel.style.opacity=0;
   const marks=G.prompt.split(/(?=\s)/).map(w=>{
     const b=document.createElement("b"); b.textContent=w; qel.appendChild(b); return b;});
-  await sleep(120); if(me!==run) return;
+  await sleep(120); if(me!==run) throw ABORT;
   qel.style.opacity=1;
-  await sleep(760); if(me!==run) return;
+  await sleep(760); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
-  mark(1,"1 / 6");
+  mark(me,1,"1 / 6");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -571,11 +616,11 @@ async function play(data){
       n.h.lerpVectors(n.from,n.to,k); n.op=k;
     });
   });
-  if(me!==run) return;
+  if(me!==run) throw ABORT;
   marks.forEach(b=>b.classList.add("sent"));
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  mark(2,"2 / 6");
+  mark(me,2,"2 / 6");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -600,8 +645,8 @@ async function play(data){
       });
     });
   });
-  if(me!==run) return;
-  await sleep(900); if(me!==run) return;
+  if(me!==run) throw ABORT;
+  await sleep(900); if(me!==run) throw ABORT;
 
   /* ---------- into the box ---------- */
   hud("960 dimensions, projected down to 3");
@@ -665,11 +710,11 @@ async function play(data){
     EDGES.forEach(e=>{ if(e.frame) e.op=k*.62;
                        else if(!e.layer&&e.layer!==0) e.op=(1-k)*(e.op||0); });
   });
-  if(me!==run) return;
+  if(me!==run) throw ABORT;
   recs.forEach(r=>{ if(r.e2) r.e2.op=0; });
 
   /* ---------- 3 · the same space, along different axes ---------- */
-  mark(3,"3 / 6");
+  mark(me,3,"3 / 6");
   /* What the pass is doing, in the fewest words that are still true. */
   /* These are not four pictures of the same thing. Each reads a different
      slice of the space the words are held in, and what falls near what
@@ -808,7 +853,7 @@ async function play(data){
       const nm=NAMES[f>.5?nx:i];
       hud(nm);
     });
-    if(me!==run) return;
+    if(me!==run) throw ABORT;
   }
 
   /* ---------- 4 · the company a word keeps ----------
@@ -832,7 +877,7 @@ async function play(data){
      that depth, so a word drawing closer drew closer. Nothing is tweened
      between two endpoints. */
   if(G.ctx&&G.ctx.words&&G.ctx.words.length){
-    mark(4,"4 / 6");
+    mark(me,4,"4 / 6");
     const C=G.ctx, ALL=C.words;
     /* Ten readings close together had each word drifting in and out as the
        middle layers disagreed by a little, which reads as jitter rather than
@@ -1238,7 +1283,7 @@ async function play(data){
       /* written only when it changes, or the line flickers every frame */
       if(msg!==said){ said=msg; hud(msg); }
     });
-    if(me!==run) return;
+    if(me!==run) throw ABORT;
     /* and now the last cloud really is gone */
     NODES.splice(0,old.length); EDGES.splice(0,oldE.length);
     {
@@ -1250,7 +1295,7 @@ async function play(data){
         +" \u00b7 in this sentence it keeps company with "
         +now.slice(0,3).map(([,j])=>e.pool[j]).join(", "));
       await clock(2300,()=>{});
-      if(me!==run) return;
+      if(me!==run) throw ABORT;
     }
     /* and it does NOT hand back to the cloud. Putting the box and its
        hundred and thirty words back so the fold could close on them was a cut
@@ -1261,7 +1306,7 @@ async function play(data){
   }
 
   /* ---------- 5 · compressed into the cursor ---------- */
-  mark(5,"5 / 6");
+  mark(me,5,"5 / 6");
   hud("32 layers, one forward pass");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
@@ -1348,13 +1393,13 @@ async function play(data){
     if(t>2180 && !said){ said=1; if(window.onCursor) window.onCursor(); }
     LATE=()=>{ if(t>2180) caret(CARET,seg(t,2180,2420),t); };
   });
-  if(me!==run) return;
+  if(me!==run) throw ABORT;
   NODES.length=0; EDGES.length=0; HITS.length=0;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
   /* One blink, not two. A cursor blinking on an empty line is a wait, and
      the wait was longer than anything it was waiting for. */
   await clock(700,(_,el)=>{ LATE=()=>caret(CARET,1,el); });
-  if(me!==run) return;
+  if(me!==run) throw ABORT;
 
   /* ---------- and out ----------
      The reply used to be drawn here, in the canvas, as 3D words on a line.
@@ -1366,7 +1411,7 @@ async function play(data){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  mark(6,"writing");
+  mark(me,6,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -1385,16 +1430,28 @@ window.setPaused=v=>{paused=v;};
    carried off it. */
 window.stepAt=()=>curStep;
 window.stepCount=()=>stepsN;
+window.isLive=()=>live;
+/* Set from outside before a fresh run, for the one case the engine cannot
+   serve on its own: stepping back out of the written answer, where the
+   sequence has already finished and handed over to the page. */
+window.setPendingSeek=n=>{ pendingSeek=n; };
 window.seekStep=d=>{
-  if(!G) return;
-  const want=Math.max(1,Math.min(stepsN,curStep+d));
-  if(want===curStep && d>0) return;
-  paused=false;
-  if(d>0 && want>curStep){ seekTo=want; }
-  else { seekTo=want; play(G); }
-  const hold=()=>{ if(seekTo>=0) return requestAnimationFrame(hold);
-                   paused=true; if(window.pauseUI) window.pauseUI(); };
-  requestAnimationFrame(hold);
+  if(!G || !live) return false;
+  /* Counting from the step being travelled TO, not the one last marked, so
+     that two quick presses move two steps instead of twice to the same one.
+     This is the whole of the rapid-clicking fix: a press during a seek
+     retargets it rather than racing a second one against it. */
+  const from=seekTo>=0?seekTo:curStep;
+  const want=Math.max(1,Math.min(stepsN,from+d));
+  if(want===from) return false;
+  seekTo=want;
+  paused=false; if(window.pauseUI) window.pauseUI();
+  /* Forward is free: every wait from here finishes in a frame until the
+     sequence reaches the mark. Back cannot run time in reverse, so it aborts
+     what is in flight and play() runs the whole thing again, at speed, to
+     the step before the one we were on. */
+  if(want<curStep){ restarting=true; run++; }
+  return true;
 };
 /* The provenance line has to change with the question, because the two kinds
    of run are honest about different things. A recorded question carries a real
