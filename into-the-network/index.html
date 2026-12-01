@@ -138,10 +138,66 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* The stage takes its shape from the room it is in. A fixed wide slab leaves
    a phone showing a short strip with the whole sequence shrunk inside it,
    when what a phone actually has is height. */
+/* ---- the tray ----
+   The thread is a chat thread until the model starts working, and then it
+   opens: a recess slides apart between the question and the answer, the
+   working happens down inside it, and it closes again. What you are looking
+   into is a layer of orange glass, which is the whole argument of the piece
+   made as a material. You are being let behind the screen for twenty-five
+   seconds.
+
+   The tint is the hard part. Real orange glass would turn every word orange
+   and flatten the one thing the sequence is built on, which is that a bright
+   clay word matters and a dim grey one does not. So the tint is applied with
+   SCREEN, which lifts what is dark and leaves what is lit alone: the black
+   behind the cloud becomes a deep warm amber, the grey company warms a little
+   and stays grey, and a clay word stays exactly the clay it was. Glass that
+   tints its shadows and not its highlights is also what backlit glass
+   actually does, so the cheat and the physics agree. */
 .stage{position:relative;overflow:hidden;background:var(--page);
-  width:100%;aspect-ratio:1000/540;
-  transition:height .6s cubic-bezier(.4,0,.2,1),opacity .45s ease}
-.stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+  isolation:isolate;                      /* keep the blend inside the tray */
+  width:100%;aspect-ratio:1000/540;border-radius:15px;
+  transition:height .52s cubic-bezier(.33,0,.18,1),opacity .34s ease}
+.stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
+/* the glass, seen through */
+.stage::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  mix-blend-mode:screen;opacity:0;transition:opacity .5s ease .12s;
+  background:
+    radial-gradient(118% 78% at 50% 0%,
+      #2a1107 0%, #1d0b05 38%, #150804 72%, #0e0603 100%)}
+.stage.open::before{opacity:1}
+/* and the surface of it: one sheen down the face, a bevel, and the bright
+   seam at the two edges the tray parts along */
+.stage::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+  border-radius:inherit;opacity:0;transition:opacity .45s ease;
+  background:
+    linear-gradient(163deg,
+      rgba(255,247,242,.15) 0%, rgba(255,240,232,.045) 17%,
+      rgba(255,255,255,0) 40%, rgba(255,255,255,0) 64%,
+      rgba(255,238,228,.03) 84%, rgba(255,240,230,.10) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,214,188,.46),
+    inset 0 -1px 0 rgba(255,196,166,.26),
+    inset 1px 0 0 rgba(255,206,180,.12),
+    inset -1px 0 0 rgba(255,206,180,.12),
+    inset 0 15px 30px rgba(0,0,0,.40),
+    inset 0 -20px 38px rgba(0,0,0,.30)}
+.stage.open::after{opacity:1}
+/* The first moment of the move is a seam, not a box: a bright line parts and
+   the gap opens from it. Without this the tray reads as a panel growing,
+   which is a different gesture and a weaker one. */
+.stage.parting::after{opacity:1;
+  box-shadow:
+    inset 0 2px 0 rgba(255,232,214,.92),
+    inset 0 -2px 0 rgba(255,222,200,.7),
+    inset 0 15px 30px rgba(0,0,0,.40),
+    inset 0 -20px 38px rgba(0,0,0,.30)}
+/* the recess has to sit IN the thread, so the thread casts into it */
+.stage.open{box-shadow:0 1px 0 rgba(255,214,188,.13), 0 10px 26px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){
+  .stage{transition:none}
+  .stage::before,.stage::after{transition:none}
+}
 
 #ov{pointer-events:none}
 /* The caption used to be pinned inside the stage. It lives in the message's
@@ -2228,6 +2284,11 @@ async function ask(text){
   bt.classList.remove("working");
   who(bt, "");
   answering = bt;
+  /* the thread opens before the first step runs, not around it: the engine
+     measures the stage to fit its camera, and a stage halfway open measures
+     halfway */
+  await openTray(st, bt);
+  if(my !== token) return;
   const at = await window.playRun(G);
   if(my !== token) return;
   await collapse($("stage"));
@@ -2309,12 +2370,35 @@ addEventListener("keydown", e => {
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
+/* The tray opening. A recess parts in the thread between the question and
+   where the answer will go, and the glass lights up inside it. The height is
+   set explicitly for the length of the move and then handed back to the
+   aspect ratio, so the stage still tracks the window afterwards. */
+function openTray(stage, turnEl){
+  return new Promise(r => {
+    stage.classList.remove("open");
+    stage.style.height = "0px"; stage.style.opacity = "0";
+    void stage.offsetHeight;                 /* let the closed height stick */
+    requestAnimationFrame(() => {
+      const h = Math.round(stage.offsetWidth * 540 / 1000);
+      stage.style.height = h + "px";
+      stage.style.opacity = "1";
+      stage.classList.add("open", "parting");
+      requestAnimationFrame(() => showTurn(turnEl));
+    });
+    setTimeout(() => stage.classList.remove("parting"), 300);
+    setTimeout(() => { stage.style.height = ""; r(); }, 560);
+  });
+}
+/* and closing it again, so the thread is a thread by the time the answer is
+   written into it */
 function collapse(stage){
   return new Promise(r => {
     const h = stage.offsetHeight;
     stage.style.height = h + "px";
     void stage.offsetHeight;                 /* let the start height stick */
     requestAnimationFrame(() => {
+      stage.classList.remove("open");
       stage.style.height = "0px";
       stage.style.opacity = "0";
     });

@@ -217,6 +217,11 @@ async function ask(text){
   bt.classList.remove("working");
   who(bt, "");
   answering = bt;
+  /* the thread opens before the first step runs, not around it: the engine
+     measures the stage to fit its camera, and a stage halfway open measures
+     halfway */
+  await openTray(st, bt);
+  if(my !== token) return;
   const at = await window.playRun(G);
   if(my !== token) return;
   await collapse($("stage"));
@@ -298,12 +303,35 @@ addEventListener("keydown", e => {
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
+/* The tray opening. A recess parts in the thread between the question and
+   where the answer will go, and the glass lights up inside it. The height is
+   set explicitly for the length of the move and then handed back to the
+   aspect ratio, so the stage still tracks the window afterwards. */
+function openTray(stage, turnEl){
+  return new Promise(r => {
+    stage.classList.remove("open");
+    stage.style.height = "0px"; stage.style.opacity = "0";
+    void stage.offsetHeight;                 /* let the closed height stick */
+    requestAnimationFrame(() => {
+      const h = Math.round(stage.offsetWidth * 540 / 1000);
+      stage.style.height = h + "px";
+      stage.style.opacity = "1";
+      stage.classList.add("open", "parting");
+      requestAnimationFrame(() => showTurn(turnEl));
+    });
+    setTimeout(() => stage.classList.remove("parting"), 300);
+    setTimeout(() => { stage.style.height = ""; r(); }, 560);
+  });
+}
+/* and closing it again, so the thread is a thread by the time the answer is
+   written into it */
 function collapse(stage){
   return new Promise(r => {
     const h = stage.offsetHeight;
     stage.style.height = h + "px";
     void stage.offsetHeight;                 /* let the start height stick */
     requestAnimationFrame(() => {
+      stage.classList.remove("open");
       stage.style.height = "0px";
       stage.style.opacity = "0";
     });
