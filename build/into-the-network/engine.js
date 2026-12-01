@@ -164,7 +164,23 @@ function labels(){
   }
   list.sort((a,b)=>b.z-a.z);
   ctx.textAlign="center";
+  /* Depth of field, which is what tells you there is glass in front of this
+     rather than a flat picture. A word's scale is already its distance from
+     the camera, so the blur comes straight off that: nothing at the front of
+     the box, a little over two pixels at the back of it.
+
+     Quantised, and only reset when the bucket changes. Setting ctx.filter
+     flushes the canvas, so one change per word would be a hundred and thirty
+     flushes a frame; the list is already sorted far to near, so the buckets
+     arrive in order and there are six or seven changes instead. */
+  let bucket=-1;
   for(const it of list){
+    /* Only the back third of the box softens, and not by much. Starting it
+       further forward put mid-depth words under two pixels of blur, which is
+       a legibility cost for an effect that only has to be felt. */
+    const want=Math.round(cl((.88-it.s)/.28)*1.7*PXS/.4)*.4;
+    if(want!==bucket){ bucket=want;
+      ctx.filter = want>.05 ? "blur("+want.toFixed(1)+"px)" : "none"; }
     const fs=it.n.size*12.5*it.s*PXS;
     if(fs<4.2*PXS) continue;
     /* words on the reply line share a baseline, the way type in a chat thread
@@ -186,6 +202,7 @@ function labels(){
         : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
     ctx.fillText(it.n.w,it.x,it.y);
   }
+  ctx.filter="none";
   ctx.globalAlpha=1;
   drawHits();
   if(LATE) LATE();
@@ -350,7 +367,14 @@ function fitBox(rx,ry,rz,orbit,bob,pad){
 function fitStage(){
   const A=VW/VH;
   const wide=cl((A-.70)/(1.85-.70));      /* 0 on a tall phone, 1 on a desktop */
-  RX=lerp(205,400,wide); RY=lerp(315,180,wide); RZ=lerp(128,146,wide);
+  /* The tray runs the full width of the page now, which on a desktop is a
+     slot around three to one. The old fit stopped widening the box at the
+     proportions of a card, so the camera backed off to hold the height and
+     left a third of the glass empty on either side. Past the point where it
+     used to stop, the box keeps widening with the slot. Everything narrower
+     than that is untouched, which is the whole phone range. */
+  RY=lerp(315,180,wide); RZ=lerp(128,146,wide);
+  RX=lerp(205,400,wide) * (1 + cl((A-1.85)/1.7)*.78);
   /* shallower than it was, because depth costs camera distance twice over:
      once to clear the near face and again to hold the turn */
   /* a little more air than the box strictly needs: the labels are drawn

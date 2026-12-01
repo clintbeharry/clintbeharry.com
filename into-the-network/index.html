@@ -147,70 +147,70 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    The thread is a chat thread until the model starts working, and then it
    opens: the black chat surface SPLITS, one half riding up and one riding
    down, and what was always behind it comes into view. Nothing grows and
-   nothing fades in. The glass is sitting there the whole time at full size,
-   the way a window is there before the shutter moves, and the doors are the
-   only thing that travels.
+   nothing fades in. The glass sits there the whole time at full size, the
+   way a window is there before the shutter moves, and the doors are the only
+   thing that travels.
 
-   It reads as a recess, not a panel. A floating card throws a shadow outward
-   onto the page; a cut into the page has the page throwing a shadow INWARD,
-   so the only drop shadow here belongs to the two doors falling onto the
-   glass behind them, and the near edge of the opening catches a thin line of
-   light along its lower lip. The stage itself casts nothing.
+   It runs the full width of the page and has square corners, because two
+   doors parting cannot reveal a rounded rectangle. A rounded card is an
+   object sitting on a surface; this is a gap in the surface, and a gap has
+   the edges of whatever cut it.
 
-   The tint is the hard part. Real orange glass would turn every word orange
-   and flatten the one thing the sequence is built on, which is that a bright
-   clay word matters and a dim grey one does not. So the tint is applied with
-   SCREEN, which lifts what is dark and leaves what is lit alone: the black
-   behind the cloud becomes a deep warm amber, the grey company warms a little
-   and stays grey, and a clay word stays exactly the clay it was. Glass that
-   tints its shadows and not its highlights is also what backlit glass
-   actually does, so the cheat and the physics agree. */
+   The glass itself is neutral. Tinting it orange turned every word orange
+   and flattened the thing the whole sequence is built on, which is that a
+   bright clay word matters and a dim grey one does not. So the glass is a
+   cool frost and the WARMTH COMES OFF THE DOORS: each one carries a lit clay
+   edge that throws light and shadow onto the glass behind it, and the
+   opening keeps a warm glow along its top and bottom lips after they have
+   gone. Light from the moving part, not dye in the fixed one. */
 .stage{position:relative;overflow:hidden;background:var(--page);
   isolation:isolate;                      /* keep the blend inside the tray */
-  width:100%;aspect-ratio:1000/540;border-radius:15px;
-  /* the near edge of the cut, catching light. No outer shadow: a hole in a
-     surface does not hover above it. */
-  box-shadow:0 1px 0 rgba(255,206,180,.07);
+  width:var(--bleed,100%);
+  margin-left:calc(50% - var(--bleed,100%)/2);
+  height:var(--trayh,54vw);
+  border-radius:0;
   transition:height .44s cubic-bezier(.4,0,.2,1)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
-/* the glass, seen through. Present from the first frame, because it is
-   behind the doors rather than arriving with them. */
+/* the frost: a cool lift of everything that is dark, leaving what is lit
+   alone, so the blacks go to slate and a clay word stays clay */
 .stage::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   mix-blend-mode:screen;
   background:
-    radial-gradient(118% 78% at 50% 0%,
-      #2a1107 0%, #1d0b05 38%, #150804 72%, #0e0603 100%)}
-/* and its surface: one sheen down the face, and the walls of the recess */
+    linear-gradient(180deg, #1b1f26 0%, #151921 42%, #10141a 78%, #0c0f14 100%)}
+/* and its surface: one sheen down the face, the walls of the recess, and the
+   warm light the two lips keep */
 .stage::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
-  border-radius:inherit;
   background:
-    linear-gradient(163deg,
-      rgba(255,247,242,.15) 0%, rgba(255,240,232,.045) 17%,
-      rgba(255,255,255,0) 40%, rgba(255,255,255,0) 64%,
-      rgba(255,238,228,.03) 84%, rgba(255,240,230,.10) 100%);
+    linear-gradient(176deg,
+      rgba(255,255,255,.13) 0%, rgba(255,255,255,.035) 14%,
+      rgba(255,255,255,0) 38%, rgba(255,255,255,0) 66%,
+      rgba(255,255,255,.028) 86%, rgba(255,255,255,.085) 100%);
   box-shadow:
-    inset 0 2px 1px rgba(0,0,0,.72),
-    inset 0 22px 30px -12px rgba(0,0,0,.9),
-    inset 0 -16px 26px -12px rgba(0,0,0,.6),
-    inset 2px 0 10px -4px rgba(0,0,0,.75),
-    inset -2px 0 10px -4px rgba(0,0,0,.75),
-    inset 0 -1px 0 rgba(255,206,180,.22)}
+    inset 0 1px 0 rgba(233,142,104,.62),
+    inset 0 14px 26px -10px rgba(201,97,58,.30),
+    inset 0 -1px 0 rgba(233,142,104,.5),
+    inset 0 -13px 24px -10px rgba(201,97,58,.22),
+    inset 0 20px 26px -16px rgba(0,0,0,.88),
+    inset 0 -18px 24px -16px rgba(0,0,0,.7)}
 
-/* the two doors, which are the chat surface itself */
-/* Each door covers just over half, so shut they overlap and what shows at
-   the join is the seam between two panels rather than a strip of the glass
-   behind them. A warm sliver there gives the whole thing away before it
-   opens. */
+/* the two doors, which are the chat surface itself. Each door covers just
+   over half, so shut they overlap and what shows at the join is the seam
+   between two panels rather than a strip of the glass behind them. */
 .door{position:absolute;left:0;right:0;height:51.2%;z-index:4;
   pointer-events:none;background:var(--page);
   /* An even travel with a firm stop. The first curve put the doors ninety
      per cent open in under half the time, which reads as a cut rather than
      as two panels moving. */
   transition:transform .62s cubic-bezier(.45,.04,.25,1)}
+/* the lit leading edge, and the light and shadow it throws down the glass */
 .door.up{top:0;transform:translateY(0);
-  box-shadow:0 1px 0 rgba(0,0,0,.8), 0 9px 18px rgba(0,0,0,.72)}
+  box-shadow:0 1px 0 rgba(236,150,112,.8),
+             0 13px 26px -6px rgba(201,97,58,.42),
+             0 16px 30px -4px rgba(0,0,0,.85)}
 .door.dn{bottom:0;transform:translateY(0);
-  box-shadow:0 -1px 0 rgba(255,206,180,.20), 0 -9px 18px rgba(0,0,0,.6)}
+  box-shadow:0 -1px 0 rgba(236,150,112,.72),
+             0 -13px 26px -6px rgba(201,97,58,.34),
+             0 -16px 30px -4px rgba(0,0,0,.8)}
 .stage.open .door.up{transform:translateY(-101%)}
 .stage.open .door.dn{transform:translateY(101%)}
 @media (prefers-reduced-motion:reduce){
@@ -508,8 +508,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   .reply.done.inspect .tok.at .fan i{line-height:22px}
   .reply.done.inspect .tok.at .fan{gap:5px;padding:9px 12px}
   .said,.q{max-width:88%}
-  /* upright, because that is the shape of the space a phone has */
-  .stage{aspect-ratio:3/4}
+  /* upright, because that is the shape of the space a phone has. The height
+     comes from the COLUMN rather than from the bled-out width, or a page
+     this wide would open a tray taller than the screen. */
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -742,7 +743,23 @@ function labels(){
   }
   list.sort((a,b)=>b.z-a.z);
   ctx.textAlign="center";
+  /* Depth of field, which is what tells you there is glass in front of this
+     rather than a flat picture. A word's scale is already its distance from
+     the camera, so the blur comes straight off that: nothing at the front of
+     the box, a little over two pixels at the back of it.
+
+     Quantised, and only reset when the bucket changes. Setting ctx.filter
+     flushes the canvas, so one change per word would be a hundred and thirty
+     flushes a frame; the list is already sorted far to near, so the buckets
+     arrive in order and there are six or seven changes instead. */
+  let bucket=-1;
   for(const it of list){
+    /* Only the back third of the box softens, and not by much. Starting it
+       further forward put mid-depth words under two pixels of blur, which is
+       a legibility cost for an effect that only has to be felt. */
+    const want=Math.round(cl((.88-it.s)/.28)*1.7*PXS/.4)*.4;
+    if(want!==bucket){ bucket=want;
+      ctx.filter = want>.05 ? "blur("+want.toFixed(1)+"px)" : "none"; }
     const fs=it.n.size*12.5*it.s*PXS;
     if(fs<4.2*PXS) continue;
     /* words on the reply line share a baseline, the way type in a chat thread
@@ -764,6 +781,7 @@ function labels(){
         : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
     ctx.fillText(it.n.w,it.x,it.y);
   }
+  ctx.filter="none";
   ctx.globalAlpha=1;
   drawHits();
   if(LATE) LATE();
@@ -928,7 +946,14 @@ function fitBox(rx,ry,rz,orbit,bob,pad){
 function fitStage(){
   const A=VW/VH;
   const wide=cl((A-.70)/(1.85-.70));      /* 0 on a tall phone, 1 on a desktop */
-  RX=lerp(205,400,wide); RY=lerp(315,180,wide); RZ=lerp(128,146,wide);
+  /* The tray runs the full width of the page now, which on a desktop is a
+     slot around three to one. The old fit stopped widening the box at the
+     proportions of a card, so the camera backed off to hold the height and
+     left a third of the glass empty on either side. Past the point where it
+     used to stop, the box keeps widening with the slot. Everything narrower
+     than that is untouched, which is the whole phone range. */
+  RY=lerp(315,180,wide); RZ=lerp(128,146,wide);
+  RX=lerp(205,400,wide) * (1 + cl((A-1.85)/1.7)*.78);
   /* shallower than it was, because depth costs camera distance twice over:
      once to clear the near face and again to hold the turn */
   /* a little more air than the box strictly needs: the labels are drawn
@@ -2389,6 +2414,22 @@ addEventListener("keydown", e => {
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
+/* The tray runs the full width of the page while its height still comes from
+   the reading column, so a wide window opens a wide slot rather than a square
+   one. Both are measured rather than guessed: the thread's own client width
+   excludes its scrollbar, which a 100vw rule does not. */
+function bleed(){
+  const t = $("thread"), inner = t && t.querySelector(".inner");
+  if(!t || !inner) return;
+  const tall = innerWidth < 700;
+  const r = document.documentElement.style;
+  r.setProperty("--bleed", t.clientWidth + "px");
+  r.setProperty("--trayh",
+    Math.round(inner.clientWidth * (tall ? 1.3 : .60)) + "px");
+}
+addEventListener("resize", bleed);
+bleed();
+
 /* The tray opening. The stage is already at its full height with both doors
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */

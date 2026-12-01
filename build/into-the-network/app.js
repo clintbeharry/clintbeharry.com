@@ -303,6 +303,22 @@ addEventListener("keydown", e => {
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
+/* The tray runs the full width of the page while its height still comes from
+   the reading column, so a wide window opens a wide slot rather than a square
+   one. Both are measured rather than guessed: the thread's own client width
+   excludes its scrollbar, which a 100vw rule does not. */
+function bleed(){
+  const t = $("thread"), inner = t && t.querySelector(".inner");
+  if(!t || !inner) return;
+  const tall = innerWidth < 700;
+  const r = document.documentElement.style;
+  r.setProperty("--bleed", t.clientWidth + "px");
+  r.setProperty("--trayh",
+    Math.round(inner.clientWidth * (tall ? 1.3 : .60)) + "px");
+}
+addEventListener("resize", bleed);
+bleed();
+
 /* The tray opening. The stage is already at its full height with both doors
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */
