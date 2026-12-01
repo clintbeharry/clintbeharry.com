@@ -303,40 +303,35 @@ addEventListener("keydown", e => {
 /* The sequence folded the whole network into a blinking cursor. The cursor
    is what writes, so the stage closes rather than sitting there as a spent
    frame, and the reply picks up in the thread. */
-/* The tray opening. A recess parts in the thread between the question and
-   where the answer will go, and the glass lights up inside it. The height is
-   set explicitly for the length of the move and then handed back to the
-   aspect ratio, so the stage still tracks the window afterwards. */
+/* The tray opening. The stage is already at its full height with both doors
+   shut, which from the outside is a piece of empty chat surface. All that
+   happens here is that the two halves retract. */
 function openTray(stage, turnEl){
   return new Promise(r => {
     stage.classList.remove("open");
-    stage.style.height = "0px"; stage.style.opacity = "0";
-    void stage.offsetHeight;                 /* let the closed height stick */
+    stage.style.height = ""; stage.style.opacity = "1";
+    void stage.offsetHeight;                 /* let the shut state stick */
     requestAnimationFrame(() => {
-      const h = Math.round(stage.offsetWidth * 540 / 1000);
-      stage.style.height = h + "px";
-      stage.style.opacity = "1";
-      stage.classList.add("open", "parting");
-      requestAnimationFrame(() => showTurn(turnEl));
+      showTurn(turnEl);
+      requestAnimationFrame(() => stage.classList.add("open"));
     });
-    setTimeout(() => stage.classList.remove("parting"), 300);
-    setTimeout(() => { stage.style.height = ""; r(); }, 560);
+    setTimeout(r, 700);
   });
 }
-/* and closing it again, so the thread is a thread by the time the answer is
-   written into it */
+/* and closing. The doors come together over the glass first; only once they
+   have met does the stage give its height back, which is black sliding shut
+   over black and therefore invisible. */
 function collapse(stage){
   return new Promise(r => {
-    const h = stage.offsetHeight;
-    stage.style.height = h + "px";
-    void stage.offsetHeight;                 /* let the start height stick */
-    requestAnimationFrame(() => {
-      stage.classList.remove("open");
-      stage.style.height = "0px";
-      stage.style.opacity = "0";
-    });
-    setTimeout(() => { stage.style.height = ""; stage.style.opacity = "";
-                       stage.remove(); $("park").appendChild(stage); r(); }, 640);
+    stage.classList.remove("open");
+    setTimeout(() => {
+      const h = stage.offsetHeight;
+      stage.style.height = h + "px";
+      void stage.offsetHeight;
+      requestAnimationFrame(() => { stage.style.height = "0px"; });
+      setTimeout(() => { stage.style.height = ""; stage.style.opacity = "";
+                         stage.remove(); $("park").appendChild(stage); r(); }, 470);
+    }, 620);
   });
 }
 
