@@ -123,6 +123,15 @@ h2{font-family:var(--display);font-weight:600;font-size:23px;letter-spacing:-.01
     <div class="grid" id="gridB"></div>
   </section>
 
+  <section>
+    <div class="shead"><span class="snum">C</span><h2>Hybrid</h2></div>
+    <p class="sdek">Glass does the optics, because depth becoming focus is what
+    keeps an answer legible while the working is still soft behind it. One
+    shell detail stays, because the whole claim of the piece is that there is a
+    machine in here and glass alone is too well mannered to say so.</p>
+    <div class="grid" id="gridC"></div>
+  </section>
+
   <div class="end">
     <h2>Which one argues for the piece</h2>
     <p><strong>The shell is the honest one.</strong> The claim the piece makes is
@@ -135,9 +144,15 @@ h2{font-family:var(--display);font-weight:600;font-size:23px;letter-spacing:-.01
     depth becomes focus, and the caption can sit on the surface without a panel
     behind it. It also survives being a small element on a page rather than the
     whole page.</p>
-    <p>The study worth running next is a hybrid: glass optics for the stage so
-    the text stays crisp, and one honest shell detail — a seam, a boss, a rib
-    at the edge — to keep the admission that there is a machine in here.</p>
+    <p><strong>So section C does both.</strong> Glass carries the optics in all
+    three, and each keeps exactly one piece of plastic. <em>Chin</em> is the one
+    to build: the glass is doing real work, the answer sits crisp on the surface
+    while the working stays soft underneath it, and the clay runs along the one
+    edge a hand would actually touch, carrying the caret and the model's name
+    the way a device wears its part number. <em>Seam</em> is the restrained
+    version if the stage ever has to sit inside somebody else's page.
+    <em>Thickness</em> is the one that photographs best and reads worst: the
+    ribbing is lovely at the frame and does nothing for the argument.</p>
   </div>
 </div>
 
@@ -292,10 +307,133 @@ function grain(x,w,h,t,a){
 }
 
 var HOUSINGS=[
+/* ---- C · hybrid ---------------------------------------------------
+   Written first in the list so the three of them are read together, and
+   placed into their own grid by name. */
+{
+  grid:"gridC", name:"Chin", code:"HY-01 / GLASS + CHIN",
+  note:"Frosted glass over the working, a crisp answer on the surface, and a moulded clay chin carrying the caret and the model's name. The only plastic is the part a hand would actually touch.",
+  draw:function(x,w,h,t){
+    var sx=w/MW, chin=Math.max(24,h*.165), rise=.5-.5*Math.cos(t*.0004);
+    x.fillStyle="#0e0e10"; x.fillRect(0,0,w,h);
+    x.save(); x.beginPath(); x.rect(0,0,w,h-chin); x.clip();
+    x.globalAlpha=.84; x.drawImage(blur.c,0,0,w,h); x.globalAlpha=1;
+    x.fillStyle="rgba(220,228,240,.055)"; x.fillRect(0,0,w,h);
+    x.globalAlpha=.82; x.drawImage(off.c,0,0,w,h); x.globalAlpha=1;
+    var sg=x.createLinearGradient(0,0,w*.4,h*.7);
+    sg.addColorStop(0,"rgba(255,255,255,.11)");
+    sg.addColorStop(.65,"rgba(255,255,255,0)");
+    x.save(); x.globalCompositeOperation="screen"; x.fillStyle=sg;
+    x.fillRect(0,0,w,h); x.restore();
+    /* the answer, crisp on the surface, while the working stays soft under it */
+    x.fillStyle="rgba(244,242,240,"+(.3+rise*.62)+")";
+    x.font="500 "+(w*.036).toFixed(1)+"px "+getComputedStyle(document.body).fontFamily;
+    x.textAlign="left"; x.textBaseline="alphabetic";
+    x.fillText("A fridge keeps things cold by",w*.06,h-chin-h*.19+rise*h*.03);
+    x.fillStyle="rgba(244,242,240,"+(.14+rise*.44)+")";
+    x.fillText("moving heat out of the box.",w*.06,h-chin-h*.19+w*.052+rise*h*.03);
+    x.restore();
+    /* the one piece of plastic */
+    var cg=x.createLinearGradient(0,h-chin,0,h);
+    cg.addColorStop(0,"#b65430"); cg.addColorStop(1,"#742f18");
+    x.fillStyle=cg; x.fillRect(0,h-chin,w,chin);
+    x.save(); x.globalAlpha=.5;
+    for(var i=0;i<w;i+=17*sx){
+      x.fillStyle="rgba(255,232,216,.05)"; x.fillRect(i,h-chin,5*sx,chin);
+      x.fillStyle="rgba(50,12,0,.07)"; x.fillRect(i+5*sx,h-chin,2.2*sx,chin);
+    }
+    x.restore();
+    x.fillStyle="rgba(255,214,190,.42)"; x.fillRect(0,h-chin,w,1);
+    x.fillStyle="rgba(0,0,0,.26)"; x.fillRect(0,h-chin+1,w,1);
+    var bl=(t%1100)<620?.95:.2;
+    x.fillStyle="rgba(255,232,220,"+bl+")";
+    x.fillRect(w*.06,h-chin*.72,2.2*sx,chin*.44);
+    x.fillStyle="rgba(32,12,4,.6)";
+    x.font="600 "+(7.4*sx).toFixed(1)+"px "+getComputedStyle(document.body).fontFamily;
+    x.textAlign="right"; x.fillText("SMOLLM2-360M",w-9*sx,h-chin*.33);
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.2)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+  }
+},
+{
+  grid:"gridC", name:"Seam", code:"HY-02 / GLASS + SEAM",
+  note:"The lightest touch that still admits to a housing. A full glass face with a polished magnifying rim, interrupted once by a moulding seam and two bosses, the way two halves of a shell meet.",
+  draw:function(x,w,h,t){
+    var sx=w/MW, inset=Math.max(9,w*.05);
+    x.fillStyle="#0f0f11"; x.fillRect(0,0,w,h);
+    x.drawImage(blur.c,0,0,w,h);
+    x.save();
+    rr(x,0,0,w,h,16); rr(x,inset,inset,w-inset*2,h-inset*2,9,true);
+    x.clip("evenodd");
+    x.drawImage(off.c,-w*.06,-h*.06,w*1.12,h*1.12);
+    var eg=x.createLinearGradient(0,0,w*.5,h);
+    eg.addColorStop(0,"rgba(255,255,255,.18)");
+    eg.addColorStop(.45,"rgba(255,255,255,.02)");
+    eg.addColorStop(1,"rgba(255,255,255,.1)");
+    x.fillStyle=eg; x.fillRect(0,0,w,h);
+    x.restore();
+    x.save();
+    rr(x,inset,inset,w-inset*2,h-inset*2,9); x.clip();
+    x.globalAlpha=.72; x.drawImage(blur.c,0,0,w,h); x.globalAlpha=1;
+    x.fillStyle="rgba(220,228,240,.06)"; x.fillRect(0,0,w,h);
+    x.globalAlpha=.92; x.drawImage(off.c,0,0,w,h); x.globalAlpha=1;
+    x.restore();
+    /* the seam, and the only two pieces of hardware on the face */
+    x.fillStyle="rgba(10,6,4,.3)"; x.fillRect(inset,h*.5,w-inset*2,1.1*sx);
+    x.fillStyle="rgba(255,236,226,.24)"; x.fillRect(inset,h*.5+1.1*sx,w-inset*2,.9*sx);
+    var pads=[[inset+9*sx,h*.5],[w-inset-9*sx,h*.5]];
+    for(var q=0;q<2;q++){
+      x.beginPath(); x.arc(pads[q][0],pads[q][1],5.4*sx,0,6.283);
+      x.fillStyle="rgba(217,119,87,.17)"; x.fill();
+      x.lineWidth=1*sx; x.strokeStyle="rgba(255,196,168,.34)"; x.stroke();
+    }
+    x.save(); x.globalCompositeOperation="screen"; sweep(x,t,w,h,.055,.00004); x.restore();
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,255,255,.26)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+  }
+},
+{
+  grid:"gridC", name:"Thickness", code:"HY-03 / GLASS + RIB",
+  note:"Clear through the middle and clay at the edges, where a real housing thickens and its ribbing shows. The working stays unobstructed where you are reading it and the material only declares itself at the frame.",
+  draw:function(x,w,h,t){
+    var sx=w/MW, band=Math.max(20,w*.115);
+    x.fillStyle="#0e0e0f"; x.fillRect(0,0,w,h);
+    x.save(); x.globalAlpha=.6; x.drawImage(blur.c,0,0,w,h); x.restore();
+    x.drawImage(off.c,0,0,w,h);
+    x.fillStyle="rgba(218,226,238,.04)"; x.fillRect(0,0,w,h);
+    /* the shell, only where the housing is thick */
+    for(var side=0;side<2;side++){
+      var x0=side?w-band:0;
+      x.save();
+      x.beginPath(); x.rect(x0,0,band,h); x.clip();
+      var g=x.createLinearGradient(side?w-band:0,0,side?w:band,0);
+      g.addColorStop(side?1:0,"rgba(178,82,44,.88)");
+      g.addColorStop(side?0:1,"rgba(178,82,44,0)");
+      x.fillStyle=g; x.fillRect(x0,0,band,h);
+      x.globalAlpha=.55;
+      for(var i=0;i<band;i+=9*sx){
+        x.fillStyle="rgba(255,232,216,.06)"; x.fillRect(x0+i,0,3.4*sx,h);
+        x.fillStyle="rgba(50,12,0,.08)"; x.fillRect(x0+i+3.4*sx,0,1.8*sx,h);
+      }
+      x.globalAlpha=1;
+      x.restore();
+      x.fillStyle=side?"rgba(255,206,182,.2)":"rgba(255,206,182,.2)";
+      x.fillRect(side?w-band:band-1,0,1,h);
+    }
+    x.save(); x.globalCompositeOperation="screen";
+    var sg2=x.createLinearGradient(0,0,w*.45,h*.8);
+    sg2.addColorStop(0,"rgba(255,255,255,.1)");
+    sg2.addColorStop(.7,"rgba(255,255,255,0)");
+    x.fillStyle=sg2; x.fillRect(0,0,w,h); x.restore();
+    vignette(x,w,h,.34);
+    x.lineWidth=1.3; x.strokeStyle="rgba(255,206,182,.28)";
+    rr(x,.65,.65,w-1.3,h-1.3,16); x.stroke();
+  }
+},
 /* ---- A · translucent shell ---------------------------------------- */
 {
   grid:"gridA", name:"Tangerine", code:"PC-01 / CLAY 30%",
-  note:"The content tinted through the shell rather than drawn in clay. Ribs, a moulding seam and four bosses sit in front of it, and a specular sweep crosses the face every eleven seconds.",
+  note:"Lit from behind, because the colour is the plastic and the machine is light coming through it. Moulding ribs run where a real shell thickens, at the edges, and fade out of the middle rather than fencing the whole face.",
   draw:function(x,w,h,t){
     var sx=w/MW;
     /* The shell is lit from behind, which is the whole trick of the material:
@@ -311,15 +449,27 @@ var HOUSINGS=[
     x.save(); x.globalCompositeOperation="overlay"; x.globalAlpha=.5;
     x.drawImage(off.c,0,0,w,h); x.restore();
     /* internal ribs */
-    x.save(); x.globalAlpha=.62;
-    for(var i=0;i<w;i+=11*sx){
-      x.fillStyle="rgba(255,228,210,.06)"; x.fillRect(i,0,4*sx,h);
-      x.fillStyle="rgba(60,16,0,.12)"; x.fillRect(i+4*sx,0,2*sx,h);
+    /* Ribbing is a tell, not a texture. At full strength across the whole
+       face it became the subject of the card and the machine behind it read
+       as something seen through a fence. It is wider apart now, a third of
+       the contrast, and faded out of the middle, which is also where real
+       moulding ribs are: at the edges, where the shell needs the stiffness. */
+    x.save();
+    var rg=x.createLinearGradient(0,0,w,0);
+    rg.addColorStop(0,"rgba(255,255,255,.34)");
+    rg.addColorStop(.42,"rgba(255,255,255,.05)");
+    rg.addColorStop(.58,"rgba(255,255,255,.05)");
+    rg.addColorStop(1,"rgba(255,255,255,.34)");
+    x.save(); x.globalCompositeOperation="destination-over"; x.restore();
+    for(var i=0;i<w;i+=17*sx){
+      x.globalAlpha=.34*(1-Math.min(1,Math.abs(i-w/2)/(w*.52)*1.5)+.55);
+      x.fillStyle="rgba(255,232,216,.035)"; x.fillRect(i,0,5*sx,h);
+      x.fillStyle="rgba(58,14,0,.055)"; x.fillRect(i+5*sx,0,2.2*sx,h);
     }
     x.restore();
     /* the seam where two halves of the shell meet */
-    x.fillStyle="rgba(0,0,0,.34)"; x.fillRect(0,h*.5-0.5*sx,w,1.2*sx);
-    x.fillStyle="rgba(255,255,255,.07)"; x.fillRect(0,h*.5+0.7*sx,w,.8*sx);
+    x.fillStyle="rgba(0,0,0,.24)"; x.fillRect(0,h*.5-0.5*sx,w,1.1*sx);
+    x.fillStyle="rgba(255,255,255,.055)"; x.fillRect(0,h*.5+0.6*sx,w,.8*sx);
     /* bosses */
     var pads=[[20,20],[w-20,20],[20,h-20],[w-20,h-20]];
     for(var p2=0;p2<4;p2++){
