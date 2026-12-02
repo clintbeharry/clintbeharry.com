@@ -916,7 +916,7 @@ let run=0, paused=false, drifting=true, GT=0;
    thing that catches it is the loop in play(), which either goes round again
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
-let seekTo=-1, curStep=0, stepsN=6, restarting=false, live=false, pendingSeek=0;
+let seekTo=-1, curStep=0, stepsN=5, restarting=false, live=false, pendingSeek=0;
 /* The mark belongs to the run that made it. A dead run crossing a boundary
    on its way out used to move the step counter and, worse, clear the seek
    the LIVE run was still travelling toward. */
@@ -1079,21 +1079,35 @@ function buildCloud(){
   const seen=new Set(recs.map(r=>r.w.toLowerCase())), pool=[];
   const take=w=>{const k=(w||"").toLowerCase();
     if(/^[A-Za-z][A-Za-z'-]{1,}$/.test(w)&&!seen.has(k)){seen.add(k);pool.push(w);}};
-  /* The company step four opens on goes in first, so the handover between
-     the two steps is the same words moving rather than one set leaving and
-     another arriving. */
+  /* The words the haystack is going to NAME go in first and are not subject
+     to the cap. The pool was being filled in recorded order and then cut to
+     whatever fits the screen, so on a narrow stage a word the caption was
+     about ("without 'How', 'cold' would not keep company with 'inside'")
+     could be missing from the cloud, and the step quietly fell back to a
+     weaker line. Each word's five strongest arrivals and its one bridge word
+     are seated first; the rest of the pool fills in behind them. */
+  const must=[];
+  if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>{
+    const last=e.at[e.at.length-1];
+    e.pool.map((w,j)=>j).filter(j=>!e.from[j])
+      .sort((a,b)=>last[b]-last[a]).slice(0,5).forEach(j=>must.push(e.pool[j]));
+    const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3).sort((a,b)=>b[3]-a[3])[0];
+    if(pl) must.push(pl[2]);
+  });
+  must.forEach(take);
+  const FLOOR=pool.length;
   if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>e.pool.forEach(take));
   G.emerge.forEach(take); G.reply.forEach(r=>r.cands.forEach(cd=>take((cd.w||"").trim())));
-  pool.slice(0,POOL).forEach(w=>recs.push({w,role:2,parent:-1,h3:hash3(w),
+  pool.slice(0,Math.max(POOL,FLOOR+8)).forEach(w=>recs.push({w,role:2,parent:-1,h3:hash3(w),
     rel:cl(Math.pow(best.get(w)||.003,.18))}));
   const cnt=[0,0,0];
   recs.forEach(r=>r.ord=cnt[r.role]++);
   recs.forEach(r=>r.ordN=cnt[r.role]);
-  /* a word belongs to a view only where that view can say something true
-     about it: the reply's own concepts have no source word and no measured
-     direction, so they sit out those two */
-  /* which roles show in which arrangement, padded to however many there are */
-  recs.forEach(r=>r.vis=[r.role!==2,true,r.role!==2,true,true,true]);
+  /* There is one arrangement now, and every word is in it. The four views
+     existed so that step three could cycle through them; the haystack does
+     not cycle, it turns, and a word that blinked out halfway round would be
+     a word the volume had lost rather than a word facing away. */
+  recs.forEach(r=>r.vis=[true]);
 
   const ang=r=>r.xy?Math.atan2(r.xy[1],r.xy[0]):r.h3[0]*6.283;
   const fib=(i,n,rad)=>{const u=(i+.5)/n,ph=Math.acos(1-2*u),th=i*2.39996;
@@ -1147,9 +1161,22 @@ function buildCloud(){
      too short to feel like a stack being climbed, and four was two views of
      noise back when the views were components of the whole space rather than
      heads. The colour wheel stretches over however many there are. */
-  const NV=HD_?(G.heads.views.length):2;
-  const LAYOUTS=GUESS.slice(0,NV).map((g,t)=>{ const real=onAxes(t);
-    return r=>real(r)||g(r); });
+  /* ONE head, from the middle of the stack. The early heads cluster a word's
+     neighbours hardest but seat two of the question's own words almost on top
+     of each other; the top head separates the question but has stopped
+     holding dictionary neighbours together. The middle one does both: a
+     word's recorded neighbours sit at about three fifths of the average
+     distance in the space, which is why the question's words arrive here
+     already wearing the neighbourhoods step two drew, and the closest pair of
+     question words is still half the box apart.
+     This matters because it is the claim: the haystack is not an invented
+     sphere with the words arranged prettily inside it. It is a real attention
+     head's reading, and the needles are where that head put them. */
+  const NV=HD_?(G.heads.views.length):1;
+  const HVI=HD_?Math.min(1,NV-1):0;
+  if(HD_) G.heads.shown=HVI;
+  const LAYOUTS=[(function(){ const real=onAxes(HVI), g=GUESS[0];
+    return r=>real(r)||g(r); })()];
   const K=LAYOUTS.length;
   lay=recs.map(r=>LAYOUTS.map(f=>f(r)));
   const pc=(a,q)=>{const b=a.slice().sort((x,y)=>x-y);
@@ -1167,6 +1194,63 @@ function buildCloud(){
     lay.forEach(L=>L[k].set(cl(L[k].x*f[0],-RX*.97,RX*.97),
                             cl(L[k].y*f[1],-RY*.93,RY*.93),
                             cl(L[k].z*f[2],-RZ*.97,RZ*.97)));
+  }
+  /* Open the arrangement up, in the box's own proportions so the push is
+     round rather than along the widest axis. Two words at the same point are
+     two words at the same point from every angle, and no amount of turning
+     fixes it. The question's words do not move, and a word's recorded
+     neighbours give way least, so the structure the head put there survives
+     the shove; the free words take up the slack. */
+  {
+    const nrm=v=>V3(v.x/RX,v.y/RY,v.z/RZ);
+    const P=lay.map(L=>nrm(L[0]));
+    const give=recs.map(r=>r.role===0?0:(r.role===1?.2:.5));
+    for(let pass=0;pass<34;pass++){
+      for(let i=0;i<P.length;i++){
+        if(!give[i]) continue;
+        const a=P[i];
+        for(let j=0;j<P.length;j++){
+          if(i===j) continue;
+          const b=P[j], dx=a.x-b.x, dy=a.y-b.y, dz=a.z-b.z;
+          const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;
+          const want=recs[j].role===0?.2:.15;
+          if(d<want){ const k2=(want-d)/d*give[i];
+            a.x+=dx*k2; a.y+=dy*k2; a.z+=dz*k2; }
+        }
+        const m=Math.hypot(a.x,a.y,a.z);
+        if(m>1.02) a.multiplyScalar(1.02/m);
+      }
+    }
+    /* And out to the walls. A head's projection has a dense middle and a few
+       long tails, so fitting it on a high percentile seats almost everything
+       in the inner half of the box and leaves the outer half empty: on a
+       wide tray that reads as a small cloud in a big slot rather than as a
+       volume you are inside. Pushing the radius through a power opens the
+       middle out without moving the order of anything, since it is the same
+       monotone function applied to every word. */
+    {
+      const rs=P.map(v=>Math.hypot(v.x,v.y,v.z)).sort((a,b)=>a-b);
+      const p90=rs[Math.floor(rs.length*.9)]||1;
+      P.forEach(v=>{
+        const r=Math.hypot(v.x,v.y,v.z);
+        if(r<1e-4) return;
+        v.multiplyScalar(Math.pow(cl(r/p90),.62)*.97/r);
+      });
+      /* then the walls again, one axis at a time. Opening the radius out
+         moves every word along its own direction, which fills the middle but
+         does not put anything back against the sides: the relaxation's round
+         clamp had already pulled the corners in, and a cloud that reaches
+         .97 of the way out ALONG ITS RADIUS still only reaches about half
+         that far along x. Fitting each axis is what makes the volume as wide
+         as the slot it is in. */
+      [0,1,2].forEach(ax=>{
+        const k=["x","y","z"][ax];
+        const a=P.map(v=>Math.abs(v[k])).sort((m,n2)=>m-n2);
+        const q=a[Math.floor(a.length*.9)]||1;
+        P.forEach(v=>{ v[k]=cl(v[k]*(.94/q),-1,1); });
+      });
+    }
+    lay.forEach((L,i)=>L[0].set(P[i].x*RX,P[i].y*RY,P[i].z*RZ));
   }
   /* step-2 home: each word in its seat, its neighbourhood around it in depth */
   recs.forEach(r=>{
@@ -1278,7 +1362,7 @@ async function sequence(){
   await sleep(760); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
-  mark(me,1,"1 / 6");
+  mark(me,1,"1 / 5");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -1298,7 +1382,7 @@ async function sequence(){
   marks.forEach(b=>b.classList.add("sent"));
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  mark(me,2,"2 / 6");
+  mark(me,2,"2 / 5");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -1389,602 +1473,325 @@ async function sequence(){
                        else if(!e.layer&&e.layer!==0) e.op=(1-k)*(e.op||0); });
   });
   if(me!==run) throw ABORT;
-  recs.forEach(r=>{ if(r.e2) r.e2.op=0; });
+  /* The neighbourhood lines step two drew are NOT thrown away here. They were
+     being switched off so the cloud could start clean, which made the fold
+     into the cloud a scene change. They are the same words and the same
+     relations; the volume is simply a better seat for them. So they dim and
+     stay, and each one lights again when its word comes round. */
+  recs.forEach(r=>{ if(r.e2) r.e2.op=.07; });
 
-  /* ---------- 3 · the same space, along different axes ---------- */
-  mark(me,3,"3 / 6");
-  /* What the pass is doing, in the fewest words that are still true. */
-  /* These are not four pictures of the same thing. Each reads a different
-     slice of the space the words are held in, and what falls near what
-     changes with the slice. That is the whole method: meaning is a position
-     in a space with far more directions than a screen has. */
-  /* The share each view carries is measured, not asserted: the first three
-     components hold several times what the next three do, and by the tenth
-     there is almost nothing left to tell words apart by. Saying so is what
-     makes the fourth view worth watching rather than a repeat. */
-  /* 99.8 rounds to 100, and a caption saying one direction holds 100% of the
-     spread reads as a mistake rather than as the finding it is. */
-  const pct=v=>(v*100).toFixed(v>=.985?1:(v<.1?1:0))+"%";
-  const HV=G.heads&&G.heads.views?G.heads.views:null;
-  const VAR=G.var||null;
-  /* What the head is reading, in its own words: the token of the question it
-     puts the most of its attention on. The early head reads the question
-     WORD ("How", "Why", "What"); by the top of the stack the head is reading
-     the thing the question is ABOUT ("fridge", "bread", "prime"). That turn
-     is the whole arc of the step, and it is measured, not written. */
-  const reads=v=>v.top&&v.top.length
-    ? "reading \u201c"+v.top[0][0]+"\u201d with "+pct(v.top[0][1])+" of its attention"
-    : "reading the chat template, not you";
-  /* The layer number IS the round number: a transformer does one of these
-     per layer, so "round 4 of 32" and "layer 4" are the same fact said
-     once. The step that follows carries on the same count, which is how
-     three sampled rounds read as three of thirty-two rather than as three
-     of three. */
-  const NAMES=(HV?HV.map((v,i)=>
-      "round "+v.l+" of 32 \u00b7 attention head "+v.h+", "+reads(v)
-    ):VAR?[
-    "principal components 1 to 3 of 960, holding "+pct(VAR[0])+" of the difference",
-    "components 4 to 6, another "+pct(VAR[1])+": other words fall together",
-    "components 7 to 9, "+pct(VAR[2])+": finer distinctions",
-    "components 10 to 12, "+pct(VAR[3])+": the last with any signal",
-  ]:[
-    "associating across the model's 960 dimensions",
-    "another slice: other words fall together",
-    "finer distinctions",
-    "the last directions with signal",
-  ]);
-  /* Two arrangements can each be looked at. Four could not, which is why
-     this was cut to half speed when there were four of them; with two it
-     wants most of that back, and the colour wheel stretches over it. */
-  const MOVE=780, WIRE_T=1180, REST=620;
-  /* How long one connection takes to flare and settle. It has to be short
-     next to the spread of start times below, or the band of lit edges is as
-     wide as the cloud and the wiring reads as the whole thing blinking on
-     rather than as something travelling outward from the middle. */
-  const PULSE=230;
-  /* Fired in a random order the cloud read as noise rather than as something
-     spreading, so each edge now takes its turn from how far out it sits. A
-     fifth of the timing stays random: pure radius order wires in visible
-     concentric shells, which reads as mechanical. */
-  for(let k=0;k<K;k++){
-    const ly=EDGES.filter(e=>e.layer===k);
-    const mx=Math.max(1,...ly.map(e=>e.rad));
-    ly.forEach(e=>{ const f=cl(e.rad/mx);
-      e.t0=MOVE*.55+WIRE_T*(.05+.72*(.82*f+.18*Math.random()));
-      /* Not every connection flares. All of them lighting up read as noise,
-         and the ones worth seeing are the short ones: a word reaching its own
-         neighbours rather than across the whole cloud. */
-      e.lit=Math.random() < .30+.34*(1-f); });
-  }
-  /* The first pass wires the layout the words have just arrived in. Treating
-     it as a morph meant the move was skipped but its DESTINATION was not, so
-     the cloud jumped straight to the second layout the instant step three
-     began. That was the snap. */
-  /* One arrangement here, not three. The other two have not been cut, they
-     have moved: each one now opens a round of the step that follows, where
-     the cloud it draws is immediately followed by the attention shift that
-     comes out of it. Showing all three here and then all three shifts there
-     was the same material in the wrong order, two lists instead of three
-     rounds of a loop. This establishes the space; the loop runs next. */
-  const CYCS=[[0,0,true]];
-  const CLAYPAIR=[CLAY,CLAYC];
-  const allN=nodes.concat(cube), base=allN.map(n=>n.h.clone());
-  const c0=[CAMR,CAMA,CAMB];
-  for(let ci=0;ci<CYCS.length;ci++){
-    const [i,nx,still]=CYCS[ci], LASTC=ci===CYCS.length-1;
-    const DUR=still?WIRE_T+REST:MOVE+WIRE_T+REST;
-    nodes.forEach((n,j)=>{ if(recs[j].role) n.clay=false; });
-    if(LASTC){
-      /* Nothing settles here. The camera carries on orbiting straight into the
-         fold, and the mesh stays the grey it happens to be: the warm to clay
-         belongs to the fold, which opens on a grey cloud and colours it while
-         it closes. Only the blending has to change in advance, because the
-         moment every line lands on one path additive would sum past clay. */
-      lineMat.blending=THREE.NormalBlending; lineMat.needsUpdate=true;
-    }
-    await clock(DUR,(_,el)=>{
-      const tm=still?el+MOVE:el;
-      const k=io(seg(tm,0,MOVE));
-      /* the accent crosses over with the shape */
-      setHue(CLAY_H + 360*((ci+cl(tm/DUR))/CYCS.length));
-      const sc=1;
-      nodes.forEach((n,j)=>{
-        const r=recs[j];
-        n.h.lerpVectors(lay[j][i],lay[j][nx],k).multiplyScalar(sc);
-        if(r.role===3) return;
-        n.op=n.base3*((r.vis[i]?1-k:0)+(r.vis[nx]?k:0));
-      });
-      /* The still first pass reads the same schedule the morphing passes do,
-         but it begins at tm=MOVE, by which point the earliest edges were
-         already part-way through their pulse: two fifths of the first cloud
-         lit on frame one, which is what made it look jerky. Shifting the
-         schedule by the amount the still pass skips starts it at zero. */
-      const tw=tm-(still?MOVE*.45:0);
-      const dir=(i%2)?1:-1;
-      cube.forEach((n,j)=>n.h.copy(rotY(cubeHome[j],dir*(tm/DUR-.5)*.10)).multiplyScalar(sc));
-      const wired=cl((tw-MOVE*.5)/(WIRE_T*.8));
-      EDGES.forEach((e,ei)=>{
-        if(e.frame) return;
-        if(e.stub){
-          const ow=recs[e.own];
-          const vz=(ow.vis[i]?1-k:0)+(ow.vis[nx]?k:0);
-          const len=e.a.p.distanceTo(e.b.p);
-          /* the wall contacts are the outermost thing there is, so they
-             arrive with the last and furthest of the words */
-          const tf=MOVE*.55+WIRE_T*(.05+.72*(.90+.12*e.ph));
-          const kk=seg(tw,tf,tf+PULSE);
-          const amp=kk>0&&kk<1?Math.sin(kk*Math.PI):0;
-          e.op=wired*.85*vz*cl((len-16)/26);
-          e.col.setHex(amp>.25?ACC:GREY); e.w=.3+amp*.5;
-        }else if(e.layer===i&&tm<MOVE*.8){
-          e.op=(1-seg(tm,0,MOVE*.8))*.8; e.col.setHex(GREY); e.w=.32;
-        }else if(e.layer!==nx){ e.op=0; }
-        else{
-          const kk=seg(tw,e.t0,e.t0+PULSE);
-          const amp=kk>0&&kk<1?Math.sin(kk*Math.PI):0;
-          const hot=e.lit&&amp>.22;
-          e.op=kk*.84; e.col.setHex(hot?ACC:GREY); e.w=.32+amp*(e.lit?.52:.16);
-          if(hot){ e.a.clay=true; e.b.clay=true; }
-        }
-      });
-      const f=seg(tm,MOVE*.55,MOVE*1.08);
-      const nm=NAMES[f>.5?nx:i];
-      hud(nm);
-    });
-    if(me!==run) throw ABORT;
-  }
+  /* ---------- 3 · needles in the haystack ----------
 
-  /* ---------- 4 · the company a word keeps ----------
-     Step two put each word inside its neighbourhood: the company it keeps in
-     the embedding table, which is the company it keeps for everybody, in
-     every sentence. This is what the next thirty-two layers do to that.
+     This used to be two steps. One turned the cloud along the directions
+     three different attention heads read with, which was handsome and read as
+     decoration. The next showed the company each word keeps changing with
+     depth, which is the actual claim of the piece and read as a list. They
+     are halves of one move, and cutting them apart is what made the first
+     meaningless and the second dull.
 
-     "things" starts with stuff, matters, anything. It ends with food, ice,
-     contents, because "fridge" and "cold" are in the sentence with it. The
-     word does not move. Its company changes, and that is what attention is
-     for: the embedding table cannot tell a river bank from a savings bank,
-     and the layers can.
+     So: one volume, and the camera inside it. The arrangement is a real
+     attention head's reading of the space, which is where the first step's
+     content went. The question's six words are scattered through it a little
+     larger and a little warmer than everything else, already wearing the
+     neighbourhoods step two drew, because they are in a space where that head
+     holds neighbours together. Needles in a haystack.
 
-     An earlier version of this step drew the attention weights and was right
-     to look repetitive: the weights say where a position reads FROM, and the
-     meaning changes in what the reading writes INTO. A version after that
-     drew how far the word had travelled, which is a number, not a meaning.
-     This draws the company.
+     A beat is one needle. The whole volume turns, the short way round, until
+     that word is facing you, and then it lights. The neighbours the embedding
+     gave it brighten where they stand, in grey, because they were already
+     there before this sentence existed. The words this SENTENCE puts in its
+     company arrive from elsewhere in the volume along orange lines, each
+     dragging a grey trail back to where it was found. That contrast, grey
+     already-there against orange newly-arrived, is the whole of what the old
+     company step was saying, in one frame instead of four.
 
-     Every frame is one pool of candidates ranked by a measurement taken at
-     that depth, so a word drawing closer drew closer. Nothing is tweened
-     between two endpoints. */
-  if(G.ctx&&G.ctx.words&&G.ctx.words.length){
-    mark(me,4,"4 / 6");
-    const C=G.ctx, ALL=C.words;
-    /* Ten readings close together had each word drifting in and out as the
-       middle layers disagreed by a little, which reads as jitter rather than
-       as a journey. Four of them, far apart, and each word mostly travels one
-       way: the embedding, then a third of the way, then most of the way, then
-       the end. Every one is still a measurement; there are simply fewer of
-       them between here and there. */
-    /* Four readings, chosen to sit just past each head the step shows: the
-       embedding, then layer 5, 17 and 31 against heads at layer 4, 15 and
-       27. So each round draws a head and then reads the company at the
-       depth that head was working at, rather than at some depth picked for
-       spacing. */
-    const PICK=C.taps.length>=9?[0,2,5,C.taps.length-1]
-              :C.taps.map((_,i)=>i);
-    /* every word of the question, because the sentence is the thing doing
-       the changing and half a sentence cannot show it. What gives on a
-       narrow screen is how much company each one keeps, not how many of
-       them there are. */
-    const MAXP=VW<560?5:(VW<900?9:11);
-    const W=ALL.map(e=>{
-      if(e.pool.length<=MAXP) return e;
-      /* the company that never comes close says nothing by being there */
-      const keep=e.pool.map((w,j)=>[Math.max.apply(null,e.at.map(r=>r[j])),j])
-        .sort((a,b)=>b[0]-a[0]).slice(0,MAXP).map(([,j])=>j).sort((a,b)=>a-b);
-      return { w:e.w, pool:keep.map(j=>e.pool[j]), from:keep.map(j=>e.from[j]),
-               grp:keep.map(j=>(e.grp||[])[j]||0), pull:e.pull||[],
-               at:e.at.map(r=>keep.map(j=>r[j])) };
-    });
-    const TAPS=PICK.map(i=>C.taps[i]);
-    W.forEach(e=>{ e.at=PICK.map(i=>e.at[i]); });
-    const N=W.length;
-    /* where each word is standing RIGHT NOW, at the end of the last step, so
-       this one can start from there instead of cutting to a new scene */
-    const was=new Map();
-    NODES.forEach(n=>{ if(n.w && !was.has(n.w)) was.set(n.w, n.h.clone()); });
-    /* The last cloud stays on screen and fades while this one arrives, rather
-       than being deleted the instant the step changes. Deleting it took a
-       hundred and thirty words away in one frame and put eighty back, which
-       is the flicker. Everything that carries over starts exactly where it
-       was standing; everything new grows out of the word it belongs to. */
-    const old=NODES.slice(), oldE=EDGES.slice();
-    /* A word that carries over is about to exist twice: once as the cloud
-       node standing where it stands, and once as the new node starting at
-       exactly that spot and travelling to its seat. Both drawn, the label is
-       painted on itself and the carried words come out bolder than the rest,
-       and when the new one leaves, the old one is still there dimming. The
-       old copy of anything that carries over is dropped on the first frame,
-       so what the eye follows is one word, moving. */
-    const keeps=new Set();
-    ALL.forEach(e=>{ keeps.add(e.w); e.pool.forEach(w=>keeps.add(w)); });
-    const oldOp=old.map(n=>keeps.has(n.w)?0:n.op);
-    /* The mesh is not dropped with them. Lines are thin and grey and a
-       duplicated one is invisible, while pulling every line whose end carries
-       over would strip the cloud of its mesh in a single frame, which is the
-       flicker this was fixing. The lines fade; only the doubled labels go. */
-    const oldEOp=oldE.map(e=>e.op);
-    const cam0=[CAMR,CAMA,CAMB,CAMY], look0=LOOK.clone(), box0=BOXR;
-    BOXR=[1e9,1e9,1e9];
-    setHue(CLAY_H);
+     And where capture-ctx's ablation says another word in the question is
+     what put them there, the line is drawn between the two words and the
+     caption names the bridge. Those numbers come from replacing a word with
+     neutral tokens of the same length rather than deleting it, so what is
+     measured is the word's meaning and not the hole it leaves. Without
+     "heat" in the sentence, "water" keeps company with rivers and moisture.
+     With it, water keeps company with oil. */
+  mark(me,3,"3 / 5");
+  {
+    const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
+    const QW=G.q.map(d=>d.w);
+    const qIdx=recs.map((r,j)=>r.role===0?j:-1).filter(j=>j>=0);
+    const byW=new Map();
+    recs.forEach((r,j)=>{ if(r.role===3||!r.w) return;
+      const k=r.w.toLowerCase(); if(!byW.has(k)) byW.set(k,j); });
 
-    const FIT=Math.max(1,Math.min(N,Math.round(Math.sqrt(N*(VW/VH)*1.15))));
-    const ROWS=Math.ceil(N/FIT), PER=Math.ceil(N/ROWS);
-    const SPX=2*RX*.94/PER;
-    const ROUT=Math.min(SPX*.46, RX*.62);
-    /* close, but still a ring: pulled all the way in they land on the word
-       and on each other, and a pile is not a neighbourhood */
-    const RIN=ROUT*.42;
-    const ZF=140, ZB=430;               /* toward the camera, and away into the dark */
-    const RY2=ROUT*.82, ROWG2=RY2*2.0;
-    const TOP=(ROWS-1)*ROWG2*.5;
-    const seatOf=i=>{ const r=Math.floor(i/PER), c=i%PER,
-        wide=Math.min(PER,N-r*PER);
-      return [(c-(wide-1)/2)*SPX, TOP-r*ROWG2]; };
+    /* The volume the haystack turns is its OWN, not the box the cloud was
+       drawn in. Normalised against its own extent rather than against RX, RY
+       and RZ, because those can be left over from a stage measured before
+       the tray had its height: on a phone they were still the proportions of
+       a wide desktop slot, which stood the camera off at four times the
+       distance it needed and squashed a hundred and thirty words into a
+       band. Measured from the words themselves, there is nothing to be stale
+       about.
 
-    const mid=[], ring=[], spoke=[], from0=[];
-    W.forEach((e,i)=>{
-      const [x,y]=seatOf(i);
-      /* the word is the thing its company is company TO, so it is set above
-         them and stands a little in front */
-      const a=mkNode(e.w,x,y,0,0); a.size=VW<560?1.7:1.45;
-      a.dr=0; a.am=0; a.fixed=1; a.warm=1;
-      mid.push(a);
-      const row=[], sp=[], st=[];
-      e.pool.forEach((w,k)=>{
-        const th=(k/e.pool.length)*6.2832 + (i*1.7);
-        const n=mkNode(w,x,y,0,0);
-        n.size=(VW<560?1.0:.78); n.dr=.26; n.am=4.2; n.th=th;
-        /* Hue says WHICH area of meaning a neighbour belongs to, measured by
-           clustering the company's own embeddings, so a word reads as part of
-           a family rather than only as near or far. The word in the middle
-           then takes the mix of whichever families have gathered round it,
-           which is how you watch it choose. */
-        n.area=(e.grp&&e.grp[k])||0;
-        row.push(n); sp.push(mkEdge(a,n,GREY,0,.26));
-        st.push(was.get(w)||was.get(e.w)||null);
-      });
-      ring.push(row); spoke.push(sp); from0.push(st);
-    });
-    const midFrom=W.map(e=>was.get(e.w)||null);
-    /* which pool words the last cloud was already showing: those do not fade
-       in, they are simply still there */
-    const held=W.map(e=>e.pool.map(w=>was.has(w)));
-
-    /* three families, three hues, far enough apart to tell apart and all at
-       clay's own weight so none of them shouts */
-    const AREA_H=[15,196,128];
-    /* The threads the rest of the sentence pulls on, measured by taking each
-       other word out of the sentence and seeing how far this one's company
-       falls back toward the dictionary.
-
-       This used to draw a line for every pair above a threshold, which on a
-       seven word question is a line between almost everything, and a mesh
-       says only that everything is connected, which nobody doubted. Two
-       things fix it. Each word keeps ONE thread, from whichever other word
-       is doing the most of its disambiguation, so there are as many threads
-       as there are words and each one is a claim. And the thread goes
-       THROUGH the company word it is responsible for, which the capture now
-       measures: taking "fridge" out of the sentence drops "contents" further
-       than anything else in the company of "things", so the thread from
-       fridge to things is drawn through the word "contents", already sitting
-       in the ring with its name on it. The picture stops saying "these words
-       are related" and starts saying what the relation is. */
-    /* Two filters on what gets a thread, and both are about not drawing a
-       measurement artefact.
-
-       The first: the influencer has to be carrying meaning. The ablation
-       swaps a word for a neutral one, and swapping out "How" or "does"
-       leaves a sentence that is no longer a sentence, so everything in it
-       moves and the function words come back as the biggest influence on
-       everything. That is grammar being broken, not meaning being supplied,
-       and it is the reason a closed-class list is worth having here even
-       though lists are usually a smell.
-
-       The second: a bridge the SENTENCE put there beats one the dictionary
-       had anyway, because "fridge" holding "store" in the company of "keep"
-       is a thing worth drawing and "sky" holding "orange" in the company of
-       "blue" is mostly what blue means already. Preferred, not required: on
-       three of the five questions requiring it left nothing on screen, and
-       a weaker true thread beats an empty picture. */
-    const STOP=new Set(("a an the this that these those is are was were be been am "
-      +"do does did doing done of to in on at for from with by and or but if then "
-      +"so as how what why when where who whom whose which you your yours it its "
-      +"i me my we our they them their he him his she her not no yes there here "
-      +"can could will would shall should may might must have has had").split(" "));
-    const byW=new Map(W.map((e,i)=>[e.w,i]));
-    const helps=[];
-    W.forEach((e,i)=>{
-      let best=null;
-      (e.pull||[]).forEach(([cw,v,bw,bd])=>{
-        const j=byW.get(cw);
-        if(j===undefined||j===i||v<.45) return;
-        if(STOP.has(cw.toLowerCase())) return;
-        const q=e.pool.indexOf(bw);
-        if(q<0) return;                        /* trimmed off this screen's ring */
-        const sc=v*(e.from[q]?.55:1);          /* the dictionary had it already */
-        if(!best||sc>best.sc) best={j:j,v:v,sc:sc,bw:bw,bd:(bd===undefined?1:bd)};
-      });
-      if(!best) return;
-      const k=e.pool.indexOf(best.bw);
-      /* through the bridge where the bridge is on screen, and straight to
-         the word where this screen's shorter ring trimmed it away */
-      helps.push(k>=0
-        ? { v:best.v, from:best.j, to:i, via:ring[i][k],
-            e:mkEdge(mid[best.j],ring[i][k],CLAY,0,.4),
-            e2:mkEdge(ring[i][k],mid[i],CLAY,0,.4) }
-        : { v:best.v, from:best.j, to:i, via:null,
-            e:mkEdge(mid[best.j],mid[i],CLAY,0,.4), e2:null });
-    });
-    /* And one word is usually doing most of it. On the fridge question
-       "fridge" is what holds "remain" in the company of keep, "contents" in
-       the company of things and "inside" in the company of cold: three of
-       the threads leave from it. It grows, comes forward and leans into the
-       words it is holding, so the picture has a subject. Nothing is
-       nominated by hand; it is whichever word the ablations point at. */
-    /* What comes out is usually a chain rather than a star: on the fridge
-       question "fridge" decides the company of "keep", which decides the
-       company of "things", which decides the company of "cold". The hub is
-       the head of that chain, the one word that decides another and is
-       decided by none, which is the sentence's own subject arrived at by
-       measurement. fridge, sky, prime, happens, makes: one per question,
-       and the right one every time. */
-    const score=new Float32Array(N);
-    const fed=new Set(helps.map(h=>h.to));
-    helps.forEach(h=>{ score[h.from]+=h.v; });
-    let HUB=-1, hb=.4;
-    score.forEach((v,i)=>{ if(v>hb && !fed.has(i)){ hb=v; HUB=i; } });
-    const hubAim=(()=>{ if(HUB<0) return null;
-      const ts=helps.filter(h=>h.from===HUB); if(!ts.length) return null;
-      let x=0,y=0; ts.forEach(h=>{ const q=seatOf(h.to); x+=q[0]; y+=q[1]; });
-      const o=seatOf(HUB);
-      return [x/ts.length-o[0], y/ts.length-o[1]]; })();
-    const MIDS=mid.map(m=>m.size);
-
-    CAMA=0; CAMB=0; CAMY=0;
-    /* the outermost ring word still has a label, and the word in the middle
-       is set larger than any of them */
-    const CAMT=fitCam((PER-1)*SPX*.5+ROUT+48,(ROWS-1)*ROWG2*.5+RY2+82,1.05,ZF);
-
-    /* which word the sentence changed most, by how much of its close company
-       the sentence put there rather than the dictionary */
-    const turned=k=>{ let b=-1,bi=0;
-      W.forEach((e,i)=>{ let v=0,n=0;
-        e.at[k].forEach((sc,j)=>{ if(sc>.55){ n++; if(!e.from[j]) v++; } });
-        const f=n?v/n:0; if(f>b){b=f;bi=i;} });
-      return [bi,b]; };
-    const [SUBJ]=turned(TAPS.length-1);
-
-    /* Catmull-Rom through the nine measurements. Straight lines between them
-       change direction at every one, which is what made the climb read as a
-       run of separate moves however continuously it was timed. */
-    const cr=(a,k,f)=>{
-      const g=i=>a[Math.max(0,Math.min(a.length-1,i))];
-      const p0=g(k-1),p1=g(k),p2=g(k+1),p3=g(k+2);
-      return .5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f
-                 +(-p0+3*p1-3*p2+p3)*f*f*f);
-    };
-    /* The cloud does not cut to the sentence, it lands on it: every word
-       still on screen flies to the seat it will keep, and the camera comes
-       round with them.
-
-       And then it does it twice more, because that is what the model does.
-       A transformer holds a representation, reads across positions, holds
-       the representation again, reads again: thirty-two times. The two
-       halves of this piece were the two halves of that loop, shown as two
-       separate exhibits with all the holding first and all the reading
-       after. They are interleaved now. Each round expands the company back
-       out into a cloud laid along the directions one real attention head
-       reads with, holds it long enough to be looked at, then contracts it
-       into rings ranked at the depth that head works at.
-
-       Three rounds, not thirty-two, and the caption says so. The other
-       thing the page is skipping is the MLP that follows each attention:
-       real work, and not drawable as a change of neighbours.
-
-       The sentence itself never moves through any of it. It is the one
-       fixed thing on screen, which is what lets the space around it
-       reorganise three times without the camera having to cut. */
-    const SEGS=TAPS.length-1;
-    const HVS=(G.heads&&G.heads.views)||null;
-    const ROUNDS=Math.max(1,Math.min(HVS?HVS.length:1,SEGS));
-    const LEAD=1500, OUT_T=760, HOLD_T=820, IN_T=760, READ_T=1250;
-    const PH=[{k:"dock",d:LEAD}];
-    for(let r=0;r<ROUNDS;r++){
-      if(r){ PH.push({k:"out",d:OUT_T,v:r}); PH.push({k:"hold",d:HOLD_T,v:r});
-             PH.push({k:"in",d:IN_T,v:r}); }
-      PH.push({k:"read",d:READ_T,seg:r});
-    }
-    const STARTS=[]; { let q=0; for(const x of PH){ STARTS.push(q); q+=x.d; } }
-    const TOTAL=STARTS[PH.length-1]+PH[PH.length-1].d;
-    /* how many reads are behind each phase, so tap progress carries across
-       the expansions instead of restarting at every round */
-    const DONE=PH.map((_,i)=>PH.slice(0,i).filter(x=>x.k==="read").length);
-    const phaseAt=t=>{
-      let i=PH.length-1;
-      for(let q=0;q<PH.length;q++) if(t<STARTS[q]+PH[q].d){ i=q; break; }
-      const p=PH[i], f=cl((t-STARTS[i])/p.d);
-      return { p:p, f:f, i:i,
-               u:Math.min(SEGS, DONE[i]+(p.k==="read"?f:0)),
-               ck:p.k==="out"?io(f):(p.k==="hold"?1:(p.k==="in"?io(1-f):0)),
-               vw:p.v||0 };
-    };
-    /* where each company word stands in each head's own reading of the
-       space, scaled to the frame the rings already live in so the camera
-       barely has to move between a cloud and a sentence */
-    const AXM=(G.heads&&G.heads.ax)||null;
-    const SX=((PER-1)*SPX*.5+ROUT)*1.06, SY=((ROWS-1)*ROWG2*.5+RY2)*1.04,
-          SZ=(ZF+ZB)*.42;
-    const CPOS=ring.map(row=>row.map(n=>{
-      const q=AXM&&AXM[n.w];
-      return q?[0,1,2].map(v=>q.length>v*3+2
-        ? [q[v*3]*SX,q[v*3+1]*SY,q[v*3+2]*SZ] : null):null;
-    }));
-    const pullTo=W.map(()=>new Float32Array(AREA_H.length));
-    let said="";
-    await clock(TOTAL,(_,t)=>{
-      const S=phaseAt(t);
-      const CLOUDY=S.ck, VIEW=S.vw;
-      /* across all the reads, ignoring the expansions, so the threads and
-         the hub keep their place in the arc while the cloud breathes */
-      const prog=S.u/SEGS;
-      /* the first beat is the words walking out of the cloud they were
-         standing in, and the camera walking with them */
-      const a=io(cl(t/LEAD));
-      CAMR=lerp(cam0[0],CAMT,a)*(1+.09*CLOUDY); CAMA=lerp(cam0[1],0,a);
-      CAMB=lerp(cam0[2],0,a);    CAMY=lerp(cam0[3],0,a);
-      LOOK=V3(lerp(look0.x,0,a),lerp(look0.y,0,a),lerp(look0.z,0,a));
-      const gone=io(cl(t/(LEAD*.66)));
-      old.forEach((n,i)=>n.op=oldOp[i]*(1-gone));
-      oldE.forEach((e,i)=>e.op=oldEOp[i]*(1-gone));
-
-      const k=Math.min(SEGS-1,Math.floor(S.u)), f=S.u-k;
-      pullTo.forEach(v=>v.fill(0));
-      W.forEach((e,i)=>{
-        mid[i].op=a;
-        const [x,y]=seatOf(i);
-        /* the hub leans a fifth of the way toward the words it is holding,
-           comes forward, and grows: enough to be the subject of the picture,
-           not so much that the sentence stops reading left to right */
-        const hg=(i===HUB&&hubAim)?io(cl((prog-.70)/.28)):0;
-        mid[i].h.set(x+(hubAim?hubAim[0]:0)*hg*.20,
-                     y+(hubAim?hubAim[1]:0)*hg*.20, ZF*(.55+.62*hg));
-        mid[i].size=MIDS[i]*(1+.40*hg);
-        if(midFrom[i]) mid[i].h.lerpVectors(midFrom[i],mid[i].h.clone(),a);
-        e.pool.forEach((w,j)=>{
-          const s=cl(cr(e.at.map(r=>r[j]),k,f));
-          const n=ring[i][j];
-          /* drawn in hard and flung back far: the close company sits on the
-             word and the rest recedes until it is nearly gone */
-          /* Gone, or here. The company that loses is meant to leave rather
-             than hang about dimly: below a quarter it is out, above seven
-             tenths it is fully present, and the band between is the handover.
-             A word the last cloud was already showing does not fade in on top
-             of that, it was already on the screen. */
-          const vis=cl((s-.22)/.46);
-          const r=RIN+(ROUT-RIN)*Math.pow(1-s,1.35);
-          const z=lerp(-ZB,ZF,vis*vis);
-          n.h.set(x+Math.cos(n.th)*r, y+Math.sin(n.th)*r*.80, z);
-          if(from0[i][j] && a<1) n.h.lerpVectors(from0[i][j],n.h,a);
-          /* The hub's own company steps back while the hub grows into it.
-             By then the point is no longer what fridge means, it is what
-             fridge is doing to the other words, and its ring was the only
-             thing the grown word had left to collide with. */
-          n.op=(held[i][j]?Math.max(a,gone):a)*(.02+vis*vis*.96)*(1-.55*hg);
-          n.size=(VW<560?.90:.64)+vis*.60;
-          /* and out into the head's own reading of the space, and back.
-             Everything comes back up in the cloud, including the company
-             that had receded almost to nothing: a cloud is the whole space,
-             and what the ring shows is a ranking of it. Sizes level out for
-             the same reason, so the expansion reads as the frame changing
-             rather than as a word suddenly mattering more. */
-          const cp=CPOS[i]&&CPOS[i][j]&&CPOS[i][j][VIEW];
-          if(CLOUDY>0&&cp){
-            n.h.x=lerp(n.h.x,cp[0],CLOUDY);
-            n.h.y=lerp(n.h.y,cp[1],CLOUDY);
-            n.h.z=lerp(n.h.z,cp[2],CLOUDY);
-            n.op=Math.max(n.op, a*CLOUDY*.80);
-            n.size=lerp(n.size,(VW<560?.94:.70),CLOUDY);
-          }
-          /* the company names its family quietly; the word it is company to
-             is the one that gets to be the colour */
-          n.hue=AREA_H[n.area%AREA_H.length]; n.hueS=.30;
-          pullTo[i][n.area%AREA_H.length]+=vis*vis;
-          /* the spokes thin out in the cloud without going: they are what
-             says which word each of these belongs to, and in the cloud that
-             is the only thing holding the picture to the sentence */
-          const sk=spoke[i][j];
-          sk.op=a*vis*vis*.6*(1-CLOUDY*.72); sk.w=.2+vis*.9;
-          sk.col.setHex(!e.from[j]&&s>.55?CLAY:GREY);
-        });
-      });
-      /* the word takes the colour of whatever has gathered round it, mixed
-         around the wheel rather than up the numbers, so you watch it settle
-         into one area of meaning instead of averaging to grey */
-      W.forEach((e,i)=>{
-        const v=pullTo[i]; let x=0,y=0,tot=0;
-        AREA_H.forEach((h,q)=>{ const r=h*Math.PI/180;
-          x+=Math.cos(r)*v[q]; y+=Math.sin(r)*v[q]; tot+=v[q]; });
-        mid[i].hue=tot?Math.atan2(y,x)*180/Math.PI:AREA_H[0];
-        mid[i].hueS=.74;
-      });
-      /* the rest of the sentence, arriving late, because it is the answer to
-         the question the step has spent its length asking */
-      const lateK=cl((prog-.66)/.30);
-      helps.forEach(h=>{
-        /* the first leg runs, then the second, so the eye is walked from the
-           word that is doing it, through the company word it is responsible
-           for, to the word it is doing it to. Drawn at once they are one long
-           line that happens to pass near something. */
-        const l1=io(cl(lateK*2)), l2=io(cl(lateK*2-1));
-        h.e.op=a*l1*(.16+h.v*.6); h.e.w=.3+h.v*1.6; h.e.col.setHex(CLAY);
-        if(h.e2){ h.e2.op=a*l2*(.16+h.v*.6); h.e2.w=.3+h.v*1.6;
-                  h.e2.col.setHex(CLAY); }
-        /* The bridge word joins the thread rather than watching it pass. It
-           brightens, grows a little and takes the thread's own clay, so the
-           line reads as one move with a word written on the middle of it:
-           fridge, through "store", to keep. Left in its area colour it was
-           furniture the line happened to go near. */
-        if(h.via){ h.via.op=Math.max(h.via.op, a*l1*(.45+.5*h.v));
-                   h.via.hue=lerp(h.via.hue===undefined?CLAY_H:h.via.hue,CLAY_H,l1);
-                   h.via.hueS=.30+.34*l1;
-                   h.via.size=Math.max(h.via.size,(VW<560?.90:.64)+.60+.34*l1); }
-      });
-
-      const e0=W[SUBJ];
-      const near=e0.pool.map((w,j)=>[cr(e0.at.map(r=>r[j]),k,f),j])
-        .sort((p,q)=>q[0]-p[0]).slice(0,3).map(([,j])=>e0.pool[j]).join(", ");
-      const L=Math.round(lerp(TAPS[k],TAPS[k+1],f));
-      /* In a cloud phase the caption names the head whose directions the
-         words have just flown out along. In a reading phase it names the
-         depth and what the subject word is keeping company with. One voice,
-         two things to say, and which one depends on what is on screen. */
-      const HV_=HVS&&HVS[VIEW];
-      const msg=CLOUDY>.5&&HV_
-        ? "round "+HV_.l+" of 32 \u00b7 attention head "+HV_.h
-          +(HV_.top&&HV_.top.length
-            ? ", reading \u201c"+HV_.top[0][0]+"\u201d with "
-              +(HV_.top[0][1]*100).toFixed(0)+"% of its attention" : "")
-        : C.live
-          ? "with the sentence around it \u00b7 \u201c"+e0.w+"\u201d keeps company with "+near
-          : (L<1 ? "the embedding, before any layer has run"
-                 : "layer "+L+" of 32")
-            +" \u00b7 \u201c"+e0.w+"\u201d sits with "+near;
-      /* written only when it changes, or the line flickers every frame */
-      if(msg!==said){ said=msg; hud(msg); }
-    });
-    if(me!==run) throw ABORT;
-    /* and now the last cloud really is gone */
-    NODES.splice(0,old.length); EDGES.splice(0,oldE.length);
+       Then given the shape of the slot it is being shown in. The rotation
+       happens in normalised coordinates and the scaling after it, so the
+       silhouette is these half-extents at every angle: no slab swinging
+       around, and the volume fills the tray on a phone and on a desktop by
+       the same arithmetic. */
+    const HSN=nodes.map((n,j)=>lay[j][0].clone());
     {
-      const e=W[SUBJ];
-      const was=e.pool.map((w,j)=>[e.at[0][j],j]).sort((p,q)=>q[0]-p[0]);
-      const now=e.pool.map((w,j)=>[e.at[TAPS.length-1][j],j]).sort((p,q)=>q[0]-p[0]);
-      hud("\u201c"+e.w+"\u201d kept company with "
-        +was.slice(0,3).map(([,j])=>e.pool[j]).join(", ")
-        +" \u00b7 in this sentence it keeps company with "
-        +now.slice(0,3).map(([,j])=>e.pool[j]).join(", "));
-      await clock(2300,()=>{});
+      /* on the ninety-second percentile, not the furthest word: one outlier
+         three times further out than the rest sets the scale and pulls the
+         whole cloud into the middle of the frame behind it */
+      const m=k=>{ const a=HSN.map(v=>Math.abs(v[k])).sort((p2,q)=>p2-q);
+        return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
+      const mx=m("x"), my=m("y"), mz=m("z");
+      HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
+    }
+    const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
+    const SH=V3(0,0,0), SHt=V3(0,0,0), SP={k:1};
+    const place=(A,B)=>{
+      const ca=Math.cos(A), sa=Math.sin(A), cb=Math.cos(B), sb=Math.sin(B);
+      for(let j=0;j<nodes.length;j++){
+        const p=HSN[j];
+        const x=(p.x-SH.x)*SP.k, y0=(p.y-SH.y)*SP.k, zz=(p.z-SH.z)*SP.k;
+        const xr=x*ca-zz*sa, z0=x*sa+zz*ca;
+        nodes[j].h.set(xr*HX,(y0*cb-z0*sb)*HY,(y0*sb+z0*cb)*HZ);
+      }
+    };
+
+    /* where the camera has to stand for each needle to be facing you, and
+       then unwrapped so every handover takes the SHORT way round. An angle
+       and that angle plus a turn are the same view, so the smaller rotation
+       is the only honest one; a fixed direction sent the volume most of the
+       way round for a word that was already nearly in front. */
+    const AIM=qIdx.map(j=>{ const p=HSN[j];
+      return [Math.atan2(p.x,p.z), Math.atan2(p.y,Math.hypot(p.x,p.z))]; });
+    for(let i=1;i<AIM.length;i++){
+      let d=AIM[i][0]-AIM[i-1][0];
+      while(d>Math.PI) d-=6.2831853;
+      while(d<-Math.PI) d+=6.2831853;
+      AIM[i][0]=AIM[i-1][0]+d;
+    }
+
+    /* what each beat has to say, all of it measured */
+    const claimed=new Set();
+    const plan=qIdx.map((qj,i)=>{
+      const e=C?C.words.filter(z=>z.w===QW[i])[0]:null;
+      const P={qj:qj, n:nodes[qj], w:QW[i],
+               near:kids.filter(r=>r.parent===i), adds:[], pull:null};
+      if(!e) return P;
+      const last=e.at[e.at.length-1];
+      /* the words the sentence adds: in the pool, NOT in the neighbourhood
+         the embedding already gave this word, ranked by where they stand at
+         the top of the stack */
+      P.adds=e.pool.map((w,j)=>j).filter(j=>!e.from[j])
+        .sort((a,b)=>last[b]-last[a]).slice(0,5)
+        .map(j=>({w:e.pool[j], j:byW.has(e.pool[j].toLowerCase())
+                                 ?byW.get(e.pool[j].toLowerCase()):-1}))
+        /* and never another of the QUESTION's own words. "water" is in the
+           company "you" picks up, and pulling it into a dock beside "you"
+           moved a needle out of the seat the whole turn is aimed at: the
+           volume then rotated to put "water" in the middle and "water" was
+           not there any more. Needles do not travel. */
+        .filter(o=>o.j>=0&&o.j!==qj&&recs[o.j].role!==0&&!claimed.has(o.j));
+      /* Which other word in the question is doing this, measured by replacing
+         that word with neutral tokens of the same length and watching which
+         of this word's company falls furthest.
+
+         Ranked on the fall itself, not on the strength printed beside it:
+         both are normalised per word, so every word carries a 1.00 whether or
+         not anything real is happening to it. What tells the two apart is
+         that a word with no influence on it has a flat row of zeros all
+         pointing at the same bridge, which is exactly what the FIRST word of
+         every question looks like. That is correct rather than a gap:
+         attention is causal, so there is nothing before it to be influenced
+         by, and for the same reason every word LATER in the sentence reads
+         zero against every word before it. */
+      const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3)
+                           .sort((a,b)=>b[3]-a[3])[0];
+      if(pl){
+        const si=QW.indexOf(pl[0]);
+        const bj=byW.has(pl[2].toLowerCase())?byW.get(pl[2].toLowerCase()):-1;
+        if(si>=0&&si!==i&&bj>=0&&bj!==qj){
+          P.pull={i:si, via:pl[2], s:pl[1]};
+          /* the bridge word goes to the FRONT of the arrivals and sets out
+             from beside the word that is responsible for it, because that is
+             the sentence being made visible rather than described. Unless it
+             is one of the question's own words, in which case the line and
+             the caption still stand and nothing moves. */
+          if(recs[bj].role!==0){
+            P.adds=P.adds.filter(o=>o.j!==bj);
+            P.adds.unshift({w:pl[2], j:bj, bridge:1});
+          }
+        }
+      }
+      P.adds.forEach(o=>claimed.add(o.j));
+      return P;
+    });
+
+    /* docks: a shell around the needle, and a ghost left behind at the place
+       each word was found so the grey trail has something to hang from */
+    const ghosts=[];
+    plan.forEach((P,i)=>{
+      const c=HSN[P.qj];
+      P.adds.forEach((o,m)=>{
+        const th=m/Math.max(1,P.adds.length)*6.283+i*1.1;
+        o.from=(o.bridge&&P.pull)
+          ? HSN[plan[P.pull.i].qj].clone().multiplyScalar(.92)
+          : HSN[o.j].clone();
+        o.to=V3(cl(c.x+Math.cos(th)*.235,-1,1), cl(c.y+Math.sin(th)*.175,-1,1),
+                cl(c.z+((m%2)?.1:-.1),-1,1));
+        const gp=mkNode("",0,0,0,0); gp.base3=0; gp.dr=0; gp.ghost=1;
+        nodes.push(gp); recs.push({role:4,w:"",n:gp,vis:[true]});
+        HSN.push(o.from.clone()); ghosts.push(gp);
+        o.trail=mkEdge(gp,nodes[o.j],GREY,0,.34);
+        o.reach=mkEdge(nodes[P.qj],nodes[o.j],ACC,0,.74);
+      });
+      if(P.pull) P.bridge=mkEdge(nodes[plan[P.pull.i].qj],nodes[P.qj],ACC,0,.95);
+    });
+
+    const base3=nodes.map(n=>n.base3);
+    const sizes=nodes.map(n=>n.size);
+    const DRIFTA=.22, TURN=1100, WORK=1600;
+    const done=new Set();
+    let curA=0, curB=0;
+
+    /* light the haystack the same way every frame: the needle hot, its own
+       people warm, everything else present but out of the way */
+    function light(i,lit,arrive){
+      const P=plan[i];
+      for(let j=0;j<nodes.length;j++){
+        const r=recs[j], n=nodes[j];
+        if(r.role===3||r.role===4){ n.op=0; continue; }
+        const mine=(r.role===0&&j===P.qj);
+        let o=base3[j]*(done.has(j)?.36:.26);
+        if(r.role===0) o=mine?1:.55;
+        n.op=o; n.dr=r.role===0?0:.2; n.am=5;
+        if(r.role===0) n.warm=mine?1:.35;
+        else if(n.warm!==undefined) n.warm=0;
+        n.size=sizes[j]*(mine?1+.22*lit:1);
+      }
+      P.near.forEach(r=>{ const n=r.n;
+        n.op=Math.max(n.op,(.2+r.rel*.5)*(.3+lit*.7)); n.warm=0;
+        if(r.e2) r.e2.op=.07+lit*.4; });
+      P.adds.forEach(o=>{ const n=nodes[o.j];
+        n.op=Math.max(n.op,.25+arrive*.72);
+        n.warm=arrive; n.size=sizes[o.j]*(1+.12*arrive);
+        o.trail.op=Math.min(arrive,1-arrive)*1.7;
+        o.reach.op=lit*(.25+arrive*.6);
+        nodes[o.j].dr=0; });
+      if(P.bridge) P.bridge.op=lit*.9;
+      done.add(P.qj); P.adds.forEach(o=>done.add(o.j));
+    }
+
+    /* the lead in: the box goes, the volume turns to the first needle */
+    const HVv=G.heads&&G.heads.views?G.heads.views[G.heads.shown||0]:null;
+    hud(HVv
+      ? "laid out along layer "+HVv.l+", head "+HVv.h+" \u00b7 three of "
+        +"the sixty-four directions that head reads with"
+      : "the space the words are held in, with the question in it");
+    const fr0=EDGES.filter(e=>e.frame), st0=EDGES.filter(e=>e.stub);
+    /* The camera stops moving, because from here the VOLUME moves. It was
+       still carrying the orbit and the bob the cloud step set up, and the aim
+       below solves for a camera sitting square on the z axis looking at the
+       origin: with the camera swinging, the word that had just been brought
+       to the front was landing at the edge of the glass.
+       And it comes in. The box is an ellipsoid of these half-extents however
+       far it has turned, so there is no orbit to leave room for and no bob to
+       clear, and the old distance was holding a third of the tray empty on
+       either side. */
+    const camH=fitCam(HX,HY,1.04,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
+    await clock(1600,(_,el)=>{
+      const t=io(seg(el,0,1450));
+      curA=lerp(0,AIM[0][0],t); curB=lerp(0,AIM[0][1],t);
+      CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
+      CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
+      place(curA,curB);
+      fr0.forEach(e=>e.op=.62*(1-t)); st0.forEach(e=>e.op*=.9);
+      /* the near-neighbour web only. The long reaches across the box were
+         drawn to show the cloud had a far side; here they cut straight
+         through the word being read. */
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.13:0; });
+      nodes.forEach((n,j)=>{ const r=recs[j];
+        if(r.role===3||r.role===4){ n.op=0; return; }
+        n.op=base3[j]*(r.role===0?lerp(1,.55,t):lerp(1,.26,t));
+        n.dr=r.role===0?0:.2*t; });
+      HITS.length=0;
+    });
+    if(me!==run) throw ABORT;
+
+    for(let i=0;i<plan.length;i++){
+      const P=plan[i];
+      if(i){
+        const fA=curA, fB=curB;
+        await clock(TURN,(_,el)=>{
+          const t=io(cl(el/TURN));
+          curA=lerp(fA,AIM[i][0],t); curB=lerp(fB,AIM[i][1],t);
+          place(curA,curB);
+          light(i,0,0);
+        });
+        if(me!==run) throw ABORT;
+      }
+      hud(P.pull
+        ? "without “"+QW[P.pull.i]+"”, “"+P.w
+          +"” would not keep company with “"+P.pull.via+"”"
+        : (P.adds.length
+            ? "“"+P.w+"”, and what this sentence puts beside it"
+            : "“"+P.w+"”, and the neighbourhood it arrived with"));
+      await clock(WORK,(_,el)=>{
+        const lit=io(cl(el/420)), arrive=io(cl((el-280)/1050));
+        P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));
+        curA=AIM[i][0]+cl(el/WORK)*DRIFTA;
+        place(curA,curB);
+        light(i,lit,arrive);
+      });
       if(me!==run) throw ABORT;
     }
-    /* and it does NOT hand back to the cloud. Putting the box and its
-       hundred and thirty words back so the fold could close on them was a cut
-       in the opposite direction, and the fold does not need them: it folds
-       whatever is standing there. The words that are standing there are the
-       ones the sentence just finished choosing, which is a better thing to
-       compress into a cursor than a box they left two steps ago. */
+
+    /* and the chaff goes. What is left standing is the sentence and the
+       company it ended up keeping, which is a better thing to fold into a
+       cursor than a hundred and thirty words it stopped looking at. */
+    hud("the sentence, and the company it ended up keeping");
+    const keep=new Set(), brought=new Set();
+    plan.forEach(P=>{ keep.add(P.qj);
+      P.adds.forEach(o=>{ keep.add(o.j); brought.add(o.j); });
+      P.near.slice(0,5).forEach(r=>keep.add(recs.indexOf(r))); });
+    /* What is left has to be centred and opened out before it is handed on.
+       The chaff was carrying the frame: take it away and the survivors are a
+       clump off to whichever side the last turn happened to leave them, and
+       the fold then starts from a huddle rather than from a sentence. So the
+       volume shifts until their centre is the middle of the glass and grows
+       until they use it. */
+    const kept=[...keep].filter(j=>HSN[j]);
+    if(kept.length){
+      kept.forEach(j=>SHt.add(HSN[j]));
+      SHt.multiplyScalar(1/kept.length);
+    }
+    const op0b=nodes.map(n=>n.op), lastA=curA;
+    const warm0=nodes.map(n=>n.warm===undefined?undefined:n.warm);
+    await clock(1600,(_,el)=>{
+      const t=io(cl(el/1400));
+      SH.copy(SHt).multiplyScalar(t); SP.k=lerp(1,1.16,t);
+      curA=lastA+t*.26; place(curA,curB);
+      nodes.forEach((n,j)=>{
+        const r=recs[j];
+        n.op=keep.has(j)?Math.max(op0b[j],lerp(op0b[j],r.role===0?1:.8,t))
+                        :op0b[j]*(1-t);
+        /* and the two kinds stay apart to the end: the question's words and
+           the company this sentence brought them are clay, the neighbours
+           the embedding had already given them stay grey */
+        if(!keep.has(j)) return;
+        if(r.role===0) n.warm=1;
+        else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
+      });
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.13:0)*(1-t);
+                         else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
+      recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
+    });
+    if(me!==run) throw ABORT;
+    nodes.forEach((n,j)=>{ if(!keep.has(j)) n.op=0; });
   }
 
-  /* ---------- 5 · compressed into the cursor ---------- */
-  mark(me,5,"5 / 6");
+  /* ---------- 4 · compressed into the cursor ---------- */
+  mark(me,4,"4 / 5");
   hud("32 layers, one forward pass");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
@@ -2089,7 +1896,7 @@ async function sequence(){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  mark(me,6,"writing");
+  mark(me,5,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -2150,39 +1957,52 @@ function note(){
       +"predicts alike, not words near each other in the embedding matrix."
     : "The neighbourhoods are a real MDS projection of the model's embedding "
       +"matrix, sampled one per direction from each word's 45 nearest. The "
-      +"candidates and their shares in step five are the model's actual "
+      +"candidates and their shares in the last step are the model's actual "
       +"next-token distributions.";
-  /* The two arrangements in step three are each one real attention head.
-     Every word shown is run through the model on its own, its key vector at
-     that layer is read out of the KV cache, and the cloud is drawn along
-     three of the sixty-four directions that head reads with: the second,
-     third and fourth. The first is dropped, and that is worth saying out
-     loud, because in some of these heads it holds 99.8% of the spread. Every
-     word has a large component along it, so nothing is told apart by it; it
-     is the channel a head pushes its softmax down when it has nothing to
-     say, which is the attention sink. Draw it and you get a line. */
+  /* Step three is one real attention head. Every word shown is run through
+     the model on its own, its key vector at that layer is read out of the KV
+     cache, and the volume is laid out along three of the sixty-four
+     directions that head reads with: the second, third and fourth. The first
+     is dropped, and that is worth saying out loud, because in some of these
+     heads it holds 99.8% of the spread. Every word has a large component
+     along it, so nothing is told apart by it; it is the channel a head
+     pushes its softmax down when it has nothing to say, which is the
+     attention sink. Draw it and you get a line. */
   /* How big the dropped direction is varies by head, from a sixth of the
      spread to very nearly all of it, so the note states this question's own
      number and only calls it the sink where it is actually behaving like
      one. A fixed sentence would have been false on four questions in five. */
+  /* the same choice buildCloud makes, made the same way, because the note is
+     often written before the cloud has been built for this question */
   const HVN=G.heads&&G.heads.views;
-  const sh=HVN?HVN[0].shared:0;
-  const sink=HVN
-    ? " The two arrangements in step three are two real attention heads: layer "
-      +HVN[0].l+" head "+HVN[0].h+", then layer "+HVN[1].l+" head "+HVN[1].h
-      +". Each word is placed by its key vector at that layer, along three of "
-      +"the sixty-four directions the head reads with: the second, third and "
-      +"fourth. The first is dropped, because every word has a large component "
-      +"along it and it therefore separates nothing. It holds "
-      +(sh*100).toFixed(sh>=.985?1:0)+"% of the spread in this head"
+  const HVS=HVN?HVN[Math.min(1,HVN.length-1)]:null;
+  const sh=HVS?HVS.shared:0;
+  const sink=HVS
+    ? " The volume in step three is one real attention head, layer "+HVS.l
+      +" head "+HVS.h+". Each word is placed by its key vector at that layer, "
+      +"along three of the sixty-four directions the head reads with: the "
+      +"second, third and fourth. The first is dropped, because every word "
+      +"has a large component along it and it therefore separates nothing. It "
+      +"holds "+(sh*100).toFixed(sh>=.985?1:0)+"% of the spread in this head"
       +(sh>=.5
         ? ", which is the attention sink: the channel a head pushes its softmax "
           +"down when it has nothing to say. Drawn, it is a line."
         : ", and as much as 99.8% in some of the other heads here, where it is "
           +"the attention sink and drawn it is a line.")
     : "";
-  $("note").innerHTML="<b>What is real here.</b> "+real+sink
-   +" The box, the collapse and the spreading front are staging.";
+  /* and the claim the step is actually making, which is a second measurement
+     on top of the first and the one a reader is most likely to doubt */
+  const pull=(G.ctx&&G.ctx.words&&G.ctx.words.length)
+    ? " The company each word picks up is its ranking at layer 31 against the "
+      +"same pool. Which other word in the question is responsible for it is "
+      +"measured by replacing that word with neutral tokens of the same "
+      +"length, running the sentence again and reading which of the company "
+      +"falls furthest. Replacing rather than deleting is the whole of it: "
+      +"deleting a token shifts every position after it, and the answer then "
+      +"always came back as whichever word came before."
+    : "";
+  $("note").innerHTML="<b>What is real here.</b> "+real+sink+pull
+   +" The turning, the fold into the cursor and the tray are staging.";
 }
 window.setNote=note;
 resize(); requestAnimationFrame(frame);

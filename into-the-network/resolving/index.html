@@ -121,8 +121,8 @@ h2.hname{font-family:var(--display);font-weight:700;font-size:30px;
     <h2 class="hname">Haystack</h2>
     <p class="hdek">One volume, and the question's six words scattered through
     it a little larger and a little warmer than everything else. A beat is one
-    needle: the whole volume turns, a full revolution and a bit, until that
-    word is facing you, and then it lights. The neighbours the embedding
+    needle: the whole volume turns, the short way round, until that word is
+    facing you, and then it lights. The neighbours the embedding
     already gave it brighten where they stand. The words the <b>sentence</b>
     adds travel in along orange lines, each dragging a grey trail back to
     where it was found. Where another word in the question is what put them
@@ -548,6 +548,17 @@ var H_AIM=HQPOS.map(function(p){
   var rho=Math.sqrt(p[0]*p[0]+p[2]*p[2]);
   return [A, Math.atan2(p[1], rho)];
 });
+/* Unwrap the sequence so each beat takes the SHORT way round. An angle and
+   that angle plus a turn are the same view, so the only honest choice is the
+   smaller rotation; forcing a consistent direction made some handovers spin
+   most of the way round the volume for a word that was already nearly in
+   front of you. */
+for(var _i=1;_i<H_AIM.length;_i++){
+  var _d=H_AIM[_i][0]-H_AIM[_i-1][0];
+  while(_d>Math.PI) _d-=6.2831853;
+  while(_d<-Math.PI) _d+=6.2831853;
+  H_AIM[_i][0]=H_AIM[_i-1][0]+_d;
+}
 
 function rotY(p,a){ var c=Math.cos(a),s2=Math.sin(a);
   return [p[0]*c-p[2]*s2, p[1], p[0]*s2+p[2]*c]; }
@@ -568,12 +579,13 @@ function hero(v,t){
   var pullG=done ? 1 : io(cl((f-.46)/.42));
 
   /* Between needles the volume makes a full turn and a bit, so what you are
-     looking at is one body rotating rather than a cut to another view. Once
-     it arrives it keeps creeping, by exactly the amount the next beat's turn
-     starts from, so there is no jump at the handover and the word that was
-     brought to the front stays at the front. */
+     looking at is one body rotating rather than a cut to another view, and
+     it always takes the short way round. Once it arrives it keeps creeping,
+     by exactly the amount the next beat's turn starts from, so there is no
+     jump at the handover and the word that was brought to the front stays
+     at the front. */
   var DRIFT=.26, kp=Math.max(0,k-1);
-  var a0=H_AIM[kp][0]+6.283*kp+DRIFT, a1=H_AIM[k][0]+6.283*k;
+  var a0=H_AIM[kp][0]+DRIFT, a1=H_AIM[k][0];
   var A=lerp(a0, a1, turn)+cl((f-.42)/.58)*DRIFT;
   var B=lerp(H_AIM[kp][1], H_AIM[k][1], turn)
         +.07*Math.sin(tt*.00039)+.035*Math.sin(tt*.00017);
