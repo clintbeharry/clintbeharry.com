@@ -60,6 +60,15 @@ section{padding-block:40px 8px}
 .card{display:flex;flex-direction:column;min-width:0}
 .win{position:relative;width:100%;aspect-ratio:11/7;border-radius:4px;
   overflow:hidden;background:#0c0b0b;border:1px solid #ffffff0f}
+.win.hero{aspect-ratio:21/9;border-color:#ffffff1a}
+.shead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 10px}
+.snum{font-family:var(--mono);font-size:11px;color:var(--clay);letter-spacing:.14em;
+  text-transform:uppercase}
+h2.hname{font-family:var(--display);font-weight:700;font-size:30px;
+  letter-spacing:-.02em;margin:0 0 10px}
+.hdek{margin:0 0 22px;max-width:66ch;color:var(--dim);font-size:15px}
+.hdek b{color:var(--ink);font-weight:500}
+.sdek{margin:0 0 26px;max-width:60ch;color:var(--dim);font-size:14.5px}
 .win canvas{display:block;width:100%;height:100%}
 .meta{display:flex;align-items:baseline;gap:10px;margin:14px 0 0;flex-wrap:wrap}
 .name{font-family:var(--display);font-weight:600;font-size:16.5px}
@@ -87,11 +96,11 @@ section{padding-block:40px 8px}
     keeps changing with depth, which is the actual claim of the piece and looks
     like a list. Neither one is wrong. They are halves of a single move that got
     cut in two.
-    <br><br>So: <em>one action</em>. The sentence is resolved a word at a time.
-    Focus lands on a word, the space reorganises, the words that belong to it in
-    <em>this</em> sentence are pulled in and locked, and focus moves on. Four
-    mechanisms below, same sentence, same words, same roll call. What differs is
-    what the rest of the space does while it happens.</p>
+    <br><br>So: <em>one action</em>. Start with nothing but the cloud. Let the
+    sentence spell itself into it a word at a time, and let each word, the
+    moment it lands, reach back into the cloud for the company it needs. The
+    mechanism at the top is the one to build. The three under it are the other
+    answers to the same question, kept for the record.</p>
   </header>
 
   <div class="bar">
@@ -103,32 +112,54 @@ section{padding-block:40px 8px}
     <span class="barnote" id="barnote">resolving <b>&ldquo;What happens when you heat water?&rdquo;</b> &middot; all four run one clock</span>
   </div>
 
-  <section><div class="grid" id="grid"></div></section>
+  <section>
+    <div class="shead"><span class="snum">The one to build</span></div>
+    <h2 class="hname">Magnet</h2>
+    <p class="hdek">No sentence waiting at the top. A cloud, and then the
+    sentence spells itself into it one word at a time. Each word that lands
+    throws its lines out <b>immediately</b>, to wherever in the cloud its
+    company happens to be, and reels them in along those lines. Between words
+    the whole cloud turns and reshuffles, so what you are watching is a space
+    being searched rather than a diagram being filled in.</p>
+    <div class="win hero" id="hero"><canvas></canvas></div>
+  </section>
+
+  <section>
+    <div class="shead"><span class="snum">Also tried</span></div>
+    <p class="sdek">Three other answers to the same question, kept for the
+    record. Each one differs only in what the rest of the space does while a
+    word is being resolved.</p>
+    <div class="grid" id="grid"></div>
+  </section>
 
   <div class="end">
-    <h2>Which one to build</h2>
-    <p><strong>Crystallise.</strong> It is the only one of the four where the
-    picture carries information it did not have before: the free space shrinks
-    as the sentence resolves, so you can see how much is still undecided. Start
-    with a loose cloud of everything the words could mean, and finish with four
-    tight constellations and almost nothing drifting. That shape <em>is</em> the
-    argument, and it needs no caption to land.</p>
-    <p><strong>Roll call</strong> is the honest baseline and the easiest to
-    build, but rearranging the whole cloud at every beat throws away the
-    continuity that makes the locking legible: the eye loses the words it was
-    told to care about two seconds ago.</p>
-    <p><strong>Magnet</strong> has the best single moment in it. The trails make
-    the causation explicit, which is the one thing the current attention beat
-    fails to show. It is worth stealing that detail for whichever mechanism
-    wins rather than building the whole thing.</p>
-    <p><strong>Settle</strong> is the most legible and the least interesting. It
-    is a bar chart of meaning. Keep it in reserve for the phone, where the 3D
-    reading is weakest anyway.</p>
-    <p>One caveat on all four, to keep the piece honest: the model does not
-    resolve words one at a time. Every position is updated at once, in every
-    layer. A roll call is an exploded view of something simultaneous, and the
-    caption has to say so, the same way the three sampled rounds say
-    <em>of 32</em>.</p>
+    <h2>Why this one</h2>
+    <p><strong>Because the sentence is the output, not the premise.</strong>
+    Every other mechanism here starts with the whole question already laid out
+    and then decorates it, which quietly says the words were always going to be
+    those words and the cloud is scenery. Spelling the sentence into the cloud
+    puts the two in the right order: the space is searched, a word comes out of
+    it, and that word immediately reaches back in for everything it needs.</p>
+    <p><strong>The lines go out first.</strong> A word throws its lines the
+    instant it lands, to wherever in the cloud its company happens to be
+    standing, and the company comes in along them. Drawing the line only once a
+    word had arrived made the line a label for a finished arrangement. Drawing
+    it first makes it the reach, and the reach is the thing attention actually
+    does.</p>
+    <p><strong>The trails are grey on purpose.</strong> Orange is the sentence
+    pulling; grey is where the word was found. Two colours, two different
+    facts, and the second one is what stops the constellation looking like it
+    was always there.</p>
+    <p>The cloud turning between words is doing real work too. It is the same
+    space each time, read from a different angle, which is what the piece
+    already claims about attention heads: each one projects into a subspace of
+    its own and asks which word is close <em>in there</em>. A space that holds
+    still between words would be a lookup table.</p>
+    <p>One caveat to keep the piece honest: the model does not resolve words one
+    at a time. Every position updates at once, in every layer. A roll call is an
+    exploded view of something simultaneous, and the caption has to say so, the
+    way the three sampled rounds already say <em>of 32</em>. The counter in the
+    corner is the place for it.</p>
   </div>
 </div>
 
@@ -300,7 +331,7 @@ CARDS.forEach(function(C){
 });
 
 function size(){
-  VIEWS.forEach(function(v){
+  [HV].concat(VIEWS).forEach(function(v){
     var r=v.cv.parentNode.getBoundingClientRect();
     var w=Math.max(220,Math.round(r.width)), h=Math.max(140,Math.round(r.height));
     if(w===v.w&&h===v.h) return;
@@ -385,6 +416,170 @@ function draw(v,t){
   x.fillRect(bx,by,bw*cl((k+(k>=FOCUS.length?0:f))/FOCUS.length),2);
 }
 
+/* ------------------------------------------------------------------
+   The hero: Magnet, rebuilt.
+
+   Nothing is on screen at the start but a cloud turning in three
+   dimensions. The sentence spells itself into it, a word at a time, and the
+   moment a word lands it throws a line to every one of its company, wherever
+   in the cloud that word happens to be standing. The lines are drawn first
+   and the words come in along them, each dragging a grey trail back to where
+   it was found. Between words the cloud turns forty degrees and reshuffles,
+   so the space is visibly searched again for the next one.
+
+   The difference from the small card below is the order of events. There,
+   the sentence was already laid out and the company travelled to it, which
+   makes the sentence a given and the search a decoration. Here the sentence
+   is the thing being produced, and the cloud is where it is coming from.
+------------------------------------------------------------------ */
+var H_SENT=[
+  {w:"What",    p:["how","why","who","something"]},
+  {w:"happens", p:["changes","causes","occurs","makes"]},
+  {w:"when",    p:["during","after","once","later"]},
+  {w:"you",     p:["they","humans","users","someone"]},
+  {w:"heat",    p:["thermal","warmth","temperature","hot"]},
+  {w:"water",   p:["moisture","ice","air","salt"]}
+];
+var H_FILL=("things happened happening occurring different does are while "
+ +"before next here now remove cross add cut need river food groundwater milk "
+ +"sugar metal coffee copper overheating cooling streaks regimens carvings "
+ +"fantasies one and the that where thee stuff boil steam kettle pan").split(" ");
+var H_BEAT=2500, H_TAIL=3000, H_CYCLE=H_SENT.length*H_BEAT+H_TAIL;
+
+/* every word in the cloud, sentence company included until it is called */
+var HW=[];
+H_SENT.forEach(function(e,i){ e.p.forEach(function(w,j){
+  HW.push({t:w,own:i,j:j,s:(i*11+j)*179+23}); }); });
+H_FILL.forEach(function(w,i){ HW.push({t:w,own:-1,s:i*263+5}); });
+
+function hpos(d,k){ /* this word's seat in the cloud on beat k */
+  return [rnd(d.s,k)*2-1, (rnd(d.s+1,k)*2-1)*.82, rnd(d.s+2,k)*2-1];
+}
+function hero(v,t){
+  var x=v.x, W=v.w, H=v.h, FAM=getComputedStyle(document.body).fontFamily;
+  var U=W/1100;                              /* one scale for the whole thing */
+  x.clearRect(0,0,W,H); x.fillStyle="#0c0b0b"; x.fillRect(0,0,W,H);
+
+  var tt=t%H_CYCLE;
+  var k=Math.min(H_SENT.length-1, Math.floor(tt/H_BEAT));
+  var done=Math.floor(tt/H_BEAT) >= H_SENT.length;
+  var f=done ? 1 : (tt%H_BEAT)/H_BEAT;
+  var turn=io(cl(f/.3));                     /* the reshuffle, front-loaded */
+  var ang=.72*((done?H_SENT.length:k)+turn)+tt*.00009;
+  var ca=Math.cos(ang), sa=Math.sin(ang);
+
+  /* the sentence, laid out once so a word never moves after it lands */
+  /* An even pitch rather than natural word spacing. The company stacks
+     under its word, and on natural spacing a long stack under a short word
+     ran straight into its neighbour's. The sentence reads a little widely
+     set; everything underneath it has room. */
+  var FS=19*U;
+  x.font="600 "+FS.toFixed(1)+"px "+FAM;
+  var wd=H_SENT.map(function(e){ return x.measureText(e.w).width; });
+  var pitch=Math.min(W*.15, 172*U);
+  var sx=H_SENT.map(function(e,i){
+    return W*.5+(i-(H_SENT.length-1)/2)*pitch; });
+  var sy=H*.17;
+
+  function proj(p){
+    var X=p[0]*ca-p[2]*sa, Z=p[0]*sa+p[2]*ca;
+    /* a shallow perspective: at .42 the near words swung out past both edges
+       of the frame and got cut in half by it */
+    var sc=1/(1+.26*Z);
+    return {x:W*.5+X*W*.345*sc, y:H*.64+p[1]*H*.225*sc, s:sc};
+  }
+  /* where a word's company sits once it has been reeled in: a column under
+     its word, zigzagged a little so four rows do not read as a list */
+  function slot(i,j){
+    return {x:sx[i]+((j%2)?1:-1)*11*U, y:sy+34*U+j*20*U};
+  }
+
+  var marks=[];
+  HW.forEach(function(d){
+    var called=d.own>=0 && (done || d.own<k || (d.own===k && f>.18));
+    var pulling=d.own===k && !done;
+    var a=hpos(d,Math.max(0,(done?H_SENT.length:k)-1)), b=hpos(d,done?H_SENT.length:k);
+    var p=[lerp(a[0],b[0],turn), lerp(a[1],b[1],turn), lerp(a[2],b[2],turn)];
+    var q=proj(p);
+    if(!called){ marks.push({d:d,x:q.x,y:q.y,s:q.s,lock:0}); return; }
+    var tgt=slot(d.own,d.j);
+    var g=pulling ? io(cl((f-.30)/.46)) : 1;
+    /* the trail starts where the word was standing when it was called, so it
+       stays put while the word leaves it behind */
+    var o=proj(hpos(d,d.own));
+    marks.push({d:d,x:lerp(q.x,tgt.x,g),y:lerp(q.y,tgt.y,g),
+                s:lerp(q.s,1.02,g),lock:g,
+                own:d.own,trail:(g>.02&&g<.99)?[o.x,o.y]:null});
+  });
+
+  /* grey trails under everything */
+  marks.forEach(function(m){
+    if(!m.trail) return;
+    x.strokeStyle="rgba(214,210,206,.16)"; x.lineWidth=1;
+    x.beginPath(); x.moveTo(m.trail[0],m.trail[1]); x.lineTo(m.x,m.y); x.stroke();
+  });
+  /* and the lines from each landed word, drawn the instant it lands and
+     reaching all the way out to wherever its company still is */
+  marks.forEach(function(m){
+    if(m.own===undefined) return;
+    var i=m.own, live=(i===k&&!done);
+    var al=live ? cl((f-.18)/.1)*.5 : .2;
+    x.strokeStyle="rgba("+RGB.join(",")+","+al+")";
+    x.lineWidth=live?1.15:.9;
+    x.beginPath(); x.moveTo(sx[i],sy+9*U); x.lineTo(m.x,m.y); x.stroke();
+  });
+
+  marks.sort(function(a,b){ return a.s-b.s; });
+  x.textAlign="center"; x.textBaseline="middle";
+  marks.forEach(function(m){
+    var fs=12.5*U*(.5+m.s*.72);
+    if(fs<4) return;
+    x.font="400 "+fs.toFixed(1)+"px "+FAM;
+    var bl=Math.round(cl((.9-m.s)/.5)*1.8/.4)*.4;
+    x.filter=bl>.05?"blur("+bl.toFixed(1)+"px)":"none";
+    x.fillStyle = m.lock>.02
+      ? "rgba("+Math.round(lerp(196,RGB[0],m.lock))+","
+        +Math.round(lerp(190,RGB[1],m.lock))+","
+        +Math.round(lerp(186,RGB[2],m.lock))+","+(.5+m.lock*.46)+")"
+      : "rgba(226,222,218,"+(.1+m.s*.3)+")";
+    x.fillText(m.d.t,m.x,m.y);
+  });
+  x.filter="none";
+
+  /* the sentence, spelled in a word at a time */
+  x.font="600 "+FS.toFixed(1)+"px "+FAM;
+  x.textBaseline="middle";
+  H_SENT.forEach(function(e,i){
+    if(!done && i>k) return;
+    var live=(i===k&&!done);
+    var show=e.w;
+    if(live){
+      var r=cl((f-.08)/.14);
+      if(r<=0) return;
+      show=e.w.slice(0,Math.max(1,Math.ceil(e.w.length*r)));
+    }
+    x.fillStyle = live ? "rgb("+RGB.join(",")+")" : "rgba(238,234,231,.74)";
+    x.fillText(show,sx[i]-(x.measureText(e.w).width-x.measureText(show).width)/2,sy);
+  });
+  if(done){
+    x.fillStyle="rgba("+RGB.join(",")+",.9)";
+    x.fillText("?",sx[5]+wd[5]/2+7*U,sy);
+  }
+
+  x.textAlign="left"; x.textBaseline="alphabetic";
+  x.font="500 "+(11*U).toFixed(1)+"px "+FAM;
+  x.fillStyle="rgba(217,119,87,.78)";
+  x.fillText(done?"resolved":"pulling for \u201c"+H_SENT[k].w+"\u201d",W*.028,H*.955);
+  var bw=W*.22, bx=W-bw-W*.028, by=H*.945;
+  x.fillStyle="rgba(255,255,255,.1)"; x.fillRect(bx,by,bw,2);
+  x.fillStyle=CLAY;
+  x.fillRect(bx,by,bw*cl(done?1:(k+f)/H_SENT.length),2);
+}
+var HV=(function(){
+  var w=document.getElementById("hero"), cv=w.querySelector("canvas");
+  return {cv:cv,x:cv.getContext("2d"),w:0,h:0};
+})();
+
 var MIN=1000/30;
 function tick(now){
   requestAnimationFrame(tick);
@@ -394,6 +589,7 @@ function tick(now){
   last=now;
   if(!paused) T+=dt;
   size();
+  hero(HV,T);
   for(var i=0;i<VIEWS.length;i++) draw(VIEWS[i],T);
 }
 size(); requestAnimationFrame(tick);
