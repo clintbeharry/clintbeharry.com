@@ -96,11 +96,15 @@ h2.hname{font-family:var(--display);font-weight:700;font-size:30px;
     keeps changing with depth, which is the actual claim of the piece and looks
     like a list. Neither one is wrong. They are halves of a single move that got
     cut in two.
-    <br><br>So: <em>one action</em>. Start with nothing but the cloud. Let the
-    sentence spell itself into it a word at a time, and let each word, the
-    moment it lands, reach back into the cloud for the company it needs. The
-    mechanism at the top is the one to build. The three under it are the other
-    answers to the same question, kept for the record.</p>
+    <br><br>So: <em>one action</em>, in one volume. This step comes after
+    tokenising and after the embedding, which means the question's words are
+    already in the space with their neighbours around them before anything
+    here begins. There is nothing to spell out and nowhere to spell it. The
+    six words are needles in the haystack, and the move is to turn the whole
+    haystack until one of them is facing you, light it, and show what the rest
+    of the sentence has done to the company it keeps. The mechanism at the top
+    is the one to build. The three under it are the other answers to the same
+    question, kept for the record.</p>
   </header>
 
   <div class="bar">
@@ -114,13 +118,20 @@ h2.hname{font-family:var(--display);font-weight:700;font-size:30px;
 
   <section>
     <div class="shead"><span class="snum">The one to build</span></div>
-    <h2 class="hname">Magnet</h2>
-    <p class="hdek">No sentence waiting at the top. A cloud, and then the
-    sentence spells itself into it one word at a time. Each word that lands
-    throws its lines out <b>immediately</b>, to wherever in the cloud its
-    company happens to be, and reels them in along those lines. Between words
-    the whole cloud turns and reshuffles, so what you are watching is a space
-    being searched rather than a diagram being filled in.</p>
+    <h2 class="hname">Haystack</h2>
+    <p class="hdek">One volume, and the question's six words scattered through
+    it a little larger and a little warmer than everything else. A beat is one
+    needle: the whole volume turns, a full revolution and a bit, until that
+    word is facing you, and then it lights. The neighbours the embedding
+    already gave it brighten where they stand. The words the <b>sentence</b>
+    adds travel in along orange lines, each dragging a grey trail back to
+    where it was found. Where another word in the question is what put them
+    there, they set out from <b>that word</b> and the line between the two is
+    drawn and labelled with the bridge: without &ldquo;heat&rdquo; in the
+    sentence, &ldquo;water&rdquo; keeps company with rivers and moisture
+    rather than with oil, salt, metal and ice. Everything happens around the
+    word being resolved, because there is only one place here and the camera
+    is inside it.</p>
     <div class="win hero" id="hero"><canvas></canvas></div>
   </section>
 
@@ -417,163 +428,277 @@ function draw(v,t){
 }
 
 /* ------------------------------------------------------------------
-   The hero: Magnet, rebuilt.
+   The hero: one volume.
 
-   Nothing is on screen at the start but a cloud turning in three
-   dimensions. The sentence spells itself into it, a word at a time, and the
-   moment a word lands it throws a line to every one of its company, wherever
-   in the cloud that word happens to be standing. The lines are drawn first
-   and the words come in along them, each dragging a grey trail back to where
-   it was found. Between words the cloud turns forty degrees and reshuffles,
-   so the space is visibly searched again for the next one.
+   This step comes after tokenising and after the embedding, so by the time
+   it runs the question's words are ALREADY sitting in the space with their
+   dictionary neighbours around them. There is no sentence to spell out and
+   nowhere to spell it: the six words are needles in the haystack, scattered
+   through the same volume as everything else, a little larger and a little
+   warmer so they can be found.
 
-   The difference from the small card below is the order of events. There,
-   the sentence was already laid out and the company travelled to it, which
-   makes the sentence a given and the search a decoration. Here the sentence
-   is the thing being produced, and the cloud is where it is coming from.
------------------------------------------------------------------- */
-var H_SENT=[
-  {w:"What",    p:["how","why","who","something"]},
-  {w:"happens", p:["changes","causes","occurs","makes"]},
-  {w:"when",    p:["during","after","once","later"]},
-  {w:"you",     p:["they","humans","users","someone"]},
-  {w:"heat",    p:["thermal","warmth","temperature","hot"]},
-  {w:"water",   p:["moisture","ice","air","salt"]}
+   One beat is one needle. The whole volume turns until that word is facing
+   you, dead centre, and then it lights: the neighbours it already had
+   brighten where they stand, and the words the SENTENCE puts in its company
+   come in from elsewhere in the volume along orange lines, each dragging a
+   grey trail back to where it was found. Where one question word is doing
+   that to another, the line is drawn between them, because that is the
+   actual mechanism: "heat" is what makes "water" keep company with oil and
+   metal and sugar rather than with rivers.
+
+   Everything happens AROUND the word being resolved. An earlier version put
+   the sentence in a row at the top and the cloud underneath, which read as
+   fishing in a pond: two places, one of them scenery. There is one place
+   here, and the camera lives inside it. */
+var H_Q=[
+ {w:"What",    near:["how","why","who","something"],
+               add:["happenings","fantasies","streaks"]},
+ {w:"happens", near:["happened","happening","occurs","occurred"],
+               add:["changes","causes","makes"]},
+ {w:"when",    near:["during","after","while","where"],
+               add:["once","next","now"], from:["happens","after"]},
+ {w:"you",     near:["they","thee","there","that"],
+               add:["humans","users","someone"]},
+ {w:"heat",    near:["thermal","warmth","hot","temperature"],
+               add:["remove","add","cross"]},
+ {w:"water",   near:["air","river","food","moisture"],
+               add:["oil","sugar","salt","metal","ice"], from:["heat","oil"]}
 ];
-var H_FILL=("things happened happening occurring different does are while "
- +"before next here now remove cross add cut need river food groundwater milk "
- +"sugar metal coffee copper overheating cooling streaks regimens carvings "
- +"fantasies one and the that where thee stuff boil steam kettle pan").split(" ");
-var H_BEAT=2500, H_TAIL=3000, H_CYCLE=H_SENT.length*H_BEAT+H_TAIL;
+var H_FILL=("things different does are before here now cut need river milk "
+ +"sugar metal coffee copper overheating cooling regimens carvings one and "
+ +"the that where stuff boil steam kettle pan groundwater food air thee "
+ +"while next remove").split(" ");
+var H_BEAT=2600, H_TAIL=2900, H_CYCLE=H_Q.length*H_BEAT+H_TAIL;
+var H_D=3.0;
 
-/* every word in the cloud, sentence company included until it is called */
-var HW=[];
-H_SENT.forEach(function(e,i){ e.p.forEach(function(w,j){
-  HW.push({t:w,own:i,j:j,s:(i*11+j)*179+23}); }); });
-H_FILL.forEach(function(w,i){ HW.push({t:w,own:-1,s:i*263+5}); });
+/* ---- the volume, built once ---- */
+var HW=[], HQPOS=[];
+(function(){
+  var GA=Math.PI*(3-Math.sqrt(5));
+  H_Q.forEach(function(e,i){
+    /* the needles, spread over the inside of the sphere so no two are near
+       each other and none is at the middle */
+    var u=(i+.5)/H_Q.length, el=Math.asin(2*u-1)*.82, az=GA*i*1.7;
+    var r=.52;
+    var p=[r*Math.cos(el)*Math.sin(az), r*Math.sin(el), r*Math.cos(el)*Math.cos(az)];
+    HQPOS.push(p);
+    HW.push({t:e.w,q:i,kind:"q",s:i*97+3});
+    e.near.forEach(function(w,j){
+      /* already neighbours, because the embedding put them there */
+      var s=(i*13+j)*71+29, d=.17+rnd(s,4)*.1;
+      HW.push({t:w,q:i,kind:"near",s:s,
+        at:[p[0]+(rnd(s,0)*2-1)*d, p[1]+(rnd(s,1)*2-1)*d*.8,
+            p[2]+(rnd(s,2)*2-1)*d]});
+    });
+    /* Where the measurement says another word in the sentence is what put
+       these in this word's company, they START over by that word. "oil" and
+       "metal" and "ice" come out of "heat" and travel to "water", because
+       that is the claim: without "heat" in the sentence, "water" keeps
+       company with rivers and moisture instead. */
+    var src=e.from ? H_Q.findIndex(function(z){ return z.w===e.from[0]; }) : -1;
+    e.add.forEach(function(w,j){
+      var s=(i*23+j)*131+17, st;
+      if(src>=0&&src<i){
+        var sp=HQPOS[src], dd=.2+rnd(s,6)*.14;
+        st=[sp[0]+(rnd(s,0)*2-1)*dd, sp[1]+(rnd(s,1)*2-1)*dd*.8,
+            sp[2]+(rnd(s,2)*2-1)*dd];
+      }else{
+        var a2=rnd(s,0)*6.283, e2=(rnd(s,1)*2-1)*1.0, rr=.5+rnd(s,2)*.24;
+        st=[rr*Math.cos(e2)*Math.sin(a2), rr*Math.sin(e2), rr*Math.cos(e2)*Math.cos(a2)];
+      }
+      var d=.27+rnd(s,5)*.1, th=(j/e.add.length)*6.283+i;
+      HW.push({t:w,q:i,kind:"add",s:s,src:src<i?src:-1,from:st,
+        at:[p[0]+Math.cos(th)*d, p[1]+Math.sin(th)*d*.8,
+            p[2]+(rnd(s,3)*2-1)*d*.7]});
+    });
+  });
+  H_FILL.forEach(function(w,i){
+    var s=i*311+7, a2=rnd(s,0)*6.283, e2=(rnd(s,1)*2-1)*1.15, rr=.45+rnd(s,2)*.54;
+    HW.push({t:w,kind:"fill",s:s,
+      at:[rr*Math.cos(e2)*Math.sin(a2), rr*Math.sin(e2), rr*Math.cos(e2)*Math.cos(a2)]});
+  });
+  /* Push everything apart a little. Words that land on top of each other in
+     the volume land on top of each other on the screen from every angle, and
+     no amount of rotation fixes it. The needles and the neighbours they were
+     given do not move: only the free words give way, so the structure the
+     embedding put there survives the shove. */
+  for(var pass=0; pass<40; pass++){
+    for(var i=0;i<HW.length;i++){
+      var A2=HW[i]; if(A2.kind==="q") continue;
+      for(var j=0;j<HW.length;j++){
+        if(i===j) continue;
+        var B2=HW[j];
+        var pa=A2.at, pb=(B2.kind==="q")?HQPOS[B2.q]:B2.at;
+        var dx=pa[0]-pb[0], dy=(pa[1]-pb[1])*1.9, dz=pa[2]-pb[2];
+        var dd=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;
+        var want=(B2.kind==="q")?.2:.158;
+        if(dd<want){
+          var push=(want-dd)/dd*(A2.kind==="near"?.17:.42);
+          pa[0]+=dx*push; pa[1]+=dy*push/1.9; pa[2]+=dz*push;
+        }
+      }
+      var m2=Math.sqrt(pa[0]*pa[0]+pa[1]*pa[1]+pa[2]*pa[2]);
+      if(m2>1.02){ pa[0]*=1.02/m2; pa[1]*=1.02/m2; pa[2]*=1.02/m2; }
+    }
+  }
+})();
+/* where the camera has to stand for each needle to be facing you */
+var H_AIM=HQPOS.map(function(p){
+  var A=Math.atan2(p[0],p[2]);
+  var rho=Math.sqrt(p[0]*p[0]+p[2]*p[2]);
+  return [A, Math.atan2(p[1], rho)];
+});
 
-function hpos(d,k){ /* this word's seat in the cloud on beat k */
-  return [rnd(d.s,k)*2-1, (rnd(d.s+1,k)*2-1)*.82, rnd(d.s+2,k)*2-1];
-}
+function rotY(p,a){ var c=Math.cos(a),s2=Math.sin(a);
+  return [p[0]*c-p[2]*s2, p[1], p[0]*s2+p[2]*c]; }
+function rotX(p,b){ var c=Math.cos(b),s2=Math.sin(b);
+  return [p[0], p[1]*c-p[2]*s2, p[1]*s2+p[2]*c]; }
+
 function hero(v,t){
   var x=v.x, W=v.w, H=v.h, FAM=getComputedStyle(document.body).fontFamily;
-  var U=W/1100;                              /* one scale for the whole thing */
+  var U=Math.min(W/1100,1.35);
   x.clearRect(0,0,W,H); x.fillStyle="#0c0b0b"; x.fillRect(0,0,W,H);
 
   var tt=t%H_CYCLE;
-  var k=Math.min(H_SENT.length-1, Math.floor(tt/H_BEAT));
-  var done=Math.floor(tt/H_BEAT) >= H_SENT.length;
-  var f=done ? 1 : (tt%H_BEAT)/H_BEAT;
-  var turn=io(cl(f/.3));                     /* the reshuffle, front-loaded */
-  var ang=.72*((done?H_SENT.length:k)+turn)+tt*.00009;
-  var ca=Math.cos(ang), sa=Math.sin(ang);
+  var raw=Math.floor(tt/H_BEAT), done=raw>=H_Q.length;
+  var k=Math.min(H_Q.length-1,raw);
+  var f=done ? cl((tt-H_Q.length*H_BEAT)/H_TAIL) : (tt%H_BEAT)/H_BEAT;
+  var turn=io(cl(f/.42));
+  var lit=done ? 0 : cl((f-.42)/.09);
+  var pullG=done ? 1 : io(cl((f-.46)/.42));
 
-  /* the sentence, laid out once so a word never moves after it lands */
-  /* An even pitch rather than natural word spacing. The company stacks
-     under its word, and on natural spacing a long stack under a short word
-     ran straight into its neighbour's. The sentence reads a little widely
-     set; everything underneath it has room. */
-  var FS=19*U;
-  x.font="600 "+FS.toFixed(1)+"px "+FAM;
-  var wd=H_SENT.map(function(e){ return x.measureText(e.w).width; });
-  var pitch=Math.min(W*.15, 172*U);
-  var sx=H_SENT.map(function(e,i){
-    return W*.5+(i-(H_SENT.length-1)/2)*pitch; });
-  var sy=H*.17;
+  /* Between needles the volume makes a full turn and a bit, so what you are
+     looking at is one body rotating rather than a cut to another view. Once
+     it arrives it keeps creeping, by exactly the amount the next beat's turn
+     starts from, so there is no jump at the handover and the word that was
+     brought to the front stays at the front. */
+  var DRIFT=.26, kp=Math.max(0,k-1);
+  var a0=H_AIM[kp][0]+6.283*kp+DRIFT, a1=H_AIM[k][0]+6.283*k;
+  var A=lerp(a0, a1, turn)+cl((f-.42)/.58)*DRIFT;
+  var B=lerp(H_AIM[kp][1], H_AIM[k][1], turn)
+        +.07*Math.sin(tt*.00039)+.035*Math.sin(tt*.00017);
+  if(done) A+=io(cl(f))*2.4;
 
+  /* the volume fills the frame: it is the room, not an object in it */
+  var RY=H*.44, RX=Math.min(W*.425, RY*2.3);
   function proj(p){
-    var X=p[0]*ca-p[2]*sa, Z=p[0]*sa+p[2]*ca;
-    /* a shallow perspective: at .42 the near words swung out past both edges
-       of the frame and got cut in half by it */
-    var sc=1/(1+.26*Z);
-    return {x:W*.5+X*W*.345*sc, y:H*.64+p[1]*H*.225*sc, s:sc};
-  }
-  /* where a word's company sits once it has been reeled in: a column under
-     its word, zigzagged a little so four rows do not read as a list */
-  function slot(i,j){
-    return {x:sx[i]+((j%2)?1:-1)*11*U, y:sy+34*U+j*20*U};
+    var q=rotX(rotY(p,A),B);
+    var sc=H_D/(H_D-q[2]);
+    return {x:W*.5+q[0]*RX*sc, y:H*.47-q[1]*RY*sc, s:sc, z:q[2]};
   }
 
-  var marks=[];
+  var marks=[], qAt=[];
   HW.forEach(function(d){
-    var called=d.own>=0 && (done || d.own<k || (d.own===k && f>.18));
-    var pulling=d.own===k && !done;
-    var a=hpos(d,Math.max(0,(done?H_SENT.length:k)-1)), b=hpos(d,done?H_SENT.length:k);
-    var p=[lerp(a[0],b[0],turn), lerp(a[1],b[1],turn), lerp(a[2],b[2],turn)];
-    var q=proj(p);
-    if(!called){ marks.push({d:d,x:q.x,y:q.y,s:q.s,lock:0}); return; }
-    var tgt=slot(d.own,d.j);
-    var g=pulling ? io(cl((f-.30)/.46)) : 1;
-    /* the trail starts where the word was standing when it was called, so it
-       stays put while the word leaves it behind */
-    var o=proj(hpos(d,d.own));
-    marks.push({d:d,x:lerp(q.x,tgt.x,g),y:lerp(q.y,tgt.y,g),
-                s:lerp(q.s,1.02,g),lock:g,
-                own:d.own,trail:(g>.02&&g<.99)?[o.x,o.y]:null});
+    var pos=d.at, trail=null, g=1;
+    if(d.kind==="q") pos=HQPOS[d.q];
+    else if(d.kind==="add"){
+      g=(d.q<k||done)?1:(d.q===k?pullG:0);
+      if(g<=0){ qAt.length=qAt.length; }
+      pos=[lerp(d.from[0],d.at[0],g), lerp(d.from[1],d.at[1],g),
+           lerp(d.from[2],d.at[2],g)];
+      if(g>.02&&g<.995){ var o=proj(d.from); trail=[o.x,o.y]; }
+    }
+    var q2=proj(pos);
+    var m={d:d,x:q2.x,y:q2.y,s:q2.s,z:q2.z,g:g,trail:trail};
+    if(d.kind==="q") qAt[d.q]=m;
+    marks.push(m);
   });
 
-  /* grey trails under everything */
   marks.forEach(function(m){
     if(!m.trail) return;
-    x.strokeStyle="rgba(214,210,206,.16)"; x.lineWidth=1;
+    var tl=Math.hypot(m.x-m.trail[0], m.y-m.trail[1]);
+    x.strokeStyle="rgba(206,202,198,"+(.26*cl(1-tl/(W*.42))).toFixed(3)+")";
+    x.lineWidth=1;
     x.beginPath(); x.moveTo(m.trail[0],m.trail[1]); x.lineTo(m.x,m.y); x.stroke();
   });
-  /* and the lines from each landed word, drawn the instant it lands and
-     reaching all the way out to wherever its company still is */
   marks.forEach(function(m){
-    if(m.own===undefined) return;
-    var i=m.own, live=(i===k&&!done);
-    var al=live ? cl((f-.18)/.1)*.5 : .2;
+    var d=m.d; if(d.kind!=="near"&&d.kind!=="add") return;
+    var own=qAt[d.q]; if(!own) return;
+    var live=(d.q===k&&!done), past=(d.q<k||done);
+    if(!live&&!past) return;
+    if(d.kind==="add"&&m.g<=.02) return;
+    var al=live ? lit*(d.kind==="near"?.44:.66) : .1;
+    if(al<=.012) return;
     x.strokeStyle="rgba("+RGB.join(",")+","+al+")";
-    x.lineWidth=live?1.15:.9;
-    x.beginPath(); x.moveTo(sx[i],sy+9*U); x.lineTo(m.x,m.y); x.stroke();
+    x.lineWidth=live?1.3:.8;
+    x.beginPath(); x.moveTo(own.x,own.y); x.lineTo(m.x,m.y); x.stroke();
   });
-
-  marks.sort(function(a,b){ return a.s-b.s; });
-  x.textAlign="center"; x.textBaseline="middle";
-  marks.forEach(function(m){
-    var fs=12.5*U*(.5+m.s*.72);
-    if(fs<4) return;
-    x.font="400 "+fs.toFixed(1)+"px "+FAM;
-    var bl=Math.round(cl((.9-m.s)/.5)*1.8/.4)*.4;
-    x.filter=bl>.05?"blur("+bl.toFixed(1)+"px)":"none";
-    x.fillStyle = m.lock>.02
-      ? "rgba("+Math.round(lerp(196,RGB[0],m.lock))+","
-        +Math.round(lerp(190,RGB[1],m.lock))+","
-        +Math.round(lerp(186,RGB[2],m.lock))+","+(.5+m.lock*.46)+")"
-      : "rgba(226,222,218,"+(.1+m.s*.3)+")";
-    x.fillText(m.d.t,m.x,m.y);
-  });
-  x.filter="none";
-
-  /* the sentence, spelled in a word at a time */
-  x.font="600 "+FS.toFixed(1)+"px "+FAM;
-  x.textBaseline="middle";
-  H_SENT.forEach(function(e,i){
-    if(!done && i>k) return;
-    var live=(i===k&&!done);
-    var show=e.w;
-    if(live){
-      var r=cl((f-.08)/.14);
-      if(r<=0) return;
-      show=e.w.slice(0,Math.max(1,Math.ceil(e.w.length*r)));
+  if(!done && H_Q[k].from){
+    var src=-1;
+    for(var si=0;si<H_Q.length;si++) if(H_Q[si].w===H_Q[k].from[0]) src=si;
+    if(src>=0&&qAt[src]&&qAt[k]){
+      var P=qAt[src], Q=qAt[k];
+      x.strokeStyle="rgba("+RGB.join(",")+","+(lit*.9)+")";
+      x.lineWidth=2.2; x.setLineDash([7,5]); x.lineDashOffset=-tt*.022;
+      x.beginPath(); x.moveTo(P.x,P.y); x.lineTo(Q.x,Q.y); x.stroke();
+      x.setLineDash([]); x.lineDashOffset=0;
+      if(lit>.4){
+        x.save();
+        x.textAlign="center"; x.textBaseline="middle";
+        x.font="500 "+(10.5*U).toFixed(1)+"px "+FAM;
+        var mx=(P.x+Q.x)/2, my=(P.y+Q.y)/2, an=Math.atan2(Q.y-P.y,Q.x-P.x);
+        if(an>1.57||an<-1.57) an+=Math.PI;
+        x.translate(mx,my); x.rotate(an);
+        var lab="brings “"+H_Q[k].from[1]+"”";
+        var lw=x.measureText(lab).width+13*U, lh=15.5*U;
+        x.beginPath();
+        if(x.roundRect) x.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
+        else x.rect(-lw/2,-lh/2,lw,lh);
+        x.fillStyle="rgba(12,11,11,.94)"; x.fill();
+        x.fillStyle="rgba("+RGB.join(",")+","+(lit*.95)+")";
+        x.fillText(lab, 0, 0);
+        x.restore();
+      }
     }
-    x.fillStyle = live ? "rgb("+RGB.join(",")+")" : "rgba(238,234,231,.74)";
-    x.fillText(show,sx[i]-(x.measureText(e.w).width-x.measureText(show).width)/2,sy);
-  });
-  if(done){
-    x.fillStyle="rgba("+RGB.join(",")+",.9)";
-    x.fillText("?",sx[5]+wd[5]/2+7*U,sy);
   }
 
+  marks.sort(function(a2,b2){ return a2.z-b2.z; });
+  x.textAlign="center"; x.textBaseline="middle";
+  marks.forEach(function(m){
+    var d=m.d, isQ=d.kind==="q", focus=(isQ&&d.q===k&&!done);
+    var live=(d.q===k&&!done), past=(d.q<k||done);
+    if(d.kind==="add"&&m.g<=.02) return;
+    /* depth does most of the work: the far half of the volume is barely
+       there, so the near half reads as a layer you are standing inside */
+    var dep=cl((m.s-.62)/.62);
+    var fs=(isQ?(focus?(17+turn*7.5):16.5):12)*U*(.5+m.s*.56);
+    if(fs<4.5) return;
+    x.font=(isQ?"600 ":"400 ")+fs.toFixed(1)+"px "+FAM;
+    var bl=Math.round((1-dep)*2.3/.4)*.4;
+    x.filter=bl>.05?"blur("+bl.toFixed(1)+"px)":"none";
+    var a3;
+    if(focus){
+      x.shadowColor="rgba("+RGB.join(",")+","+(.2+lit*.34)+")"; x.shadowBlur=22*U;
+      x.fillStyle="rgba("+RGB.join(",")+","+(.3+turn*.4+lit*.3)+")";
+    }else if(isQ){
+      x.fillStyle="rgba(228,180,158,"+(.2+dep*.3)+")";
+    }else if(live){
+      a3=(.2+dep*.42)*(.42+lit*.58);
+      x.fillStyle="rgba("+RGB.join(",")+","+a3+")";
+    }else if(past){
+      x.fillStyle="rgba(206,196,190,"+(.12+dep*.24)+")";
+    }else{
+      x.fillStyle="rgba(214,210,206,"+(.05+dep*.19)+")";
+    }
+    x.fillText(d.t,m.x,m.y);
+    x.shadowBlur=0;
+  });
+  x.filter="none"; x.shadowBlur=0;
+
+  /* the question stays a caption. Putting it in the volume is what made the
+     last version read as a row of words fishing in a pond below them. */
   x.textAlign="left"; x.textBaseline="alphabetic";
-  x.font="500 "+(11*U).toFixed(1)+"px "+FAM;
-  x.fillStyle="rgba(217,119,87,.78)";
-  x.fillText(done?"resolved":"pulling for \u201c"+H_SENT[k].w+"\u201d",W*.028,H*.955);
-  var bw=W*.22, bx=W-bw-W*.028, by=H*.945;
-  x.fillStyle="rgba(255,255,255,.1)"; x.fillRect(bx,by,bw,2);
-  x.fillStyle=CLAY;
-  x.fillRect(bx,by,bw*cl(done?1:(k+f)/H_SENT.length),2);
+  var FS=13.5*U; x.font="500 "+FS.toFixed(1)+"px "+FAM;
+  var run=W*.03, base=H*.945;
+  H_Q.forEach(function(e,i){
+    var on=(i===k&&!done);
+    x.fillStyle=on?"rgb("+RGB.join(",")+")":"rgba(236,232,229,"+(i<k||done?.46:.26)+")";
+    x.fillText(e.w,run,base);
+    var ww=x.measureText(e.w).width;
+    if(on){ x.fillStyle=CLAY; x.fillRect(run,base+FS*.42,ww,1.5); }
+    run+=ww+FS*.4;
+  });
+  x.fillStyle="rgba(236,232,229,.26)"; x.fillText("?",run-FS*.26,base);
 }
 var HV=(function(){
   var w=document.getElementById("hero"), cv=w.querySelector("canvas");
