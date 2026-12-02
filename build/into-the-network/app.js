@@ -224,9 +224,13 @@ async function ask(text){
   if(my !== token) return;
   const at = await window.playRun(G);
   if(my !== token) return;
-  await collapse($("stage"));
-  if(my !== token) return;
+  /* The answer is written INSIDE the tray, starting on the caret the fold
+     just made, and only then does the glass close over it and hand it to the
+     thread. Writing it underneath a shut tray was the sequence ending twice:
+     once when the machinery went away and again when the words arrived. */
   await writeReply(bt, G, my, at, qi);
+  if(my !== token) return;
+  await collapse($("stage"), bt);
   if(my !== token) return;
   /* the controls belong under the finished message, the way a chat puts copy
      and retry there, not above an answer that has not been written yet */
@@ -329,17 +333,31 @@ function openTray(stage, turnEl){
     void stage.offsetHeight;                 /* let the shut state stick */
     requestAnimationFrame(() => {
       showTurn(turnEl);
-      requestAnimationFrame(() => stage.classList.add("open"));
+      /* the sheen is a one-shot that rides the doors, so it is armed for
+         exactly as long as they are moving and then disarmed */
+      stage.classList.remove("rev");
+      requestAnimationFrame(() => stage.classList.add("open", "sweep"));
     });
+    setTimeout(() => stage.classList.remove("sweep"), 1200);
     setTimeout(r, 700);
   });
 }
 /* and closing. The doors come together over the glass first; only once they
    have met does the stage give its height back, which is black sliding shut
    over black and therefore invisible. */
-function collapse(stage){
+function collapse(stage, bot){
   return new Promise(r => {
     stage.classList.remove("open");
+    stage.classList.add("sweep", "rev");
+    setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
+    /* the answer steps out of the tray while the doors are over it, so the
+       move from the glass into the thread happens behind something */
+    setTimeout(() => {
+      const p = stage.querySelector(".reply");
+      if(p && bot){ p.classList.remove("inglass");
+                    p.style.left = p.style.top = p.style.width = "";
+                    bot.appendChild(p); }
+    }, 430);
     setTimeout(() => {
       const h = stage.offsetHeight;
       stage.style.height = h + "px";
@@ -562,8 +580,29 @@ async function writeReply(bot, G, my, at, qi){
   const caret = el("span", "caret");
   p.appendChild(caret);
   p.__q = qi; p.__base = G.reply; p.__forks = [];
-  bot.appendChild(p);
-  scroll();
+  /* Dropped onto the caret the engine just folded the whole network into,
+     in the engine's own page coordinates, so the first letter lands exactly
+     where the cursor is rather than wherever the thread's flow would have
+     put it. That continuity was the point of returning the position at all,
+     and nothing had been using it. */
+  const st = $("stage");
+  if(st && at && st.isConnected){
+    const r = st.getBoundingClientRect();
+    p.classList.add("inglass");
+    /* The column's left edge, worked out by the same rule the engine uses to
+       aim the caret, so the two agree exactly rather than nearly. Across is
+       the column; down is wherever the fold finished. */
+    const colw = Math.round(Math.min(760, r.width - 80));
+    p.style.left = Math.round((r.width - colw) / 2) + "px";
+    p.style.top = Math.round(at.y - r.top) + "px";
+    p.style.width = colw + "px";
+    st.appendChild(p);
+    /* and the canvas stops drawing its own caret, so there are not two */
+    if(window.dropCaret) window.dropCaret();
+  } else {
+    bot.appendChild(p);
+    scroll();
+  }
   await writeWords(p, caret, G.reply, my, 1);
   caret.remove();
   p.classList.add("done");

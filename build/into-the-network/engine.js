@@ -611,7 +611,14 @@ async function sequence(){
      stays put whatever the stage is sized to. */
   {
     const hH=ENDR*Math.tan(cam.fov*Math.PI/360), hW=hH*(VW/VH);
-    CARET=V3(-hW+22, 22+hH-34, 0);
+    /* Across: the left edge of the READING COLUMN, not of the glass. The
+       tray runs the full width of the page and the answer does not, so a
+       caret at the frame's edge put the first word a third of a screen away
+       from where the paragraph would live. */
+    const colW=Math.min(760,VW);
+    /* and down: far enough to clear the shadow under the upper door, and to
+       leave the candidates room to stack above the line they are chosen for */
+    CARET=V3(-hW*(colW/VW), hH*.40, 0);
   }
   const K=buildCloud();
 
@@ -1443,6 +1450,9 @@ async function sequence(){
 }
 
 window.playRun=play;
+/* the page has put its own caret on the glass at the same spot, so the
+   canvas one steps aside rather than blinking underneath it */
+window.dropCaret=()=>{ LATE=null; };
 window.stopRun=()=>{ run++; LATE=null; NODES.length=0; EDGES.length=0; HITS.length=0;
   ctx.clearRect(0,0,ov.width,ov.height); renderer.render(scene,cam); };
 window.isPaused=()=>paused;
