@@ -342,30 +342,52 @@ function openTray(stage, turnEl){
     setTimeout(r, 700);
   });
 }
-/* and closing. The doors come together over the glass first; only once they
-   have met does the stage give its height back, which is black sliding shut
-   over black and therefore invisible. */
+/* Closing. The doors slide shut over the finished answer, and only once
+   they have met does anything else happen: the answer steps out of the tray
+   into the thread and the tray gives its height back, both in one frame,
+   with the thread's scroll corrected by however far the answer would
+   otherwise have jumped.
+
+   It used to animate the height down over half a second while the answer
+   was already moving, which dragged the whole page up the screen and left
+   the eye chasing the layout instead of reading the sentence. Nothing moves
+   here now except the doors. */
 function collapse(stage, bot){
   return new Promise(r => {
     stage.classList.remove("open");
     stage.classList.add("sweep", "rev");
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
-    /* the answer steps out of the tray while the doors are over it, so the
-       move from the glass into the thread happens behind something */
     setTimeout(() => {
-      const p = stage.querySelector(".reply");
-      if(p && bot){ p.classList.remove("inglass");
-                    p.style.left = p.style.top = p.style.width = "";
-                    bot.appendChild(p); }
-    }, 430);
-    setTimeout(() => {
-      const h = stage.offsetHeight;
-      stage.style.height = h + "px";
+      const p = stage.querySelector(".reply"), th = $("thread");
+      const before = p ? p.getBoundingClientRect().top : 0;
+      if(p && bot){
+        p.classList.remove("inglass");
+        p.style.left = p.style.top = p.style.width = "";
+        bot.appendChild(p);
+      }
+      stage.style.transition = "none";
+      stage.style.height = "0px"; stage.style.opacity = "0";
       void stage.offsetHeight;
-      requestAnimationFrame(() => { stage.style.height = "0px"; });
-      setTimeout(() => { stage.style.height = ""; stage.style.opacity = "";
-                         stage.remove(); $("park").appendChild(stage); r(); }, 470);
-    }, 620);
+      /* Scroll absorbs the difference when there is any scroll to spend. On a
+         short thread there is none, so whatever is left over is glided rather
+         than jumped: the answer slides the last inch into its place in the
+         thread instead of arriving there between two frames. */
+      if(p && th) th.scrollTop += p.getBoundingClientRect().top - before;
+      stage.remove(); $("park").appendChild(stage);
+      if(p){
+        const d = p.getBoundingClientRect().top - before;
+        if(Math.abs(d) > 1){
+          p.style.transition = "none";
+          p.style.transform = "translateY(" + (-d) + "px)";
+          void p.offsetHeight;
+          p.style.transition = "transform .36s cubic-bezier(.33,0,.18,1)";
+          p.style.transform = "";
+          setTimeout(() => { p.style.transition = ""; p.style.transform = ""; }, 420);
+        }
+      }
+      stage.style.transition = ""; stage.style.height = ""; stage.style.opacity = "";
+      r();
+    }, 680);
   });
 }
 
@@ -597,6 +619,13 @@ async function writeReply(bot, G, my, at, qi){
     p.style.top = Math.round(at.y - r.top) + "px";
     p.style.width = colw + "px";
     st.appendChild(p);
+    /* Measured, not computed: nudge the paragraph so its cursor sits exactly
+       on the one the canvas drew, centre on centre. Both are now 2px by
+       1.05em of the same type, so this is the last piece of the handover
+       and it makes it pixel for pixel. */
+    const c = caret.getBoundingClientRect();
+    p.style.top = Math.round(parseFloat(p.style.top)
+                             + (at.y - (c.top + c.height / 2))) + "px";
     /* and the canvas stops drawing its own caret, so there are not two */
     if(window.dropCaret) window.dropCaret();
   } else {

@@ -228,14 +228,18 @@ function drawHits(){
 /* The caret is a 21-unit bar standing in the world, so the collapsing stack
    can land on exactly its size and place rather than near them. */
 const CH=21;
+/* Drawn at the size the ANSWER'S cursor will be, in CSS pixels, rather than
+   at whatever a world-space height happens to project to. The fold used to
+   end on a cursor half again as tall as the one that started typing a moment
+   later, which made two stages out of what is meant to be one handover. The
+   page's cursor is 2px by 1.05em of the reply's own type, so this is too. */
 function caret(world,alpha,T){
   const v=world.clone().project(cam);
-  const a=world.clone().add(V3(0,CH/2,0)).project(cam);
-  const b=world.clone().add(V3(0,-CH/2,0)).project(cam);
-  const y1=(-a.y*.5+.5)*VH, y2=(-b.y*.5+.5)*VH;
+  const x=(v.x*.5+.5)*VW, y=(-v.y*.5+.5)*VH;
+  const h=1.05*(parseFloat(getComputedStyle(document.body).fontSize)||15);
   ctx.globalAlpha=alpha*((Math.floor(T/330)%2)?.12:1);
   ctx.fillStyle=CLAYC;
-  ctx.fillRect((v.x*.5+.5)*VW-1.5*PXS,y1,3*PXS,y2-y1);
+  ctx.fillRect(Math.round(x-1),Math.round(y-h/2),2,Math.round(h));
   ctx.globalAlpha=1;
 }
 /* a point on the z=0 plane that projects to these screen pixels */
@@ -616,9 +620,12 @@ async function sequence(){
        caret at the frame's edge put the first word a third of a screen away
        from where the paragraph would live. */
     const colW=Math.min(760,VW);
-    /* and down: far enough to clear the shadow under the upper door, and to
-       leave the candidates room to stack above the line they are chosen for */
-    CARET=V3(-hW*(colW/VW), hH*.40, 0);
+    /* and down: just far enough to clear the shadow under the upper door and
+       leave the candidates a row above the line, and no further. The answer
+       lands at the TOP of where the tray was once the tray is gone, so every
+       pixel lower than this is a pixel the sentence has to travel when the
+       glass hands it over. */
+    CARET=V3(-hW*(colW/VW), hH*.72, 0);
   }
   const K=buildCloud();
 

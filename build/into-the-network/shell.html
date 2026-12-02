@@ -233,22 +233,38 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      per cent open in under half the time, which reads as a cut rather than
      as two panels moving. */
   transition:transform .62s cubic-bezier(.45,.04,.25,1)}
-/* the lit edge: a stroke, not a fade. A fade reads as a glow painted on the
-   glass; a stroke reads as the edge of something that is lit. */
+/* The leading edge is a BEVEL: three pixels of chamfer on the door itself
+   with a hard lit line along the very edge. A single stroke said "lit"; a
+   chamfer says "thin plate", which is what a door lying over a pane of glass
+   is. The gradient runs the way the light does. The top door's underside
+   turns away from the light and brightens where it catches bounce off the
+   glass; the bottom door's upper face takes the light directly. */
 .door.up{top:0}
 .door.dn{bottom:0}
-.door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
-  background:var(--clay)}
-.door.up::before{top:100%}
-.door.dn::before{bottom:100%}
-/* and the shadow it throws: one flat fill with an edge, carried by the door
-   so that it sweeps as the light does */
-.door .cast{position:absolute;left:0;right:0;height:31%;
-  background:rgba(0,0,0,.5)}
-.door.up .cast{top:calc(100% + 1.5px)}
-.door.dn .cast{bottom:calc(100% + 1.5px);height:24%;background:rgba(0,0,0,.42)}
-.stage.open .door.up{transform:translateY(-100%)}
-.stage.open .door.dn{transform:translateY(100%)}
+.door::before{content:"";position:absolute;left:0;right:0;height:3px}
+.door.up::before{top:calc(100% - 3px);
+  background:linear-gradient(180deg,
+    rgba(104,44,23,.92) 0, #b85834 52%, #e08a5e 100%)}
+.door.dn::before{bottom:calc(100% - 3px);
+  background:linear-gradient(180deg,
+    #eb9a6d 0, #bd5c36 48%, rgba(104,44,23,.92) 100%)}
+.door::after{content:"";position:absolute;left:0;right:0;height:1px;
+  background:#ffc5a0}
+.door.up::after{top:calc(100% - 1px)}
+.door.dn::after{bottom:calc(100% - 1px)}
+/* And the shadow. Only the upper door throws one, because there is one light
+   and it is above: a plate lit from above casts downward, and the plate
+   below it casts nothing you would ever see from here. Small, too. It is a
+   cast shadow, not a vignette. */
+.door .cast{display:none}
+.door.up .cast{display:block;position:absolute;left:0;right:0;
+  top:100%;height:13%;background:rgba(0,0,0,.44)}
+/* They stop three pixels short of gone, which is the thickness of the
+   chamfer: retracted the whole way, the bevel is the first thing off the
+   screen and the lip of the opening loses the one edge that was lighting
+   it. Now the plate's edge stays at the lip and the glass starts under it. */
+.stage.open .door.up{transform:translateY(calc(-100% + 3px))}
+.stage.open .door.dn{transform:translateY(calc(100% - 3px))}
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
   .stage.sweep .sheen{animation:none}
@@ -454,8 +470,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    a word that has not been chosen yet. */
 .caret{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;
   background:var(--clay);border-radius:1px;animation:blink 1.15s steps(1,end) infinite}
+/* the same height wherever it is, so the cursor the fold ends on and the
+   cursor the writing runs on are one object that never resizes */
 .tok > .caret{position:absolute;left:50%;bottom:0;transform:translateX(-50%);
-  height:1.15em;vertical-align:baseline}
+  height:1.05em;vertical-align:baseline}
 @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
 
 /* Message actions, the way a chat shows copy and retry, and the transport's
