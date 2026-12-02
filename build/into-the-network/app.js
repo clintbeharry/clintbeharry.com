@@ -689,8 +689,22 @@ async function writeReply(bot, G, my, at, qi){
   }
   await writeWords(p, caret, G.reply, my, 1);
   caret.remove();
+  /* NOTHING IS STILL MOVING WHEN THE DOORS SHUT.
+
+     Each word's share floats up off the line as it is chosen and takes two
+     and a half seconds to go. The last two or three were therefore still
+     drifting when the tray closed over them, so after the machinery had
+     packed up and the message had been handed to the thread there were a
+     couple of orange numbers rising out of it, which reads as a fault
+     whatever it is. Writing is over, so they go. */
+  p.querySelectorAll(".lift").forEach(l => l.remove());
   p.classList.add("done");
   scroll();
+  /* and the band settles before anything else happens. It eases shut over
+     half a second, which was exactly the half second the doors were closing
+     in: the message was being re-laid out underneath a panel coming down
+     over it, and the seam was aiming at a line that was still moving. */
+  await new Promise(r => setTimeout(r, 620));
 }
 
 /* The words themselves, one at a time, into whatever paragraph and from
@@ -1141,11 +1155,28 @@ function actions(t){
      as the same control wearing a name: the glyph in its round target, the
      hairline that a control standing on its own needs in order to read as
      one at all. */
+  /* Stepping back is the other thing that still means something here, and it
+     is the transport's own move: the sequence has finished and handed the
+     caret to the page, so the page asks the question again with the step to
+     stop on already set. It keeps the glyph and the side it had up there, to
+     the left of the thing that plays, because that is where it was a moment
+     ago and the controls are the same controls. */
+  mk("back", "Step back").innerHTML =
+    '<svg viewBox="0 0 13 13" aria-hidden="true">'
+    + '<path d="M10.2 2.5 4.6 6.5l5.6 4Z"/>'
+    + '<rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>'
+    + '</svg><span>Step back</span>';
   mk("replay", "Replay").innerHTML =
     '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M6.5 1.7a4.8 4.8 0 1 0 4.6 6.1l-1.6-.4A3.15 3.15 0 1 1 6.5 3.3'
     + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
     + '</svg><span>Replay</span>';
+  a.querySelector('[data-a="back"]').onclick = () => {
+    if(!last) return;
+    const n = window.stepCount ? window.stepCount() : 5;
+    if(window.setPendingSeek) window.setPendingSeek(Math.max(1, n - 1));
+    ask(last.prompt);
+  };
   a.querySelector('[data-a="replay"]').onclick = () => { if(last) ask(last.prompt); };
   t.appendChild(a);
 }
