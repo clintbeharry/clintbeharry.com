@@ -1,0 +1,416 @@
+<title>Resolving the Sentence</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500&display=swap">
+<style>
+/* Layout: a bench of four mechanisms. Each one runs the same sentence
+   through the same roll call and differs only in what the space does while
+   it happens, so they can be judged against each other rather than admired
+   one at a time. */
+:root{
+  --ink:#f2efed; --dim:#a8a19c; --dimmer:#6f6865;
+  --bench:#141312; --rule:#ffffff14;
+  --clay:#d97757; --clay-wash:#d9775721; --clay-line:#d9775747;
+  --display:"Archivo",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --body:"Inter",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bench);color:var(--ink);font-family:var(--body);
+  font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0}
+
+.top{padding-block:56px 26px;border-bottom:1px solid var(--rule)}
+.kick{font-family:var(--mono);font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--clay);margin:0 0 18px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(33px,6vw,58px);
+  line-height:1.03;letter-spacing:-.025em;margin:0;text-wrap:balance;max-width:17ch}
+.lede{margin:20px 0 0;max-width:64ch;color:var(--dim);font-size:16.5px}
+.lede b{color:var(--ink);font-weight:500}
+.lede em{color:var(--clay);font-style:normal}
+
+.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap;
+  padding-block:16px;border-bottom:1px solid var(--rule)}
+.trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
+  width:25px;height:25px;flex:0 0 auto;cursor:pointer;color:var(--clay);
+  display:inline-flex;align-items:center;justify-content:center;border-radius:50%;
+  opacity:.6;transition:opacity .18s ease,background-color .18s ease}
+.trb:hover,.trb:focus-visible{opacity:1;background:var(--clay-wash)}
+.trb svg{display:block;width:13px;height:13px;fill:currentColor}
+.trb .pl{display:none}
+.trb[data-p="1"]{opacity:1;background:var(--clay-wash)}
+.trb[data-p="1"] .ps{display:none}
+.trb[data-p="1"] .pl{display:block}
+.barnote{font-family:var(--mono);font-size:11.5px;color:var(--dimmer);
+  letter-spacing:.02em;min-width:0}
+.barnote b{color:var(--clay);font-weight:400}
+
+section{padding-block:40px 8px}
+/* two up, so a mechanism is big enough to read a word in */
+.grid{display:grid;gap:30px 34px;
+  /* min() so the track can never be wider than the screen it is on, which
+     is what pushed the page sideways at phone width */
+  grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr))}
+.card{display:flex;flex-direction:column;min-width:0}
+.win{position:relative;width:100%;aspect-ratio:11/7;border-radius:4px;
+  overflow:hidden;background:#0c0b0b;border:1px solid #ffffff0f}
+.win canvas{display:block;width:100%;height:100%}
+.meta{display:flex;align-items:baseline;gap:10px;margin:14px 0 0;flex-wrap:wrap}
+.name{font-family:var(--display);font-weight:600;font-size:16.5px}
+.code{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  color:var(--clay);border:1px solid var(--clay-line);border-radius:999px;
+  padding:2px 8px;white-space:nowrap}
+.note{margin:7px 0 0;color:var(--dim);font-size:13.5px;line-height:1.55;max-width:48ch}
+.note b{color:var(--ink);font-weight:500}
+
+.end{padding-block:46px 64px;border-top:1px solid var(--rule);margin-top:44px}
+.end h2{font-family:var(--display);font-weight:600;font-size:23px;margin:0 0 14px}
+.end p{margin:0 0 14px;max-width:64ch;color:var(--dim);font-size:14.5px}
+.end p:last-child{margin-bottom:0}
+.end strong{color:var(--ink);font-weight:500}
+.end em{color:var(--clay);font-style:normal}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <p class="kick">Into the Network · sequence study</p>
+    <h1>The cloud looks like something. The attention step means something.</h1>
+    <p class="lede">Right now they are two beats. The <b>3D cloud</b> rearranges
+    along the directions a real attention head reads with, which is handsome and
+    reads as decoration. The <b>attention step</b> shows the company each word
+    keeps changing with depth, which is the actual claim of the piece and looks
+    like a list. Neither one is wrong. They are halves of a single move that got
+    cut in two.
+    <br><br>So: <em>one action</em>. The sentence is resolved a word at a time.
+    Focus lands on a word, the space reorganises, the words that belong to it in
+    <em>this</em> sentence are pulled in and locked, and focus moves on. Four
+    mechanisms below, same sentence, same words, same roll call. What differs is
+    what the rest of the space does while it happens.</p>
+  </header>
+
+  <div class="bar">
+    <button class="trb" id="pz" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+      <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
+                    <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
+      <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
+    </svg></button>
+    <span class="barnote" id="barnote">resolving <b>&ldquo;What happens when you heat water?&rdquo;</b> &middot; all four run one clock</span>
+  </div>
+
+  <section><div class="grid" id="grid"></div></section>
+
+  <div class="end">
+    <h2>Which one to build</h2>
+    <p><strong>Crystallise.</strong> It is the only one of the four where the
+    picture carries information it did not have before: the free space shrinks
+    as the sentence resolves, so you can see how much is still undecided. Start
+    with a loose cloud of everything the words could mean, and finish with four
+    tight constellations and almost nothing drifting. That shape <em>is</em> the
+    argument, and it needs no caption to land.</p>
+    <p><strong>Roll call</strong> is the honest baseline and the easiest to
+    build, but rearranging the whole cloud at every beat throws away the
+    continuity that makes the locking legible: the eye loses the words it was
+    told to care about two seconds ago.</p>
+    <p><strong>Magnet</strong> has the best single moment in it. The trails make
+    the causation explicit, which is the one thing the current attention beat
+    fails to show. It is worth stealing that detail for whichever mechanism
+    wins rather than building the whole thing.</p>
+    <p><strong>Settle</strong> is the most legible and the least interesting. It
+    is a bar chart of meaning. Keep it in reserve for the phone, where the 3D
+    reading is weakest anyway.</p>
+    <p>One caveat on all four, to keep the piece honest: the model does not
+    resolve words one at a time. Every position is updated at once, in every
+    layer. A roll call is an exploded view of something simultaneous, and the
+    caption has to say so, the same way the three sampled rounds say
+    <em>of 32</em>.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ------------------------------------------------------------------
+   One sentence, four mechanisms.
+
+   The words are real: the question is one of the five the piece records, and
+   each focus word's company is taken from that recording, both the
+   dictionary neighbours and the ones the sentence itself put there. The
+   drifting filler is the rest of the same pools, so nothing on screen is
+   invented.
+
+   All four cards share one clock and one schedule. A beat is a focus word.
+   What a mechanism chooses is where every OTHER word goes while that is
+   happening, which is the whole question this page is asking.
+------------------------------------------------------------------ */
+var CLAY="#d97757", RGB=[217,119,87];
+var SENT=["What","happens","when","you","heat","water"];
+var FOCUS=[
+  {w:"happens", at:1, pull:["changes","causes","occurs","makes"]},
+  {w:"when",    at:2, pull:["during","after","once","later"]},
+  {w:"heat",    at:4, pull:["thermal","warmth","temperature","hot"]},
+  {w:"water",   at:5, pull:["moisture","ice","air","salt"]}
+];
+var FILLER=("how why who something where things happened happening occurring "
+ +"different does are while before next here now humans users someone remove "
+ +"cross add cut need river food groundwater milk sugar metal coffee copper "
+ +"overheating cooling streaks regimens carvings fantasies").split(" ");
+
+var BEAT=2250, TAIL=2600;
+var CYCLE=FOCUS.length*BEAT+TAIL;
+
+/* every word in play, with a stable pseudo-random seed so each card agrees */
+var WORDS=[];
+(function build(){
+  SENT.forEach(function(w,i){ WORDS.push({t:w,kind:"sent",i:i,s:i*131}); });
+  FOCUS.forEach(function(f,fi){
+    f.pull.forEach(function(w,j){
+      WORDS.push({t:w,kind:"pull",f:fi,j:j,s:(fi*7+j)*197+11}); }); });
+  FILLER.forEach(function(w,i){ WORDS.push({t:w,kind:"fill",i:i,s:i*313+7}); });
+})();
+function rnd(s,k){ var x=Math.sin(s*12.9898+k*78.233)*43758.5453; return x-Math.floor(x); }
+function cl(v,a,b){ a=a===undefined?0:a; b=b===undefined?1:b;
+  return v<a?a:(v>b?b:v); }
+function io(v){ return v<.5?2*v*v:1-Math.pow(-2*v+2,2)/2; }
+function lerp(a,b,t){ return a+(b-a)*t; }
+
+/* ---------------- mechanisms ---------------- */
+/* Each returns {x,y,z} in 0..1 of the frame for one word at one instant.
+   `k` is which beat we are in, `f` how far through it, `done` how many
+   focus words have already locked. */
+var MECH={
+/* the whole cloud reshuffles at every beat */
+"roll":function(d,k,f,W){
+  var fo=FOCUS[Math.min(k,FOCUS.length-1)];
+  if(d.kind==="sent") return {x:.12+d.i*.152, y:.17, z:.95,
+    hot:(k<FOCUS.length&&d.i===fo.at)?1:0};
+  if(d.kind==="pull"){
+    var locked=d.f<k, live=d.f===k&&k<FOCUS.length;
+    if(locked||live){
+      var a=d.j/4*6.283+d.f, r=.105+(d.j%2)*.035;
+      var c=FOCUS[d.f], home={x:.12+c.at*.152, y:.17};
+      var tgt={x:home.x+Math.cos(a)*r*.9, y:home.y+.17+Math.sin(a)*r*.85, z:1,
+               lock:locked?1:io(cl((f-.45)/.45))};
+      if(live) return tgt;
+      return tgt;
+    }
+  }
+  /* everything else is thrown somewhere new each beat */
+  var kk=Math.min(k,FOCUS.length);
+  return {x:.07+rnd(d.s,kk)*.86, y:.42+rnd(d.s+1,kk)*.5,
+          z:.3+rnd(d.s+2,kk)*.55};
+},
+/* locked constellations hold; the undecided re-pack into what is left */
+"cryst":function(d,k,f,W){
+  var fo=FOCUS[Math.min(k,FOCUS.length-1)];
+  if(d.kind==="sent") return {x:.12+d.i*.152, y:.17, z:.95,
+    hot:(k<FOCUS.length&&d.i===fo.at)?1:0};
+  if(d.kind==="pull"){
+    var locked=d.f<k, live=d.f===k&&k<FOCUS.length;
+    if(locked||live){
+      var a=d.j/4*6.283+d.f*1.3, r=.1+(d.j%2)*.032;
+      var c=FOCUS[d.f];
+      return {x:.12+c.at*.152+Math.cos(a)*r*.9,
+              y:.17+.165+Math.sin(a)*r*.85, z:1,
+              lock:locked?1:io(cl((f-.45)/.45))};
+    }
+  }
+  /* the free band gets thinner with every word resolved, so the amount of
+     undecided space on screen IS how much of the sentence is undecided */
+  var prog=cl((k+io(cl(f*1.4)))/FOCUS.length);
+  var top=lerp(.42,.70,prog), bot=lerp(.96,.90,prog);
+  return {x:.07+rnd(d.s,0)*.86, y:lerp(top,bot,rnd(d.s+1,0)),
+          z:lerp(.3+rnd(d.s+2,0)*.55, .22, prog)};
+},
+/* nothing rearranges; the company travels, and leaves a trail */
+"magnet":function(d,k,f,W){
+  var fo=FOCUS[Math.min(k,FOCUS.length-1)];
+  if(d.kind==="sent") return {x:.12+d.i*.152, y:.17, z:.95,
+    hot:(k<FOCUS.length&&d.i===fo.at)?1:0};
+  var home={x:.07+rnd(d.s,0)*.86, y:.40+rnd(d.s+1,0)*.52,
+            z:.3+rnd(d.s+2,0)*.55};
+  if(d.kind==="pull"){
+    var locked=d.f<k, live=d.f===k&&k<FOCUS.length;
+    if(locked||live){
+      var a=d.j/4*6.283+d.f*1.3, r=.1+(d.j%2)*.032, c=FOCUS[d.f];
+      var tgt={x:.12+c.at*.152+Math.cos(a)*r*.9,
+               y:.17+.165+Math.sin(a)*r*.85, z:1};
+      var g=locked?1:io(cl((f-.12)/.62));
+      return {x:lerp(home.x,tgt.x,g), y:lerp(home.y,tgt.y,g),
+              z:lerp(home.z,tgt.z,g), lock:locked?1:cl((g-.6)/.4),
+              trail:(g>.02&&g<.995)?[home.x,home.y]:null};
+    }
+  }
+  return home;
+},
+/* the sentence sits along the floor and the company stacks onto it */
+"settle":function(d,k,f,W){
+  var fo=FOCUS[Math.min(k,FOCUS.length-1)];
+  if(d.kind==="sent") return {x:.12+d.i*.152, y:.86, z:.95,
+    hot:(k<FOCUS.length&&d.i===fo.at)?1:0};
+  if(d.kind==="pull"){
+    var locked=d.f<k, live=d.f===k&&k<FOCUS.length;
+    if(locked||live){
+      var c=FOCUS[d.f];
+      var tgt={x:.12+c.at*.152, y:.80-d.j*.062, z:1,
+               lock:locked?1:io(cl((f-.4)/.5))};
+      if(locked) return tgt;
+      var home={x:.07+rnd(d.s,0)*.86, y:.12+rnd(d.s+1,0)*.4, z:.5};
+      var g=io(cl((f-.15)/.6));
+      return {x:lerp(home.x,tgt.x,g), y:lerp(home.y,tgt.y,g),
+              z:lerp(home.z,1,g), lock:cl((g-.6)/.4)};
+    }
+  }
+  return {x:.07+rnd(d.s,0)*.86, y:.10+rnd(d.s+1,0)*.42,
+          z:.3+rnd(d.s+2,0)*.5};
+}};
+
+var CARDS=[
+ {id:"roll",  name:"Roll call", code:"M-01",
+  note:"<b>The whole cloud reshuffles on every beat.</b> Focus lands on a word, the space finds a new arrangement, the company that belongs to it here is pulled in and locked. The locked constellations accumulate across the top."},
+ {id:"cryst", name:"Crystallise", code:"M-02",
+  note:"<b>Locked words hold their place; only the undecided rearrange.</b> The free band shrinks with every word resolved, so the amount of loose space on screen is a reading of how much of the sentence is still open."},
+ {id:"magnet",name:"Magnet", code:"M-03",
+  note:"<b>Nothing rearranges. The company travels.</b> Each word's associations cross the cloud on visible lines and decelerate into orbit around it, so what caused what is drawn rather than implied."},
+ {id:"settle",name:"Settle", code:"M-04",
+  note:"<b>The sentence lies along the floor and its company stacks onto it.</b> No depth to read, no space to lose track of: by the end the sentence wears four columns of meaning."}
+];
+
+/* ---------------- render ---------------- */
+var DPR=Math.min(2,window.devicePixelRatio||1), T=0, paused=false, last=0;
+var VIEWS=[];
+var host=document.getElementById("grid");
+CARDS.forEach(function(C){
+  var card=document.createElement("div"); card.className="card";
+  var win=document.createElement("div"); win.className="win";
+  var cv=document.createElement("canvas"); win.appendChild(cv); card.appendChild(win);
+  var meta=document.createElement("div"); meta.className="meta";
+  var nm=document.createElement("span"); nm.className="name"; nm.textContent=C.name;
+  var cd=document.createElement("span"); cd.className="code"; cd.textContent=C.code;
+  meta.appendChild(nm); meta.appendChild(cd); card.appendChild(meta);
+  var nt=document.createElement("p"); nt.className="note"; nt.innerHTML=C.note;
+  card.appendChild(nt); host.appendChild(card);
+  VIEWS.push({C:C,cv:cv,x:cv.getContext("2d"),w:0,h:0,
+              pos:WORDS.map(function(){return null;})});
+});
+
+function size(){
+  VIEWS.forEach(function(v){
+    var r=v.cv.parentNode.getBoundingClientRect();
+    var w=Math.max(220,Math.round(r.width)), h=Math.max(140,Math.round(r.height));
+    if(w===v.w&&h===v.h) return;
+    v.w=w; v.h=h;
+    v.cv.width=Math.round(w*DPR); v.cv.height=Math.round(h*DPR);
+    v.x.setTransform(DPR,0,0,DPR,0,0);
+  });
+}
+addEventListener("resize",size);
+
+function draw(v,t){
+  var x=v.x, W=v.w, H=v.h, FAM=getComputedStyle(document.body).fontFamily;
+  x.clearRect(0,0,W,H);
+  x.fillStyle="#0c0b0b"; x.fillRect(0,0,W,H);
+
+  var tt=t%CYCLE;
+  var k=Math.min(FOCUS.length, Math.floor(tt/BEAT));
+  var f=k>=FOCUS.length ? 1 : (tt%BEAT)/BEAT;
+  var fn=MECH[v.C.id];
+
+  /* settle toward the mechanism's targets rather than snapping, so a beat
+     boundary is a move and not a cut */
+  var out=[];
+  for(var i=0;i<WORDS.length;i++){
+    var tg=fn(WORDS[i],k,f,WORDS);
+    var p=v.pos[i];
+    if(!p) p=v.pos[i]={x:tg.x,y:tg.y,z:tg.z};
+    var e=WORDS[i].kind==="fill"?.085:.17;
+    p.x+=(tg.x-p.x)*e; p.y+=(tg.y-p.y)*e; p.z+=(tg.z-p.z)*e;
+    out.push({d:WORDS[i],p:p,tg:tg});
+  }
+
+  /* trails first, under everything */
+  out.forEach(function(o){
+    if(!o.tg.trail) return;
+    x.strokeStyle="rgba("+RGB.join(",")+",.28)"; x.lineWidth=1;
+    x.beginPath(); x.moveTo(o.tg.trail[0]*W,o.tg.trail[1]*H);
+    x.lineTo(o.p.x*W,o.p.y*H); x.stroke();
+  });
+  /* spokes from a focus word to its locked company */
+  out.forEach(function(o){
+    var d=o.d; if(d.kind!=="pull"||!o.tg.lock) return;
+    var c=FOCUS[d.f], s=out.find(function(q){
+      return q.d.kind==="sent"&&q.d.i===c.at; });
+    if(!s) return;
+    x.strokeStyle="rgba("+RGB.join(",")+","+(.1+o.tg.lock*.3)+")";
+    x.lineWidth=1;
+    x.beginPath(); x.moveTo(s.p.x*W,s.p.y*H); x.lineTo(o.p.x*W,o.p.y*H); x.stroke();
+  });
+
+  out.sort(function(a,b){ return a.p.z-b.p.z; });
+  x.textAlign="center"; x.textBaseline="middle";
+  out.forEach(function(o){
+    var d=o.d, p=o.p, sc=.55+p.z*.75;
+    var fs=(d.kind==="sent"?15:11.5)*sc*(W/520);
+    if(fs<4) return;
+    var hot=o.tg.hot||0, lock=o.tg.lock||0;
+    x.font=(d.kind==="sent"?"600 ":"400 ")+fs.toFixed(1)+"px "+FAM;
+    /* far things soften, the way they do behind the glass in the piece */
+    var bl=Math.round(cl((.72-p.z)/.42)*1.6/.4)*.4;
+    x.filter = bl>.05 ? "blur("+bl.toFixed(1)+"px)" : "none";
+    if(d.kind==="sent")
+      x.fillStyle = hot ? "rgb("+RGB.join(",")+")" : "rgba(236,232,229,.62)";
+    else if(lock>.02)
+      x.fillStyle = "rgba("+Math.round(lerp(190,RGB[0],lock))+","
+        +Math.round(lerp(186,RGB[1],lock))+","+Math.round(lerp(182,RGB[2],lock))
+        +","+(.45+lock*.5)+")";
+    else x.fillStyle="rgba(228,224,220,"+(.1+p.z*.26)+")";
+    x.fillText(d.t,p.x*W,p.y*H);
+  });
+  x.filter="none";
+
+  /* which word is being resolved, and how far through the sentence */
+  x.textAlign="left"; x.textBaseline="alphabetic";
+  x.font="500 "+(10.5*(W/520)).toFixed(1)+"px "+FAM;
+  x.fillStyle="rgba(217,119,87,.78)";
+  x.fillText(k>=FOCUS.length ? "resolved" : "resolving “"+FOCUS[k].w+"”",
+             W*.035, H*.955);
+  var bw=W*.30, bx=W-bw-W*.035, by=H*.945;
+  x.fillStyle="rgba(255,255,255,.1)"; x.fillRect(bx,by,bw,2);
+  x.fillStyle=CLAY;
+  x.fillRect(bx,by,bw*cl((k+(k>=FOCUS.length?0:f))/FOCUS.length),2);
+}
+
+var MIN=1000/30;
+function tick(now){
+  requestAnimationFrame(tick);
+  if(!last) last=now;
+  var dt=now-last;
+  if(dt<MIN) return;
+  last=now;
+  if(!paused) T+=dt;
+  size();
+  for(var i=0;i<VIEWS.length;i++) draw(VIEWS[i],T);
+}
+size(); requestAnimationFrame(tick);
+
+var pz=document.getElementById("pz"), bn=document.getElementById("barnote");
+function pzUI(){
+  pz.dataset.p=paused?"1":"0";
+  pz.setAttribute("aria-label",paused?"Play":"Pause");
+  bn.innerHTML=paused
+    ? "held · all four stopped on the same frame"
+    : "resolving <b>“What happens when you heat water?”</b> · all four run one clock";
+}
+pz.onclick=function(){ paused=!paused; pzUI(); };
+addEventListener("keydown",function(e){
+  if(e.code==="Space"&&e.target.tagName!=="INPUT"){ e.preventDefault(); pz.click(); }
+});
+if(matchMedia("(prefers-reduced-motion: reduce)").matches) paused=true;
+pzUI();
+})();
+</script>
