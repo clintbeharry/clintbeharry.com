@@ -66,9 +66,16 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the opening read as two separate things on a page: a chat that is
    thinking, and below it a picture. They are one thing. The dots are what
    the glass is showing, so they sit on the plate that covers it. */
-.turn.bot .who{display:flex;align-items:flex-start;gap:10px;margin:0 0 4px;
-  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:30px}
-@media (max-width:760px){ .turn.bot .who{min-height:46px} }
+/* The transport sits on a line of its own, above the mark. Beside it, the
+   pause bars were read as a fourth and fifth dot however much air they were
+   given, and the row had a control, a status light and a sentence all
+   competing for the same baseline. Steering on top; what the machine is
+   doing underneath. */
+.turn.bot .who{display:flex;flex-direction:column;align-items:flex-start;
+  gap:3px;margin:0 0 4px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:54px}
+.turn.bot .wrow{display:flex;align-items:flex-start;gap:10px;width:100%}
+@media (max-width:760px){ .turn.bot .who{min-height:70px} }
 
 /* The thinking mark. Three dots is what every chat uses to say it is working,
    and it belongs to none of them. Deliberately not anyone's logo. */
@@ -106,7 +113,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    from the top of the row; a 25px control has to start 6px above that line
    to share it. Eyeballed, it sat two pixels low. */
 .tr{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;
-  margin:-6px 0 0 11px;transition:opacity .5s ease}
+  margin:0 0 0 -6px;transition:opacity .5s ease}
 .trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
   width:22px;height:22px;flex:0 0 auto;cursor:pointer;color:var(--clay);
   display:inline-flex;align-items:center;justify-content:center;
@@ -129,11 +136,13 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    mid-sentence, which is a poor way to explain anything */
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
-    var(--dimmer) 0%, var(--dimmer) 38%, #ffffff 50%, var(--dimmer) 62%, var(--dimmer) 100%);
-  background-size:260% 100%;
+    var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
+  background-size:280% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:sweep 2.8s linear infinite;transition:opacity .5s ease}
-@keyframes sweep{0%{background-position:130% 0}100%{background-position:-30% 0}}
+  animation:sweep 2.7s linear infinite;transition:opacity .5s ease}
+/* left to right, the way the sentence is read, the way the dots fire, and
+   the way the light runs along the edge of the plate below */
+@keyframes sweep{0%{background-position:-40% 0}100%{background-position:140% 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
@@ -237,59 +246,61 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      per cent open in under half the time, which reads as a cut rather than
      as two panels moving. */
   transition:transform .62s cubic-bezier(.45,.04,.25,1)}
-/* The leading edge, and the shadow it throws, are ONE thing and have to be
-   built as one. Separately they both failed: an orange gradient on the edge
-   reads as a painted stripe however it is shaded, and a shadow large enough
-   to notice reads as a vignette. What says "thin plate lying on glass" is
-   the pair, at the size a real one would be.
+/* WHERE THE DOORS MEET IS WHERE THE ANSWER GOES.
 
-   So the edge is four pixels and has four jobs in it, in order down the
-   face. One: a dark line where the plate's own underside meets the edge,
-   which is the only thing that tells you these are two surfaces and not one
-   painted band. Two and three: the edge face itself, turned away from the
-   light above and lit instead by bounce off the glass below, so it runs
-   dark at the top and warm at the bottom, the opposite way round to a
-   gradient anyone would draw by eye. Four: a hard bright line at the very
-   tip, the chamfer catching the room.
+   They used to meet in the middle of the tray while the answer was written
+   near the top of it, so the glass shut a third of a screen below the words
+   it was supposed to be shutting over, and the sentence was left hanging
+   above the seam. The split is now the caret's own line, handed over by the
+   engine as the fraction of the glass it aimed at, so opening and closing
+   happen exactly across the line the response occupies. A lid and a deeper
+   well rather than two halves, which is also closer to what it is: a panel
+   lifted off one line of a page.
 
-   The bottom door is the same plate the other way up, and its top face
-   takes the light directly, so its bright line is at the top and it throws
-   nothing: there is one light, it is above, and a plate below the opening
-   casts away from you where you would never see it. */
-.door.up{top:0}
-.door.dn{bottom:0}
-.door::before{content:"";position:absolute;left:0;right:0;height:4px}
-.door.up::before{top:calc(100% - 4px);
-  background:linear-gradient(180deg,
-    rgba(0,0,0,.62) 0 1px,
-    #8c4226 1px, #cf7049 3px,
-    #ffcba8 3px 4px)}
-.door.dn::before{bottom:calc(100% - 4px);
-  background:linear-gradient(0deg,
-    rgba(0,0,0,.42) 0 1px,
-    #7a3a20 1px, #c9683f 3px,
-    #ffd0ae 3px 4px)}
-/* And the shadow is sixteen pixels, not a share of the tray. It was a
-   percentage, which on a desktop was fifty-odd pixels of flat dark across
-   the top of the glass: at that size nothing reads as cast by a four pixel
-   plate, it reads as the glass being dirty. It is also banded rather than
-   faded, because a cast shadow has an edge and the edge is the whole of the
-   information. The darkest band sits right under the plate, where the glass
-   is closest to it. */
+   Keeping the seam high has a second use. The answer travels from the glass
+   into the thread when the tray shuts, and the shorter that journey is the
+   less there is to go wrong if the thread cannot scroll far enough to cover
+   it. */
+.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px)}
+.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px)}
+
+/* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
+   caption and the three dots.
+
+   Four pixels of chamfer, bevel and highlight was a little rise and fall of
+   its own: a thing with its own lighting model, sitting on a page that has
+   one. A single bright line with a pulse running along it says plate more
+   cheaply and says it in the page's own language, because the caption above
+   it is already a dim line of type with a white wave crossing it and the
+   three dots are already a left-to-right pulse. Same direction, same clock.
+   The edge, the words and the dots are then obviously one mechanism, which
+   is the thing the glass is for. */
+.door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
+  background:linear-gradient(90deg,
+    #9c4e2d 0%, #9c4e2d 34%, #ffd9c2 50%, #9c4e2d 66%, #9c4e2d 100%);
+  background-size:280% 100%;
+  animation:sweep 2.7s linear infinite}
+.door.up::before{top:calc(100% - 1.5px)}
+.door.dn::before{bottom:calc(100% - 1.5px)}
+@media (prefers-reduced-motion:reduce){
+  .door::before{animation:none;background:#b85834}
+}
+/* Ten pixels of shadow, and only from the upper plate: there is one light,
+   it is above, and the plate below the seam casts away from you. Banded
+   rather than faded, because a cast shadow has an edge and the edge is the
+   whole of the information. */
 .door .cast{display:none}
 .door.up .cast{display:block;position:absolute;left:0;right:0;
-  top:100%;height:16px;
+  top:100%;height:10px;
   background:linear-gradient(180deg,
-    rgba(0,0,0,.5) 0 6px,
-    rgba(0,0,0,.26) 6px 10px,
-    rgba(0,0,0,.1) 10px 13px,
-    rgba(0,0,0,0) 13px 16px)}
-/* They stop four pixels short of gone, which is the thickness of the plate:
-   retracted the whole way, the bevel is the first thing off the screen and
-   the lip of the opening loses the one edge that was lighting it. Now the
-   plate's edge stays at the lip and the glass starts under it. */
-.stage.open .door.up{transform:translateY(calc(-100% + 4px))}
-.stage.open .door.dn{transform:translateY(calc(100% - 4px))}
+    rgba(0,0,0,.44) 0 4px,
+    rgba(0,0,0,.2) 4px 7px,
+    rgba(0,0,0,0) 7px 10px)}
+/* They stop a pixel and a half short of gone, which is the stroke: retracted
+   the whole way, the lit edge is the first thing off the screen and the lip
+   of the opening loses the one line that was drawing it. */
+.stage.open .door.up{transform:translateY(calc(-100% + 1.5px))}
+.stage.open .door.dn{transform:translateY(calc(100% - 1.5px))}
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
   .stage.sweep .sheen{animation:none}

@@ -14,14 +14,22 @@ const $=id=>document.getElementById(id);
 const FONT='ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif';
 const MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace';
 const CLAY=0xd97757, GREY=0x6e6e6e, WIRE=0xa96c55;
-/* One cool hue, used for exactly one thing: a word of the QUESTION acting on
-   another word of the question. Everything else on the page is clay for
-   meaning and grey for what was already there, and the influence lines kept
-   being read as more of the same because they were clay too. They are not
-   the same: company is what a word ends up near, influence is the sentence
-   talking to itself, and a reader should never have to work out which of the
-   two a line is. */
-const ICEC="#8ec4e0";
+/* White, and moving.
+
+   A word of the QUESTION acting on another word of the question needed to be
+   told apart from company, which is clay, and from what a word already had,
+   which is grey. A cool blue did tell them apart and brought a third hue
+   onto a page that has two, which made it the loudest thing in the frame and
+   the ugliest. White was already in use for exactly this idea: the caption
+   above the glass is dim type with a white wave crossing it, and the wave
+   means the machine is working on it right now.
+
+   So the influence line is white and the white TRAVELS, from the word doing
+   the pushing to the word being pushed. The direction is the claim. A static
+   line says these two are related; a pulse leaving one word and arriving at
+   the other says which way round it goes, which is the whole of what the
+   ablation measured. */
+const PULSE=2700;
 const CLAYC="#d97757", INKC="#d4d4d4";
 
 /* ------------------------------------------------------------------ stage */
@@ -343,7 +351,8 @@ let GAP=118;
    and the camera distances now come from the stage's own proportions, so the
    same sequence fills whichever it is given. */
 let RX=400, RY=150, RZ=190;
-let CAM2=620, CAM3=900, ENDR=640;
+let CAM2=620, CAM3=900, ENDR=640, CARETF=.18;
+window.caretFrac=()=>CARETF;
 const ORBIT=.16;            /* how far the box turns while it is read */
 let COLS=1;                 /* question words per row in steps one and two */
 let ROWG=168;               /* and how far apart those rows sit */
@@ -632,7 +641,7 @@ function buildCloud(){
   nodes=recs.map((r,j)=>{
     const st=r.p2||lay[j][0];
     const n=mkNode(r.w,st.x,st.y,st.z,0);
-    n.size=r.role===0?1.46:(r.role===1?1.0:.96);
+    n.size=r.role===0?1.26:(r.role===1?.98:.94);
     n.bold=r.role===0;
     n.base3=[1,.68,.60][r.role];
     n.rec=r; r.n=n; return n;
@@ -679,6 +688,20 @@ async function sequence(){
   paused=false; if(window.pauseUI) window.pauseUI();
   NODES.length=0; EDGES.length=0; HITS.length=0; LATE=null;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
+  /* MEASURE THE STAGE FIRST.
+
+     Everything below is decided from the stage's width and height: how many
+     of the question's words fit on a line, how far back the camera stands,
+     the proportions of the volume the haystack turns. None of it had been
+     measured since page load, when the stage was still parked out of the
+     thread at its fallback size, which is desktop-shaped. So a phone was
+     being laid out as though its glass were nearly twice as wide as tall:
+     seven words on one line that ran off both edges, type sized for a
+     camera that was never going to be that close, and a volume with a
+     desktop's proportions that stood the camera off four times too far.
+     The tray is in the thread and has its height by the time this runs, so
+     ask it. */
+  resize();
   fitStage();
   /* Steps one and two seat the question's words with room around each for
      its neighbourhood. Six of those will not fit across a phone at a size
@@ -686,14 +709,25 @@ async function sequence(){
      the bubble above. The camera is then backed off to hold whatever shape
      that came out as, which is what makes it fill the stage rather than
      float small in the middle of it. */
+  /* At most two rows. The square-ish packing a phone was getting put a
+     seven word question on three lines, which is two line breaks in a
+     sentence somebody can read in one, and it made the sentence look like a
+     block of text rather than a line of words. Half the question per row is
+     the floor; more words per row also means a smaller camera scale, which
+     is the other half of the same complaint. */
   COLS = (VW/VH) >= 1.45 ? NQ
-       : Math.max(2, Math.min(NQ, Math.round(Math.sqrt(NQ*(VW/VH)*1.6))));
+       : Math.max(Math.ceil(NQ/2),
+                  Math.min(NQ, Math.round(Math.sqrt(NQ*(VW/VH)*1.6))));
   const rows = Math.ceil(NQ/COLS);
   /* the width decides how far back the camera stands, and the rows then open
      out to use whatever height that leaves, rather than huddling in a band
      across the middle of a tall stage */
   /* the neighbourhoods carry ±110 of depth, which counts the same way */
-  CAM2 = fitCam((COLS-1)/2*GAP + 95, 0, 1.08, KID_DEPTH);
+  /* and stand further off than the row strictly needs. Fitted tight, the
+     question filled the glass and its words came out half as big again as
+     any word anywhere else in the sequence, which read as emphasis nobody
+     asked for rather than as the same material at the same scale. */
+  CAM2 = fitCam((COLS-1)/2*GAP + 95, 0, 1.15, KID_DEPTH);
   /* What is left for the rows is the half-height at the NEAR face, not at the
      centre: a neighbour sitting KID_DEPTH closer projects as if the frame were
      that much smaller, and the ones that cropped were the near ones. */
@@ -717,7 +751,15 @@ async function sequence(){
        lands at the TOP of where the tray was once the tray is gone, so every
        pixel lower than this is a pixel the sentence has to travel when the
        glass hands it over. */
-    CARET=V3(-hW*(colW/VW), hH*.72, 0);
+    /* High up the glass. The seam follows this line, and so does the gap the
+       answer keeps when the tray goes, so every pixel further down is a
+       pixel of empty space left above the answer in the finished thread. */
+    const FY=.86;
+    CARET=V3(-hW*(colW/VW), hH*FY, 0);
+    /* and the same line, as a fraction of the way down the glass, for the
+       page to split the doors on. They were meeting in the middle while the
+       answer was written up here, so the tray shut below its own contents. */
+    CARETF=(1-FY)/2;
   }
   const K=buildCloud();
 
@@ -1090,57 +1132,82 @@ async function sequence(){
       return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
     LATE=()=>{
       if(CUR<0) return;
-      const P=plan[CUR], FS=11*Math.min(1.25,Math.max(.92,VW/1000));
+      const P=plan[CUR], FS=10.5*Math.min(1.25,Math.max(.92,VW/1000));
       ctx.save();
       ctx.lineCap="butt";
-      /* the rule under every word of the question */
+      /* a rule under every word of the question, so which words came from
+         the sentence and which the model fetched never needs working out */
       plan.forEach(Q=>{
         const n=nodes[Q.qj]; if(n.op<=.05) return;
         const [x,y]=to2(n.p);
-        const w=ctx.measureText?0:0;
-        ctx.globalAlpha=cl(n.op)*.5;
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1.4;
+        ctx.globalAlpha=cl(n.op)*.4;
+        ctx.strokeStyle="#ffffff"; ctx.lineWidth=1.2;
         ctx.beginPath();
-        ctx.moveTo(x-13,y+10); ctx.lineTo(x+13,y+10); ctx.stroke();
+        ctx.moveTo(x-12,y+10); ctx.lineTo(x+12,y+10); ctx.stroke();
       });
-      /* and every measured push on the one in focus */
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      const said=new Set();
+      const said=new Set(), u=(GT%PULSE)/PULSE;
       (P.infl||[]).forEach((o,m)=>{
         const S=nodes[plan[o.i].qj], T=nodes[P.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
-        const a=CLIT*(.4+o.d*.55);
+        const a=CLIT*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
            the thing it is about */
         const c0=Math.min(26,L*.2), c1=Math.min(30,L*.24);
-        ctx.globalAlpha=a;
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1+o.d*1.7;
-        ctx.setLineDash([6,5]); ctx.lineDashOffset=-GT*.021;
-        ctx.beginPath();
-        ctx.moveTo(sx+ux*c0,sy+uy*c0); ctx.lineTo(tx-ux*c1,ty-uy*c1); ctx.stroke();
-        ctx.setLineDash([]); ctx.lineDashOffset=0;
+        const ax=sx+ux*c0, ay=sy+uy*c0, bx=tx-ux*c1, by=ty-uy*c1;
+        ctx.globalAlpha=a*.8;
+        ctx.strokeStyle="#ffffff"; ctx.lineWidth=1;
+        ctx.setLineDash([5,5]); ctx.lineDashOffset=0;
+        ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+        ctx.setLineDash([]);
+        /* and the pulse, source to target. Built as a short bright piece of
+           the line with its own gradient rather than as a moving stop on a
+           gradient along the whole of it, because the stops have to stay in
+           order and at the ends of the travel they will not. */
+        const w=.16, p0=Math.max(0,u-w), p1=Math.min(1,u+w);
+        if(p1>p0){
+          const x0=ax+(bx-ax)*p0, y0=ay+(by-ay)*p0;
+          const x1=ax+(bx-ax)*p1, y1=ay+(by-ay)*p1;
+          const g=ctx.createLinearGradient(x0,y0,x1,y1);
+          g.addColorStop(0,"rgba(255,255,255,0)");
+          g.addColorStop(cl((u-p0)/(p1-p0),.02,.98),"rgba(255,255,255,1)");
+          g.addColorStop(1,"rgba(255,255,255,0)");
+          ctx.globalAlpha=Math.min(1,a*1.5); ctx.strokeStyle=g;
+          ctx.lineWidth=1.6+o.d*1.9; ctx.lineCap="round";
+          ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+          ctx.lineCap="butt";
+        }
         /* One plate per bridge word. Two of the question's words often push
            the same word in, and two identical plates stacked on each other
            read as a rendering fault rather than as agreement. */
-        if(CLIT<.75||o.d<.4||said.has(o.via)||L<120) return;
+        /* The plate fades up with its line rather than waiting for the word
+           to be fully lit. Gated on the lighting it was there for a little
+           over half of each beat, and absent for the half a reader spends
+           working out what they are looking at. */
+        if(o.d<.4||said.has(o.via)||L<120) return;
         said.add(o.via);
-        const f=.38+m*.13;
+        const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        /* along the line, unless the line is steep, in which case flat. Set
+           on a near-vertical line the plate ran bottom to top and had to be
+           read with your head on one side, which is a lot to ask of a label
+           whose job is to be read at a glance. */
         let an=Math.atan2(ty-sy,tx-sx);
         if(an>1.5708||an<-1.5708) an+=Math.PI;
+        if(Math.abs(an)>.95) an=0;
         ctx.save(); ctx.translate(mx,my); ctx.rotate(an);
         const lab="brings \u201c"+o.via+"\u201d";
-        const lw=ctx.measureText(lab).width+13, lh=FS+7;
-        ctx.globalAlpha=CLIT;
+        const lw=ctx.measureText(lab).width+12, lh=FS+6;
+        ctx.globalAlpha=Math.min(1,a*2);
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
         else ctx.rect(-lw/2,-lh/2,lw,lh);
-        ctx.fillStyle="rgba(10,12,14,.93)"; ctx.fill();
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1; ctx.globalAlpha=CLIT*.55; ctx.stroke();
-        ctx.globalAlpha=CLIT; ctx.fillStyle=ICEC; ctx.fillText(lab,0,0);
+        ctx.fillStyle="rgba(13,13,15,.93)"; ctx.fill();
+        ctx.strokeStyle="rgba(255,255,255,.34)"; ctx.lineWidth=1; ctx.stroke();
+        ctx.fillStyle="#f2efed"; ctx.fillText(lab,0,0);
         ctx.restore();
       });
       ctx.restore();

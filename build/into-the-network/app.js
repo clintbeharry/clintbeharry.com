@@ -43,18 +43,22 @@ function turn(role){
   if(role === "bot"){
     const w = document.createElement("p");
     w.className = "who";
-    const mark = document.createElement("span");
-    mark.className = "think";
-    mark.innerHTML = "<b></b><b></b><b></b>";
-    w.appendChild(mark);
     t.appendChild(w);
     /* The transport is one element handed from turn to turn, the way the
        caption is: there is only ever one sequence running, so there is only
-       ever one thing to steer. */
+       ever one thing to steer. It goes on top now, on a line of its own;
+       the mark and the caption share the line under it. */
     const tr = $("tr");
     if(tr) claim(tr, w);
+    const row = document.createElement("span");
+    row.className = "wrow";
+    w.appendChild(row);
+    const mark = document.createElement("span");
+    mark.className = "think";
+    mark.innerHTML = "<b></b><b></b><b></b>";
+    row.appendChild(mark);
     const h = $("hud");
-    if(h){ claim(h, w); h.textContent = ""; }
+    if(h){ claim(h, row); h.textContent = ""; }
   }
   log.appendChild(t); scroll();
   return t;
@@ -327,6 +331,11 @@ bleed();
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */
 function openTray(stage, turnEl){
+  /* the seam starts on the line the engine aims at, and is corrected to the
+     answer's own line once there is an answer to measure */
+  const cf = window.caretFrac ? window.caretFrac() : .07;
+  document.documentElement.style.setProperty(
+    "--split", (cf * 100).toFixed(2) + "%");
   return new Promise(r => {
     stage.classList.remove("open");
     stage.style.height = ""; stage.style.opacity = "1";
@@ -354,6 +363,35 @@ function openTray(stage, turnEl){
    here now except the doors. */
 function collapse(stage, bot){
   return new Promise(r => {
+    /* THE SEAM GOES WHERE THE ANSWER ACTUALLY IS.
+
+       It had been set from the line the engine aims its caret at, which is
+       the same line give or take the half line a cursor sits above a
+       paragraph's top edge, the nudge that lines the two cursors up, and the
+       paragraph's own lift. Give or take sixty pixels, as it turned out,
+       which is the difference between a panel closing over a sentence and a
+       panel closing under it.
+
+       Measured here instead, with the answer finished and sitting in the
+       glass, there is nothing left to be out by: the doors are open, so
+       moving where they meet costs nothing until they move. */
+    {
+      const q = stage.querySelector(".reply");
+      if(q){
+        const rb = q.getBoundingClientRect(), sb = stage.getBoundingClientRect();
+        /* the line height it is SETTLING to, not the one it has. The band
+           opens wide while the alternatives are hanging under each word and
+           eases shut over half a second once the answer is done, which is
+           exactly the half second the doors are closing in: measured live,
+           the seam aimed at a line that had already moved. */
+        const lh = (parseFloat(getComputedStyle(q).fontSize) || 15) * 2.05;
+        /* in pixels, measured, not as a share of a box whose height is set
+           in viewport units somewhere else */
+        const d = rb.top + lh * .5 - sb.top;
+        document.documentElement.style.setProperty(
+          "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
+      }
+    }
     stage.classList.remove("open");
     stage.classList.add("sweep", "rev");
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
@@ -361,8 +399,24 @@ function collapse(stage, bot){
       const p = stage.querySelector(".reply"), th = $("thread");
       const before = p ? p.getBoundingClientRect().top : 0;
       if(p && bot){
+        /* THE ANSWER DOES NOT MOVE.
+
+           It was written a little way down the glass and then dropped into
+           the thread directly under the status line, which is higher up, so
+           the moment the tray went the sentence jumped seventy pixels and
+           ended up above the seam that had just shut over it. Scroll was
+           supposed to absorb that, and does when the thread is long enough
+           to have scroll to spend; on the first answer of a session there is
+           none, so the whole of it was a jump.
+
+           Keeping the gap it was written at, as a margin, holds it exactly
+           where it was whether or not anything can scroll. The thread below
+           closes up around it instead. */
+        const gap = Math.max(0, Math.round(
+          p.getBoundingClientRect().top - stage.getBoundingClientRect().top));
         p.classList.remove("inglass");
         p.style.left = p.style.top = p.style.width = "";
+        p.style.marginTop = gap + "px";
         bot.appendChild(p);
       }
       stage.style.transition = "none";
@@ -628,6 +682,7 @@ async function writeReply(bot, G, my, at, qi){
                              + (at.y - (c.top + c.height / 2))) + "px";
     /* and the canvas stops drawing its own caret, so there are not two */
     if(window.dropCaret) window.dropCaret();
+
   } else {
     bot.appendChild(p);
     scroll();

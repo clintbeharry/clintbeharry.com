@@ -66,9 +66,16 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the opening read as two separate things on a page: a chat that is
    thinking, and below it a picture. They are one thing. The dots are what
    the glass is showing, so they sit on the plate that covers it. */
-.turn.bot .who{display:flex;align-items:flex-start;gap:10px;margin:0 0 4px;
-  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:30px}
-@media (max-width:760px){ .turn.bot .who{min-height:46px} }
+/* The transport sits on a line of its own, above the mark. Beside it, the
+   pause bars were read as a fourth and fifth dot however much air they were
+   given, and the row had a control, a status light and a sentence all
+   competing for the same baseline. Steering on top; what the machine is
+   doing underneath. */
+.turn.bot .who{display:flex;flex-direction:column;align-items:flex-start;
+  gap:3px;margin:0 0 4px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:54px}
+.turn.bot .wrow{display:flex;align-items:flex-start;gap:10px;width:100%}
+@media (max-width:760px){ .turn.bot .who{min-height:70px} }
 
 /* The thinking mark. Three dots is what every chat uses to say it is working,
    and it belongs to none of them. Deliberately not anyone's logo. */
@@ -106,7 +113,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    from the top of the row; a 25px control has to start 6px above that line
    to share it. Eyeballed, it sat two pixels low. */
 .tr{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;
-  margin:-6px 0 0 11px;transition:opacity .5s ease}
+  margin:0 0 0 -6px;transition:opacity .5s ease}
 .trb{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;
   width:22px;height:22px;flex:0 0 auto;cursor:pointer;color:var(--clay);
   display:inline-flex;align-items:center;justify-content:center;
@@ -129,11 +136,13 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    mid-sentence, which is a poor way to explain anything */
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
-    var(--dimmer) 0%, var(--dimmer) 38%, #ffffff 50%, var(--dimmer) 62%, var(--dimmer) 100%);
-  background-size:260% 100%;
+    var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
+  background-size:280% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:sweep 2.8s linear infinite;transition:opacity .5s ease}
-@keyframes sweep{0%{background-position:130% 0}100%{background-position:-30% 0}}
+  animation:sweep 2.7s linear infinite;transition:opacity .5s ease}
+/* left to right, the way the sentence is read, the way the dots fire, and
+   the way the light runs along the edge of the plate below */
+@keyframes sweep{0%{background-position:-40% 0}100%{background-position:140% 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
@@ -237,59 +246,61 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      per cent open in under half the time, which reads as a cut rather than
      as two panels moving. */
   transition:transform .62s cubic-bezier(.45,.04,.25,1)}
-/* The leading edge, and the shadow it throws, are ONE thing and have to be
-   built as one. Separately they both failed: an orange gradient on the edge
-   reads as a painted stripe however it is shaded, and a shadow large enough
-   to notice reads as a vignette. What says "thin plate lying on glass" is
-   the pair, at the size a real one would be.
+/* WHERE THE DOORS MEET IS WHERE THE ANSWER GOES.
 
-   So the edge is four pixels and has four jobs in it, in order down the
-   face. One: a dark line where the plate's own underside meets the edge,
-   which is the only thing that tells you these are two surfaces and not one
-   painted band. Two and three: the edge face itself, turned away from the
-   light above and lit instead by bounce off the glass below, so it runs
-   dark at the top and warm at the bottom, the opposite way round to a
-   gradient anyone would draw by eye. Four: a hard bright line at the very
-   tip, the chamfer catching the room.
+   They used to meet in the middle of the tray while the answer was written
+   near the top of it, so the glass shut a third of a screen below the words
+   it was supposed to be shutting over, and the sentence was left hanging
+   above the seam. The split is now the caret's own line, handed over by the
+   engine as the fraction of the glass it aimed at, so opening and closing
+   happen exactly across the line the response occupies. A lid and a deeper
+   well rather than two halves, which is also closer to what it is: a panel
+   lifted off one line of a page.
 
-   The bottom door is the same plate the other way up, and its top face
-   takes the light directly, so its bright line is at the top and it throws
-   nothing: there is one light, it is above, and a plate below the opening
-   casts away from you where you would never see it. */
-.door.up{top:0}
-.door.dn{bottom:0}
-.door::before{content:"";position:absolute;left:0;right:0;height:4px}
-.door.up::before{top:calc(100% - 4px);
-  background:linear-gradient(180deg,
-    rgba(0,0,0,.62) 0 1px,
-    #8c4226 1px, #cf7049 3px,
-    #ffcba8 3px 4px)}
-.door.dn::before{bottom:calc(100% - 4px);
-  background:linear-gradient(0deg,
-    rgba(0,0,0,.42) 0 1px,
-    #7a3a20 1px, #c9683f 3px,
-    #ffd0ae 3px 4px)}
-/* And the shadow is sixteen pixels, not a share of the tray. It was a
-   percentage, which on a desktop was fifty-odd pixels of flat dark across
-   the top of the glass: at that size nothing reads as cast by a four pixel
-   plate, it reads as the glass being dirty. It is also banded rather than
-   faded, because a cast shadow has an edge and the edge is the whole of the
-   information. The darkest band sits right under the plate, where the glass
-   is closest to it. */
+   Keeping the seam high has a second use. The answer travels from the glass
+   into the thread when the tray shuts, and the shorter that journey is the
+   less there is to go wrong if the thread cannot scroll far enough to cover
+   it. */
+.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px)}
+.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px)}
+
+/* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
+   caption and the three dots.
+
+   Four pixels of chamfer, bevel and highlight was a little rise and fall of
+   its own: a thing with its own lighting model, sitting on a page that has
+   one. A single bright line with a pulse running along it says plate more
+   cheaply and says it in the page's own language, because the caption above
+   it is already a dim line of type with a white wave crossing it and the
+   three dots are already a left-to-right pulse. Same direction, same clock.
+   The edge, the words and the dots are then obviously one mechanism, which
+   is the thing the glass is for. */
+.door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
+  background:linear-gradient(90deg,
+    #9c4e2d 0%, #9c4e2d 34%, #ffd9c2 50%, #9c4e2d 66%, #9c4e2d 100%);
+  background-size:280% 100%;
+  animation:sweep 2.7s linear infinite}
+.door.up::before{top:calc(100% - 1.5px)}
+.door.dn::before{bottom:calc(100% - 1.5px)}
+@media (prefers-reduced-motion:reduce){
+  .door::before{animation:none;background:#b85834}
+}
+/* Ten pixels of shadow, and only from the upper plate: there is one light,
+   it is above, and the plate below the seam casts away from you. Banded
+   rather than faded, because a cast shadow has an edge and the edge is the
+   whole of the information. */
 .door .cast{display:none}
 .door.up .cast{display:block;position:absolute;left:0;right:0;
-  top:100%;height:16px;
+  top:100%;height:10px;
   background:linear-gradient(180deg,
-    rgba(0,0,0,.5) 0 6px,
-    rgba(0,0,0,.26) 6px 10px,
-    rgba(0,0,0,.1) 10px 13px,
-    rgba(0,0,0,0) 13px 16px)}
-/* They stop four pixels short of gone, which is the thickness of the plate:
-   retracted the whole way, the bevel is the first thing off the screen and
-   the lip of the opening loses the one edge that was lighting it. Now the
-   plate's edge stays at the lip and the glass starts under it. */
-.stage.open .door.up{transform:translateY(calc(-100% + 4px))}
-.stage.open .door.dn{transform:translateY(calc(100% - 4px))}
+    rgba(0,0,0,.44) 0 4px,
+    rgba(0,0,0,.2) 4px 7px,
+    rgba(0,0,0,0) 7px 10px)}
+/* They stop a pixel and a half short of gone, which is the stroke: retracted
+   the whole way, the lit edge is the first thing off the screen and the lip
+   of the opening loses the one line that was drawing it. */
+.stage.open .door.up{transform:translateY(calc(-100% + 1.5px))}
+.stage.open .door.dn{transform:translateY(calc(100% - 1.5px))}
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
   .stage.sweep .sheen{animation:none}
@@ -679,14 +690,22 @@ const $=id=>document.getElementById(id);
 const FONT='ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif';
 const MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace';
 const CLAY=0xd97757, GREY=0x6e6e6e, WIRE=0xa96c55;
-/* One cool hue, used for exactly one thing: a word of the QUESTION acting on
-   another word of the question. Everything else on the page is clay for
-   meaning and grey for what was already there, and the influence lines kept
-   being read as more of the same because they were clay too. They are not
-   the same: company is what a word ends up near, influence is the sentence
-   talking to itself, and a reader should never have to work out which of the
-   two a line is. */
-const ICEC="#8ec4e0";
+/* White, and moving.
+
+   A word of the QUESTION acting on another word of the question needed to be
+   told apart from company, which is clay, and from what a word already had,
+   which is grey. A cool blue did tell them apart and brought a third hue
+   onto a page that has two, which made it the loudest thing in the frame and
+   the ugliest. White was already in use for exactly this idea: the caption
+   above the glass is dim type with a white wave crossing it, and the wave
+   means the machine is working on it right now.
+
+   So the influence line is white and the white TRAVELS, from the word doing
+   the pushing to the word being pushed. The direction is the claim. A static
+   line says these two are related; a pulse leaving one word and arriving at
+   the other says which way round it goes, which is the whole of what the
+   ablation measured. */
+const PULSE=2700;
 const CLAYC="#d97757", INKC="#d4d4d4";
 
 /* ------------------------------------------------------------------ stage */
@@ -1008,7 +1027,8 @@ let GAP=118;
    and the camera distances now come from the stage's own proportions, so the
    same sequence fills whichever it is given. */
 let RX=400, RY=150, RZ=190;
-let CAM2=620, CAM3=900, ENDR=640;
+let CAM2=620, CAM3=900, ENDR=640, CARETF=.18;
+window.caretFrac=()=>CARETF;
 const ORBIT=.16;            /* how far the box turns while it is read */
 let COLS=1;                 /* question words per row in steps one and two */
 let ROWG=168;               /* and how far apart those rows sit */
@@ -1297,7 +1317,7 @@ function buildCloud(){
   nodes=recs.map((r,j)=>{
     const st=r.p2||lay[j][0];
     const n=mkNode(r.w,st.x,st.y,st.z,0);
-    n.size=r.role===0?1.46:(r.role===1?1.0:.96);
+    n.size=r.role===0?1.26:(r.role===1?.98:.94);
     n.bold=r.role===0;
     n.base3=[1,.68,.60][r.role];
     n.rec=r; r.n=n; return n;
@@ -1344,6 +1364,20 @@ async function sequence(){
   paused=false; if(window.pauseUI) window.pauseUI();
   NODES.length=0; EDGES.length=0; HITS.length=0; LATE=null;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
+  /* MEASURE THE STAGE FIRST.
+
+     Everything below is decided from the stage's width and height: how many
+     of the question's words fit on a line, how far back the camera stands,
+     the proportions of the volume the haystack turns. None of it had been
+     measured since page load, when the stage was still parked out of the
+     thread at its fallback size, which is desktop-shaped. So a phone was
+     being laid out as though its glass were nearly twice as wide as tall:
+     seven words on one line that ran off both edges, type sized for a
+     camera that was never going to be that close, and a volume with a
+     desktop's proportions that stood the camera off four times too far.
+     The tray is in the thread and has its height by the time this runs, so
+     ask it. */
+  resize();
   fitStage();
   /* Steps one and two seat the question's words with room around each for
      its neighbourhood. Six of those will not fit across a phone at a size
@@ -1351,14 +1385,25 @@ async function sequence(){
      the bubble above. The camera is then backed off to hold whatever shape
      that came out as, which is what makes it fill the stage rather than
      float small in the middle of it. */
+  /* At most two rows. The square-ish packing a phone was getting put a
+     seven word question on three lines, which is two line breaks in a
+     sentence somebody can read in one, and it made the sentence look like a
+     block of text rather than a line of words. Half the question per row is
+     the floor; more words per row also means a smaller camera scale, which
+     is the other half of the same complaint. */
   COLS = (VW/VH) >= 1.45 ? NQ
-       : Math.max(2, Math.min(NQ, Math.round(Math.sqrt(NQ*(VW/VH)*1.6))));
+       : Math.max(Math.ceil(NQ/2),
+                  Math.min(NQ, Math.round(Math.sqrt(NQ*(VW/VH)*1.6))));
   const rows = Math.ceil(NQ/COLS);
   /* the width decides how far back the camera stands, and the rows then open
      out to use whatever height that leaves, rather than huddling in a band
      across the middle of a tall stage */
   /* the neighbourhoods carry ±110 of depth, which counts the same way */
-  CAM2 = fitCam((COLS-1)/2*GAP + 95, 0, 1.08, KID_DEPTH);
+  /* and stand further off than the row strictly needs. Fitted tight, the
+     question filled the glass and its words came out half as big again as
+     any word anywhere else in the sequence, which read as emphasis nobody
+     asked for rather than as the same material at the same scale. */
+  CAM2 = fitCam((COLS-1)/2*GAP + 95, 0, 1.15, KID_DEPTH);
   /* What is left for the rows is the half-height at the NEAR face, not at the
      centre: a neighbour sitting KID_DEPTH closer projects as if the frame were
      that much smaller, and the ones that cropped were the near ones. */
@@ -1382,7 +1427,15 @@ async function sequence(){
        lands at the TOP of where the tray was once the tray is gone, so every
        pixel lower than this is a pixel the sentence has to travel when the
        glass hands it over. */
-    CARET=V3(-hW*(colW/VW), hH*.72, 0);
+    /* High up the glass. The seam follows this line, and so does the gap the
+       answer keeps when the tray goes, so every pixel further down is a
+       pixel of empty space left above the answer in the finished thread. */
+    const FY=.86;
+    CARET=V3(-hW*(colW/VW), hH*FY, 0);
+    /* and the same line, as a fraction of the way down the glass, for the
+       page to split the doors on. They were meeting in the middle while the
+       answer was written up here, so the tray shut below its own contents. */
+    CARETF=(1-FY)/2;
   }
   const K=buildCloud();
 
@@ -1755,57 +1808,82 @@ async function sequence(){
       return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
     LATE=()=>{
       if(CUR<0) return;
-      const P=plan[CUR], FS=11*Math.min(1.25,Math.max(.92,VW/1000));
+      const P=plan[CUR], FS=10.5*Math.min(1.25,Math.max(.92,VW/1000));
       ctx.save();
       ctx.lineCap="butt";
-      /* the rule under every word of the question */
+      /* a rule under every word of the question, so which words came from
+         the sentence and which the model fetched never needs working out */
       plan.forEach(Q=>{
         const n=nodes[Q.qj]; if(n.op<=.05) return;
         const [x,y]=to2(n.p);
-        const w=ctx.measureText?0:0;
-        ctx.globalAlpha=cl(n.op)*.5;
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1.4;
+        ctx.globalAlpha=cl(n.op)*.4;
+        ctx.strokeStyle="#ffffff"; ctx.lineWidth=1.2;
         ctx.beginPath();
-        ctx.moveTo(x-13,y+10); ctx.lineTo(x+13,y+10); ctx.stroke();
+        ctx.moveTo(x-12,y+10); ctx.lineTo(x+12,y+10); ctx.stroke();
       });
-      /* and every measured push on the one in focus */
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      const said=new Set();
+      const said=new Set(), u=(GT%PULSE)/PULSE;
       (P.infl||[]).forEach((o,m)=>{
         const S=nodes[plan[o.i].qj], T=nodes[P.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
-        const a=CLIT*(.4+o.d*.55);
+        const a=CLIT*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
            the thing it is about */
         const c0=Math.min(26,L*.2), c1=Math.min(30,L*.24);
-        ctx.globalAlpha=a;
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1+o.d*1.7;
-        ctx.setLineDash([6,5]); ctx.lineDashOffset=-GT*.021;
-        ctx.beginPath();
-        ctx.moveTo(sx+ux*c0,sy+uy*c0); ctx.lineTo(tx-ux*c1,ty-uy*c1); ctx.stroke();
-        ctx.setLineDash([]); ctx.lineDashOffset=0;
+        const ax=sx+ux*c0, ay=sy+uy*c0, bx=tx-ux*c1, by=ty-uy*c1;
+        ctx.globalAlpha=a*.8;
+        ctx.strokeStyle="#ffffff"; ctx.lineWidth=1;
+        ctx.setLineDash([5,5]); ctx.lineDashOffset=0;
+        ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+        ctx.setLineDash([]);
+        /* and the pulse, source to target. Built as a short bright piece of
+           the line with its own gradient rather than as a moving stop on a
+           gradient along the whole of it, because the stops have to stay in
+           order and at the ends of the travel they will not. */
+        const w=.16, p0=Math.max(0,u-w), p1=Math.min(1,u+w);
+        if(p1>p0){
+          const x0=ax+(bx-ax)*p0, y0=ay+(by-ay)*p0;
+          const x1=ax+(bx-ax)*p1, y1=ay+(by-ay)*p1;
+          const g=ctx.createLinearGradient(x0,y0,x1,y1);
+          g.addColorStop(0,"rgba(255,255,255,0)");
+          g.addColorStop(cl((u-p0)/(p1-p0),.02,.98),"rgba(255,255,255,1)");
+          g.addColorStop(1,"rgba(255,255,255,0)");
+          ctx.globalAlpha=Math.min(1,a*1.5); ctx.strokeStyle=g;
+          ctx.lineWidth=1.6+o.d*1.9; ctx.lineCap="round";
+          ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+          ctx.lineCap="butt";
+        }
         /* One plate per bridge word. Two of the question's words often push
            the same word in, and two identical plates stacked on each other
            read as a rendering fault rather than as agreement. */
-        if(CLIT<.75||o.d<.4||said.has(o.via)||L<120) return;
+        /* The plate fades up with its line rather than waiting for the word
+           to be fully lit. Gated on the lighting it was there for a little
+           over half of each beat, and absent for the half a reader spends
+           working out what they are looking at. */
+        if(o.d<.4||said.has(o.via)||L<120) return;
         said.add(o.via);
-        const f=.38+m*.13;
+        const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        /* along the line, unless the line is steep, in which case flat. Set
+           on a near-vertical line the plate ran bottom to top and had to be
+           read with your head on one side, which is a lot to ask of a label
+           whose job is to be read at a glance. */
         let an=Math.atan2(ty-sy,tx-sx);
         if(an>1.5708||an<-1.5708) an+=Math.PI;
+        if(Math.abs(an)>.95) an=0;
         ctx.save(); ctx.translate(mx,my); ctx.rotate(an);
         const lab="brings \u201c"+o.via+"\u201d";
-        const lw=ctx.measureText(lab).width+13, lh=FS+7;
-        ctx.globalAlpha=CLIT;
+        const lw=ctx.measureText(lab).width+12, lh=FS+6;
+        ctx.globalAlpha=Math.min(1,a*2);
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
         else ctx.rect(-lw/2,-lh/2,lw,lh);
-        ctx.fillStyle="rgba(10,12,14,.93)"; ctx.fill();
-        ctx.strokeStyle=ICEC; ctx.lineWidth=1; ctx.globalAlpha=CLIT*.55; ctx.stroke();
-        ctx.globalAlpha=CLIT; ctx.fillStyle=ICEC; ctx.fillText(lab,0,0);
+        ctx.fillStyle="rgba(13,13,15,.93)"; ctx.fill();
+        ctx.strokeStyle="rgba(255,255,255,.34)"; ctx.lineWidth=1; ctx.stroke();
+        ctx.fillStyle="#f2efed"; ctx.fillText(lab,0,0);
         ctx.restore();
       });
       ctx.restore();
@@ -2193,18 +2271,22 @@ function turn(role){
   if(role === "bot"){
     const w = document.createElement("p");
     w.className = "who";
-    const mark = document.createElement("span");
-    mark.className = "think";
-    mark.innerHTML = "<b></b><b></b><b></b>";
-    w.appendChild(mark);
     t.appendChild(w);
     /* The transport is one element handed from turn to turn, the way the
        caption is: there is only ever one sequence running, so there is only
-       ever one thing to steer. */
+       ever one thing to steer. It goes on top now, on a line of its own;
+       the mark and the caption share the line under it. */
     const tr = $("tr");
     if(tr) claim(tr, w);
+    const row = document.createElement("span");
+    row.className = "wrow";
+    w.appendChild(row);
+    const mark = document.createElement("span");
+    mark.className = "think";
+    mark.innerHTML = "<b></b><b></b><b></b>";
+    row.appendChild(mark);
     const h = $("hud");
-    if(h){ claim(h, w); h.textContent = ""; }
+    if(h){ claim(h, row); h.textContent = ""; }
   }
   log.appendChild(t); scroll();
   return t;
@@ -2477,6 +2559,11 @@ bleed();
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */
 function openTray(stage, turnEl){
+  /* the seam starts on the line the engine aims at, and is corrected to the
+     answer's own line once there is an answer to measure */
+  const cf = window.caretFrac ? window.caretFrac() : .07;
+  document.documentElement.style.setProperty(
+    "--split", (cf * 100).toFixed(2) + "%");
   return new Promise(r => {
     stage.classList.remove("open");
     stage.style.height = ""; stage.style.opacity = "1";
@@ -2504,6 +2591,35 @@ function openTray(stage, turnEl){
    here now except the doors. */
 function collapse(stage, bot){
   return new Promise(r => {
+    /* THE SEAM GOES WHERE THE ANSWER ACTUALLY IS.
+
+       It had been set from the line the engine aims its caret at, which is
+       the same line give or take the half line a cursor sits above a
+       paragraph's top edge, the nudge that lines the two cursors up, and the
+       paragraph's own lift. Give or take sixty pixels, as it turned out,
+       which is the difference between a panel closing over a sentence and a
+       panel closing under it.
+
+       Measured here instead, with the answer finished and sitting in the
+       glass, there is nothing left to be out by: the doors are open, so
+       moving where they meet costs nothing until they move. */
+    {
+      const q = stage.querySelector(".reply");
+      if(q){
+        const rb = q.getBoundingClientRect(), sb = stage.getBoundingClientRect();
+        /* the line height it is SETTLING to, not the one it has. The band
+           opens wide while the alternatives are hanging under each word and
+           eases shut over half a second once the answer is done, which is
+           exactly the half second the doors are closing in: measured live,
+           the seam aimed at a line that had already moved. */
+        const lh = (parseFloat(getComputedStyle(q).fontSize) || 15) * 2.05;
+        /* in pixels, measured, not as a share of a box whose height is set
+           in viewport units somewhere else */
+        const d = rb.top + lh * .5 - sb.top;
+        document.documentElement.style.setProperty(
+          "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
+      }
+    }
     stage.classList.remove("open");
     stage.classList.add("sweep", "rev");
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
@@ -2511,8 +2627,24 @@ function collapse(stage, bot){
       const p = stage.querySelector(".reply"), th = $("thread");
       const before = p ? p.getBoundingClientRect().top : 0;
       if(p && bot){
+        /* THE ANSWER DOES NOT MOVE.
+
+           It was written a little way down the glass and then dropped into
+           the thread directly under the status line, which is higher up, so
+           the moment the tray went the sentence jumped seventy pixels and
+           ended up above the seam that had just shut over it. Scroll was
+           supposed to absorb that, and does when the thread is long enough
+           to have scroll to spend; on the first answer of a session there is
+           none, so the whole of it was a jump.
+
+           Keeping the gap it was written at, as a margin, holds it exactly
+           where it was whether or not anything can scroll. The thread below
+           closes up around it instead. */
+        const gap = Math.max(0, Math.round(
+          p.getBoundingClientRect().top - stage.getBoundingClientRect().top));
         p.classList.remove("inglass");
         p.style.left = p.style.top = p.style.width = "";
+        p.style.marginTop = gap + "px";
         bot.appendChild(p);
       }
       stage.style.transition = "none";
@@ -2778,6 +2910,7 @@ async function writeReply(bot, G, my, at, qi){
                              + (at.y - (c.top + c.height / 2))) + "px";
     /* and the canvas stops drawing its own caret, so there are not two */
     if(window.dropCaret) window.dropCaret();
+
   } else {
     bot.appendChild(p);
     scroll();
