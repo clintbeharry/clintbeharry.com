@@ -14,6 +14,14 @@ const $=id=>document.getElementById(id);
 const FONT='ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif';
 const MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace';
 const CLAY=0xd97757, GREY=0x6e6e6e, WIRE=0xa96c55;
+/* One cool hue, used for exactly one thing: a word of the QUESTION acting on
+   another word of the question. Everything else on the page is clay for
+   meaning and grey for what was already there, and the influence lines kept
+   being read as more of the same because they were clay too. They are not
+   the same: company is what a word ends up near, influence is the sentence
+   talking to itself, and a reader should never have to work out which of the
+   two a line is. */
+const ICEC="#8ec4e0";
 const CLAYC="#d97757", INKC="#d4d4d4";
 
 /* ------------------------------------------------------------------ stage */
@@ -409,7 +417,7 @@ function hud(main){
 }
 
 /* =================================================================== build */
-let recs, nodes, lay, cube, cubeHome, pins, stubs, words, kids, concepts, vis;
+let recs, nodes, lay, words, kids, concepts;
 function buildCloud(){
   /* A hundred and thirty words at a legible size do not fit a phone. Type
      that shrinks to fit is not a fix, it is the same problem written smaller,
@@ -771,73 +779,36 @@ async function sequence(){
   await sleep(900); if(me!==run) throw ABORT;
 
   /* ---------- into the box ---------- */
-  hud("960 dimensions, projected down to 3");
-  /* the rest of the structure, built now and revealed by the move */
-  const live=recs.map((r,j)=>j);
-  for(let k=0;k<K;k++){
-    const inK=live.filter(j=>recs[j].vis[k]);
-    const made=new Set();
+  /* The near-neighbour web, built now and brought up by the haystack. */
+  {
+    const live=recs.map((r,j)=>j), made=new Set();
     const join=(i,j,w)=>{
       const key=Math.min(i,j)+":"+Math.max(i,j);
       if(made.has(key)) return; made.add(key);
-      const e=mkEdge(nodes[i],nodes[j],GREY,0,w); e.layer=k;
-      e.rad=(lay[i][k].length()+lay[j][k].length())*.5;
+      const e=mkEdge(nodes[i],nodes[j],GREY,0,w); e.layer=0;
     };
-    inK.forEach(i=>{
-      inK.map(j=>j===i?null:{j,d:lay[i][k].distanceTo(lay[j][k])}).filter(Boolean)
-        /* nearer neighbours bind harder, and now look it */
+    live.forEach(i=>{
+      live.map(j=>j===i?null:{j,d:lay[i][0].distanceTo(lay[j][0])}).filter(Boolean)
         .sort((p,q)=>p.d-q.d).slice(0,4).forEach((o,k)=>join(i,o.j,.62-k*.11));
     });
-    for(let n=0;n<Math.round(inK.length*.3);n++){
-      const i=inK[(Math.random()*inK.length)|0];
-      const far=inK.filter(j=>j!==i&&lay[i][k].distanceTo(lay[j][k])>RX*.55);
-      if(far.length) join(i,far[(Math.random()*far.length)|0],.16);
-    }
   }
-  /* contact with the wall: one stub per outer word, landing on a face */
-  stubs=[];
-  recs.map((r,j)=>({j,d:lay[j][0].length()})).filter(o=>recs[o.j].role>0)
-    .sort((a,b)=>b.d-a.d).slice(0,46).forEach(o=>{
-      const pin=mkNode("",0,0,0,0); pin.base3=0; pin.dr=0;
-      lay.push(lay[o.j].map(v=>faceHit(v,[RX,RY,RZ])));
-      nodes.push(pin); recs.push({role:3,vis:recs[o.j].vis,n:pin});
-      const e=mkEdge(nodes[o.j],pin,GREY,0,.4); e.stub=1; e.ph=Math.random(); e.own=o.j;
-      stubs.push(e); HITS.push({n:pin,e});
-    });
-  cube=[];
-  for(const sx of[-1,1])for(const sy of[-1,1])for(const sz of[-1,1]){
-    const n=mkNode("",sx*RX,sy*RY,sz*RZ,0); n.base3=0; cube.push(n);
-  }
-  [[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]]
-    .forEach(([a,b])=>{const e=mkEdge(cube[a],cube[b],WIRE,0,.22); e.frame=1;});
-  cubeHome=cube.map(n=>n.h.clone());
-  /* pins and cube start where the first layout puts them */
-  nodes.forEach((n,j)=>{ if(recs[j].role===3) n.h.copy(lay[j][0]); });
+  /* There is no box any more, and no step for one.
 
-  const from=nodes.map((n,j)=>recs[j].role===3?lay[j][0].clone()
-              :(recs[j].p2?recs[j].p2.clone():lay[j][0].clone()));
-  const op0=nodes.map(n=>n.op);
-  await clock(1700,(_,el)=>{
-    const k=io(seg(el,0,1500));
-    CAMR=lerp(CAM2,CAM3,k); CAMA=lerp(0,ORBIT,k); CAMB=lerp(0,30,k);
-    nodes.forEach((n,j)=>{
-      const r=recs[j];
-      n.h.lerpVectors(from[j],lay[j][0],k);
-      if(r.role===3) return;
-      n.op=lerp(op0[j],r.vis[0]?n.base3:0,k);
-      n.dr=0;
-      if(r.role===1) n.size=lerp(n.size,1.0,k);
-      if(r.role===0) n.warm=1;
-    });
-    EDGES.forEach(e=>{ if(e.frame) e.op=k*.62;
-                       else if(!e.layer&&e.layer!==0) e.op=(1-k)*(e.op||0); });
-  });
-  if(me!==run) throw ABORT;
-  /* The neighbourhood lines step two drew are NOT thrown away here. They were
-     being switched off so the cloud could start clean, which made the fold
-     into the cloud a scene change. They are the same words and the same
-     relations; the volume is simply a better seat for them. So they dim and
-     stay, and each one lights again when its word comes round. */
+     Between the embedding and the haystack there used to be a beat of its
+     own: a wireframe cube drawn around the cloud, forty-six stubs reaching
+     out to land on its faces, and the camera pulling back to take it all in,
+     under the caption "960 dimensions, projected down to 3". It was the
+     best-looking thing in the sequence and it said nothing. The box is not
+     in the model. The faces are not boundaries of anything. The stubs touch
+     a wall that does not exist. It was a frame drawn around a picture to
+     announce that the picture was a picture.
+
+     Worse, it cost the handover. The words left their neighbourhoods, flew
+     into a box, sat in it for a beat, and only then began the step that the
+     neighbourhoods were the whole point of. Now the embedding runs straight
+     into the haystack: the same words the sentence just looked up fold into
+     the volume and the first needle comes round, in one move, with the
+     neighbourhood lines from step two still attached. */
   recs.forEach(r=>{ if(r.e2) r.e2.op=.07; });
 
   /* ---------- 3 · needles in the haystack ----------
@@ -907,13 +878,22 @@ async function sequence(){
     }
     const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SP={k:1};
-    const place=(A,B)=>{
+    let OUT=null;
+    /* where every word is standing as this step begins, which is its seat in
+       the sentence with its neighbourhood around it. The fold into the volume
+       is run from here rather than from a box the words were parked in. */
+    const seat0=nodes.map(n=>n.h.clone());
+    const place=(A,B,mix)=>{
       const ca=Math.cos(A), sa=Math.sin(A), cb=Math.cos(B), sb=Math.sin(B);
       for(let j=0;j<nodes.length;j++){
         const p=HSN[j];
-        const x=(p.x-SH.x)*SP.k, y0=(p.y-SH.y)*SP.k, zz=(p.z-SH.z)*SP.k;
+        const g=SP.k*(1+(OUT?OUT[j]*.3:0));
+        const x=(p.x-SH.x)*g, y0=(p.y-SH.y)*g, zz=(p.z-SH.z)*g;
         const xr=x*ca-zz*sa, z0=x*sa+zz*ca;
-        nodes[j].h.set(xr*HX,(y0*cb-z0*sb)*HY,(y0*sb+z0*cb)*HZ);
+        const tx=xr*HX, ty=(y0*cb-z0*sb)*HY, tz=(y0*sb+z0*cb)*HZ;
+        const f=seat0[j];
+        if(mix===undefined||mix>=1||!f){ nodes[j].h.set(tx,ty,tz); continue; }
+        nodes[j].h.set(lerp(f.x,tx,mix),lerp(f.y,ty,mix),lerp(f.z,tz,mix));
       }
     };
 
@@ -965,6 +945,14 @@ async function sequence(){
          attention is causal, so there is nothing before it to be influenced
          by, and for the same reason every word LATER in the sentence reads
          zero against every word before it. */
+      /* every other word of the question that measurably moves this one, not
+         just the strongest. "cold" in the fridge question is pushed by five
+         of the six words before it, and showing one of them made the step
+         look like a chain when it is a pile-up. */
+      P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1)
+        .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3]}))
+        .filter(o=>o.i>=0&&o.i!==i)
+        .sort((a,b)=>b.d-a.d).slice(0,3);
       const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3)
                            .sort((a,b)=>b[3]-a[3])[0];
       if(pl){
@@ -1016,31 +1004,148 @@ async function sequence(){
 
     /* light the haystack the same way every frame: the needle hot, its own
        people warm, everything else present but out of the way */
-    function light(i,lit,arrive){
-      const P=plan[i];
+    /* WHO IS IN THE VOLUME CHANGES EVERY BEAT.
+
+       The first version kept all hundred and thirty words up for the whole
+       step and turned them, which made it look like one fixed network being
+       inspected from six angles. It is not one network. The company a word
+       keeps is that word's own pool, measured against that word; the pool
+       for "water" and the pool for "when" share almost nothing. So each beat
+       the volume is rebuilt: the needles stay, the word in focus brings its
+       whole neighbourhood and everything this sentence adds to it, and the
+       rest of the haystack is a different sample each time. Words that are
+       not in the new one push outward and fade; words that are push inward
+       from outside and arrive. A network forms and breaks, six times.
+
+       The sample is honest about what it is. These are real recorded
+       neighbours of the question's other words, and a neighbourhood has far
+       more of them than a screen can hold, so which ones are shown is a
+       choice either way. Choosing differently each beat says so. */
+    OUT=nodes.map(()=>0);
+    const OUTt=nodes.map(()=>0), OUT0=nodes.map(()=>0);
+    function census(i){
+      const P=plan[i], live=new Set([P.qj]);
+      plan.forEach(Q=>live.add(Q.qj));
+      P.near.forEach(r=>live.add(recs.indexOf(r)));
+      P.adds.forEach(o=>live.add(o.j));
+      for(let j=0;j<nodes.length;j++){
+        const r=recs[j];
+        OUT0[j]=OUT[j];
+        if(r.role===4){ OUTt[j]=0; continue; }
+        /* two in five of the rest stay as haystack, a different two in five
+           each beat, and the others leave. Showing them at a fraction of the
+           way out instead left them at a tenth of an opacity, which is not a
+           haystack, it is a smudge. In or gone. */
+        OUTt[j]=live.has(j)?0:(((j*7+i*131)%5)<2?0:1);
+      }
+    }
+    function light(i,lit,arrive,prog){
+      const P=plan[i], pg=prog===undefined?1:prog;
       for(let j=0;j<nodes.length;j++){
         const r=recs[j], n=nodes[j];
-        if(r.role===3||r.role===4){ n.op=0; continue; }
+        OUT[j]=lerp(OUT0[j],OUTt[j],pg);
+        if(r.role===4){ n.op=0; continue; }
         const mine=(r.role===0&&j===P.qj);
-        let o=base3[j]*(done.has(j)?.36:.26);
+        const here=1-cl(OUT[j]/.34);
+        let o=base3[j]*(done.has(j)?.34:.24)*here;
         if(r.role===0) o=mine?1:.55;
         n.op=o; n.dr=r.role===0?0:.2; n.am=5;
+        if(r.e2) r.e2.op=0;
         if(r.role===0) n.warm=mine?1:.35;
         else if(n.warm!==undefined) n.warm=0;
         n.size=sizes[j]*(mine?1+.22*lit:1);
       }
       P.near.forEach(r=>{ const n=r.n;
-        n.op=Math.max(n.op,(.2+r.rel*.5)*(.3+lit*.7)); n.warm=0;
-        if(r.e2) r.e2.op=.07+lit*.4; });
+        n.op=Math.max(n.op,(.22+r.rel*.52)*(.3+lit*.7)); n.warm=0;
+        if(r.e2) r.e2.op=.06+lit*.44; });
+      /* every other beat's reach lines go quiet. They were set once, when
+         that word was in focus, and never set again, so by the last beat six
+         words were all still throwing bright orange lines at company nobody
+         was looking at any more. A past beat keeps a trace; a future one
+         shows nothing yet. */
+      plan.forEach((Q,qi)=>{ if(qi===i) return;
+        Q.adds.forEach(o=>{ o.trail.op=0; o.reach.op=qi<i?.06:0; }); });
       P.adds.forEach(o=>{ const n=nodes[o.j];
         n.op=Math.max(n.op,.25+arrive*.72);
         n.warm=arrive; n.size=sizes[o.j]*(1+.12*arrive);
         o.trail.op=Math.min(arrive,1-arrive)*1.7;
         o.reach.op=lit*(.25+arrive*.6);
         nodes[o.j].dr=0; });
-      if(P.bridge) P.bridge.op=lit*.9;
+      if(P.bridge) P.bridge.op=0;      /* drawn on the overlay instead */
       done.add(P.qj); P.adds.forEach(o=>done.add(o.j));
     }
+
+    /* THE SENTENCE TALKING TO ITSELF, drawn over the top.
+
+       GL lines are one pixel and cannot be dashed, which is why the
+       influence used to be another clay line among the clay lines and read
+       as more company. It is drawn on the label canvas instead: dashed,
+       thicker, in the one cool colour on the page, and labelled with the
+       word it is responsible for. The question's own words carry a short
+       rule in the same colour the whole way through, so at any moment it
+       takes no working out which of the words in the volume came from the
+       sentence and which the model fetched. */
+    let CUR=-1, CLIT=0;
+    const to2=v=>{ const q=v.clone().project(cam);
+      return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
+    LATE=()=>{
+      if(CUR<0) return;
+      const P=plan[CUR], FS=11*Math.min(1.25,Math.max(.92,VW/1000));
+      ctx.save();
+      ctx.lineCap="butt";
+      /* the rule under every word of the question */
+      plan.forEach(Q=>{
+        const n=nodes[Q.qj]; if(n.op<=.05) return;
+        const [x,y]=to2(n.p);
+        const w=ctx.measureText?0:0;
+        ctx.globalAlpha=cl(n.op)*.5;
+        ctx.strokeStyle=ICEC; ctx.lineWidth=1.4;
+        ctx.beginPath();
+        ctx.moveTo(x-13,y+10); ctx.lineTo(x+13,y+10); ctx.stroke();
+      });
+      /* and every measured push on the one in focus */
+      ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      const said=new Set();
+      (P.infl||[]).forEach((o,m)=>{
+        const S=nodes[plan[o.i].qj], T=nodes[P.qj];
+        const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
+        const a=CLIT*(.4+o.d*.55);
+        if(a<=.02) return;
+        const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
+        /* short of both words, so the line never runs through the label of
+           the thing it is about */
+        const c0=Math.min(26,L*.2), c1=Math.min(30,L*.24);
+        ctx.globalAlpha=a;
+        ctx.strokeStyle=ICEC; ctx.lineWidth=1+o.d*1.7;
+        ctx.setLineDash([6,5]); ctx.lineDashOffset=-GT*.021;
+        ctx.beginPath();
+        ctx.moveTo(sx+ux*c0,sy+uy*c0); ctx.lineTo(tx-ux*c1,ty-uy*c1); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineDashOffset=0;
+        /* One plate per bridge word. Two of the question's words often push
+           the same word in, and two identical plates stacked on each other
+           read as a rendering fault rather than as agreement. */
+        if(CLIT<.75||o.d<.4||said.has(o.via)||L<120) return;
+        said.add(o.via);
+        const f=.38+m*.13;
+        const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        let an=Math.atan2(ty-sy,tx-sx);
+        if(an>1.5708||an<-1.5708) an+=Math.PI;
+        ctx.save(); ctx.translate(mx,my); ctx.rotate(an);
+        const lab="brings \u201c"+o.via+"\u201d";
+        const lw=ctx.measureText(lab).width+13, lh=FS+7;
+        ctx.globalAlpha=CLIT;
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
+        else ctx.rect(-lw/2,-lh/2,lw,lh);
+        ctx.fillStyle="rgba(10,12,14,.93)"; ctx.fill();
+        ctx.strokeStyle=ICEC; ctx.lineWidth=1; ctx.globalAlpha=CLIT*.55; ctx.stroke();
+        ctx.globalAlpha=CLIT; ctx.fillStyle=ICEC; ctx.fillText(lab,0,0);
+        ctx.restore();
+      });
+      ctx.restore();
+      ctx.globalAlpha=1;
+    };
 
     /* the lead in: the box goes, the volume turns to the first needle */
     const HVv=G.heads&&G.heads.views?G.heads.views[G.heads.shown||0]:null;
@@ -1048,7 +1153,7 @@ async function sequence(){
       ? "laid out along layer "+HVv.l+", head "+HVv.h+" \u00b7 three of "
         +"the sixty-four directions that head reads with"
       : "the space the words are held in, with the question in it");
-    const fr0=EDGES.filter(e=>e.frame), st0=EDGES.filter(e=>e.stub);
+    const op00=nodes.map(n=>n.op), sz00=nodes.map(n=>n.size);
     /* The camera stops moving, because from here the VOLUME moves. It was
        still carrying the orbit and the bob the cloud step set up, and the aim
        below solves for a camera sitting square on the z axis looking at the
@@ -1060,33 +1165,41 @@ async function sequence(){
        either side. */
     const camH=fitCam(HX,HY,1.04,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
     await clock(1600,(_,el)=>{
+      /* the fold and the first turn are one move: the words leave their
+         seats, the volume forms around them and it is already turning to
+         bring the first needle to the front by the time they land */
       const t=io(seg(el,0,1450));
       curA=lerp(0,AIM[0][0],t); curB=lerp(0,AIM[0][1],t);
       CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
       CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
-      place(curA,curB);
-      fr0.forEach(e=>e.op=.62*(1-t)); st0.forEach(e=>e.op*=.9);
-      /* the near-neighbour web only. The long reaches across the box were
-         drawn to show the cloud had a far side; here they cut straight
-         through the word being read. */
+      place(curA,curB,io(seg(el,0,1250)));
       EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.13:0; });
       nodes.forEach((n,j)=>{ const r=recs[j];
-        if(r.role===3||r.role===4){ n.op=0; return; }
-        n.op=base3[j]*(r.role===0?lerp(1,.55,t):lerp(1,.26,t));
-        n.dr=r.role===0?0:.2*t; });
+        if(r.role===4){ n.op=0; return; }
+        n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
+        n.size=sz00[j]; n.dr=r.role===0?0:.2*t; });
+      recs.forEach(r=>{ if(r.e2) r.e2.op=lerp(r.e2.op,.07,t); });
       HITS.length=0;
     });
     if(me!==run) throw ABORT;
 
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
+      census(i);
+      if(!i) light(i,0,0,1);
       if(i){
         const fA=curA, fB=curB;
         await clock(TURN,(_,el)=>{
           const t=io(cl(el/TURN));
           curA=lerp(fA,AIM[i][0],t); curB=lerp(fB,AIM[i][1],t);
+          CUR=i; CLIT=0;
+          /* the old network breaks and the new one forms DURING the turn, so
+             the rotation is what rebuilds the volume rather than something
+             that happens to it */
+          CLIT=io(t)*.5;
+          light(i,0,0,io(cl(el/(TURN*.86))));
           place(curA,curB);
-          light(i,0,0);
+          EDGES.forEach(e=>{ if(e.layer===0) e.op=0; });
         });
         if(me!==run) throw ABORT;
       }
@@ -1100,8 +1213,10 @@ async function sequence(){
         const lit=io(cl(el/420)), arrive=io(cl((el-280)/1050));
         P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));
         curA=AIM[i][0]+cl(el/WORK)*DRIFTA;
+        CUR=i; CLIT=.42+lit*.58;
+        light(i,lit,arrive,1);
         place(curA,curB);
-        light(i,lit,arrive);
+        EDGES.forEach(e=>{ if(e.layer===0) e.op=0; });
       });
       if(me!==run) throw ABORT;
     }
@@ -1148,6 +1263,7 @@ async function sequence(){
     });
     if(me!==run) throw ABORT;
     nodes.forEach((n,j)=>{ if(!keep.has(j)) n.op=0; });
+    LATE=null;
   }
 
   /* ---------- 4 · compressed into the cursor ---------- */
