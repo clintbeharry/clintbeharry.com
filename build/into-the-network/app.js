@@ -71,9 +71,17 @@ const who = (t, s) => { const h = t.querySelector("#hud"); if(h) h.textContent =
 /* The two single elements, handed from turn to turn. What they leave behind
    is a copy, so scrolling back still shows what was asked. */
 function claim(el, host){
+  if(el.parentNode === host && el.parentNode.id !== "park") return;
   if(el.parentNode && el.parentNode.id !== "park"){
     const still = el.cloneNode(true);
+    /* every id, not just the one on top. The transport is a span with three
+       buttons inside it, and a copy left behind kept #prev, #pause and #next
+       on its own dead children: from then on getElementById returned whichever
+       came first in the document, which was the copy, and the controls stopped
+       responding while looking perfectly normal. Handing a turn back its own
+       transport made a second copy every time. */
     still.removeAttribute("id");
+    still.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
     if(el.id === "stage") still.remove(); else el.parentNode.insertBefore(still, el);
   }
   host.appendChild(el);
@@ -212,6 +220,40 @@ async function ask(text){
 
   if(my !== token) return;
   last = G;
+  bt.dataset.qi = qi;
+  await runInto(bt, G, qi, my);
+}
+
+/* ONE TURN, RUN AGAIN.
+
+   Stepping back out of a finished answer used to ask the question over, and
+   asking the question makes a turn: a second question bubble, a second
+   caption, a second tray, with the first answer still sitting above them.
+   Press it twice and there were three. The sequence is a thing that happens
+   to ONE message, so running it again happens to that same message: the
+   answer and its controls come off, the caption comes back, and the tray
+   opens in the place it opened the first time.
+
+   `at` is where the engine leaves its cursor, and everything after it is the
+   page's half of the sequence, so it lives here rather than in ask(), where
+   only the first run could reach it. */
+async function runInto(bt, G, qi, my){
+  /* A turn remembers the question it answered. Step back and Replay sit
+     under every message in the thread, not just the last one, and they were
+     both reaching for the newest run: scrolling up and pressing Replay on an
+     earlier answer replayed a different question underneath it. */
+  bt.__G = G; bt.dataset.qi = qi;
+  /* ONE CLOCK FOR THE THREE PULSES.
+
+     The caption, the lit edge of the plate and the three dots all run the
+     same 2.7 second wave in the same direction, but a CSS animation starts
+     when its element is attached, and these three are attached a frame or so
+     apart every time a turn begins. Same speed, different phase, which is
+     three waves rather than one. A negative delay starts an animation part
+     way through, so handing all three the same offset into the same period,
+     measured once here, puts them on the same beat. */
+  document.documentElement.style.setProperty(
+    "--phase", "-" + (performance.now() % 2700).toFixed(0) + "ms");
   const st = $("stage");
   st.style.height = ""; st.style.opacity = "";
   claim(st, bt);
@@ -243,6 +285,33 @@ async function ask(text){
   inspector(bt.querySelector(".reply"));
   if(qi >= 0) loadBranches(qi);
   scroll();
+}
+
+/* Re-run the turn that last answered, optionally stopping on a step. Used by
+   Step back under the message and by the transport once the engine has
+   finished and handed its cursor to the page: by then there is no sequence
+   left to rewind, so the page starts one. */
+function rerun(stepTo, turnEl){
+  const bt = turnEl || answering;
+  const G = (bt && bt.__G) || last;
+  if(!bt || !G) return false;
+  const my = ++token;
+  if(window.stopRun) window.stopRun();
+  const qi = bt.dataset.qi === undefined ? -1 : +bt.dataset.qi;
+  /* everything the finished state put there comes off again */
+  bt.querySelectorAll(".reply, .acts, .branches").forEach(n => n.remove());
+  bt.classList.remove("spoken", "working");
+  const w = bt.querySelector(".who");
+  if(w){
+    const tr = $("tr"), h = $("hud");
+    if(tr) claim(tr, w);
+    let row = w.querySelector(".wrow");
+    if(!row){ row = document.createElement("span"); row.className = "wrow"; w.appendChild(row); }
+    if(h){ claim(h, row); h.textContent = ""; }
+  }
+  if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
+  runInto(bt, G, qi, my);
+  return true;
 }
 
 /* The engine says when the cursor exists. From that moment the page is
@@ -287,15 +356,15 @@ window.transportUI = (at, n) => {
      not been written yet at step five. */
   const seek = d => () => {
     if(window.seekStep && window.seekStep(d)) return;
-    if(d < 0 && last && window.setPendingSeek){
-      window.setPendingSeek(Math.max(1, (window.stepAt ? window.stepAt() : 2) - 1));
-      ask(last.prompt);
-    }
+    /* Nothing in flight to rewind: the engine's sequence has finished and
+       the page is writing, or has written. Run the same turn again, stopping
+       one step back from wherever it got to. */
+    if(d < 0) rerun(Math.max(1, (window.stepAt ? window.stepAt() : 2) - 1));
   };
   if(p) p.onclick = seek(-1);
   if(x) x.onclick = seek(1);
   pauseUI();
-  if(window.transportUI) window.transportUI(0, 6, false);
+  if(window.transportUI) window.transportUI(0, window.stepCount ? window.stepCount() : 5, false);
 })();
 /* Space holds, the arrow keys step: what every player in the world does,
    except while somebody is typing their own question into the composer. */
@@ -1172,12 +1241,13 @@ function actions(t){
     + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
     + '</svg><span>Replay</span>';
   a.querySelector('[data-a="back"]').onclick = () => {
-    if(!last) return;
     const n = window.stepCount ? window.stepCount() : 5;
-    if(window.setPendingSeek) window.setPendingSeek(Math.max(1, n - 1));
-    ask(last.prompt);
+    rerun(Math.max(1, n - 1), t);
   };
-  a.querySelector('[data-a="replay"]').onclick = () => { if(last) ask(last.prompt); };
+  /* Replay runs this message again in place, rather than asking the question
+     over: asking makes another turn, and a thread that grew a copy of itself
+     every time somebody pressed Replay was never what the button said. */
+  a.querySelector('[data-a="replay"]').onclick = () => { rerun(0, t); };
   t.appendChild(a);
 }
 
