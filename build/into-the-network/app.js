@@ -461,6 +461,26 @@ function collapse(stage, bot){
           "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
       }
     }
+    /* AND THE ANSWER COMES TO THE SURFACE BEFORE THEY MOVE.
+
+       It is written behind the glass, which is right while it is being
+       written: that is the machine working and the frost is what says so.
+       But it was still behind the glass while the doors shut, so the panels
+       closed OVER the sentence, the glass went dark, and the sentence
+       reappeared a moment later in the thread. Three beats where there
+       should be one, and the last of them a pop.
+
+       Lifting it above the doors for the close is the whole of it. The
+       panels then shut behind the text rather than across it, the text
+       never leaves the screen, and because it does not move either, the
+       close reads as what it is meant to be: a panel sliding shut over the
+       place the answer already occupies. The stage stops clipping at the
+       same moment, since an answer longer than the glass is taller than the
+       glass and the part below the fold would have been cut off exactly
+       when it stopped being allowed to hide. */
+    stage.style.overflow = "visible";
+    const surf = stage.querySelector(".reply");
+    if(surf) surf.style.zIndex = "6";
     stage.classList.remove("open");
     stage.classList.add("sweep", "rev");
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
@@ -484,11 +504,11 @@ function collapse(stage, bot){
         const gap = Math.max(0, Math.round(
           p.getBoundingClientRect().top - stage.getBoundingClientRect().top));
         p.classList.remove("inglass");
-        p.style.left = p.style.top = p.style.width = "";
+        p.style.left = p.style.top = p.style.width = p.style.zIndex = "";
         p.style.marginTop = gap + "px";
         bot.appendChild(p);
       }
-      stage.style.transition = "none";
+      stage.style.transition = "none"; stage.style.overflow = "";
       stage.style.height = "0px"; stage.style.opacity = "0";
       void stage.offsetHeight;
       /* Scroll absorbs the difference when there is any scroll to spend. On a

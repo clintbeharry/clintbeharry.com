@@ -715,19 +715,53 @@ async function sequence(){
      block of text rather than a line of words. Half the question per row is
      the floor; more words per row also means a smaller camera scale, which
      is the other half of the same complaint. */
-  COLS = (VW/VH) >= 1.45 ? NQ
-       : Math.max(Math.ceil(NQ/2),
-                  Math.min(NQ, Math.round(Math.sqrt(NQ*(VW/VH)*1.6))));
-  const rows = Math.ceil(NQ/COLS);
+  resize();
   /* the width decides how far back the camera stands, and the rows then open
      out to use whatever height that leaves, rather than huddling in a band
      across the middle of a tall stage */
   /* the neighbourhoods carry ±110 of depth, which counts the same way */
-  /* and stand further off than the row strictly needs. Fitted tight, the
-     question filled the glass and its words came out half as big again as
-     any word anywhere else in the sequence, which read as emphasis nobody
-     asked for rather than as the same material at the same scale. */
-  CAM2 = fitCam((COLS-1)/2*GAP + 95, 0, 1.15, KID_DEPTH);
+  /* THE CAMERA COMES FROM THE TYPE SIZE, and the row is then fitted to the
+     camera, which is the other way round from how this worked.
+
+     Fitting the camera to the row meant the question's words were drawn at
+     whatever size that distance happened to give: half as big again as any
+     word anywhere else on a desktop, and barely nine pixels on a phone, out
+     of the same line of code. Padding it was guessing at the symptom.
+
+     A label's drawn size is its node size times a constant times REF over
+     the camera distance times the pixel scale, and every term but the
+     distance is known, so solve for the distance that draws the question at
+     the size the rest of the sequence uses. The row then has to fit in
+     whatever frame that leaves, which is what the gap is for: wide screens
+     never reach the limit and keep the full gap, narrow ones close it up,
+     and the words per line follow from the type rather than from a guess at
+     how many will fit.
+
+     The row is then laid out in the units it is read in, which are pixels.
+     Choosing the columns by a rule of thumb and the gap by a world-space
+     clamp put five words of a seven word question on one phone line with a
+     gap narrower than the words, so they ran into each other: Whathappens-
+     when. Measure the words at the size they will be drawn, give each a
+     column as wide as the widest plus a gutter, and fit as many of those
+     across the stage as there is stage. */
+  const TYPE = 15.2;
+  CAM2 = cl(1.26 * 12.5 * REF * PXS / TYPE, 430, 1500);
+  /* pixels per world unit at that distance, which is how a world-space gap
+     and a measured word width are talked about in the same sentence */
+  const PPU = (VW/2) / (TANH() * CAM2 * (VW/VH));
+  ctx.font = "600 " + TYPE.toFixed(1) + "px " + FONT;
+  let widest = 0;
+  for(let i=0;i<NQ;i++) widest = Math.max(widest, ctx.measureText(G.q[i].w).width);
+  const pitch = widest + Math.max(22, TYPE * 1.5);
+  COLS = cl(Math.floor(VW * .9 / pitch), 1, NQ);
+  /* and two lines rather than three where two will hold, because a sentence
+     somebody reads in one go should not arrive as a block of text. Only
+     where they fit: words running into each other is the worse fault, and
+     the one this was. */
+  const two = Math.ceil(NQ/2);
+  if(Math.ceil(NQ/COLS) > 2 && two * pitch <= VW * .95) COLS = two;
+  const rows = Math.ceil(NQ/COLS);
+  GAP = cl(Math.max(pitch, VW * .9 / COLS) / PPU, 60, 118);
   /* What is left for the rows is the half-height at the NEAR face, not at the
      centre: a neighbour sitting KID_DEPTH closer projects as if the frame were
      that much smaller, and the ones that cropped were the near ones. */
@@ -1249,19 +1283,17 @@ async function sequence(){
         /* and only the strongest gets named. A second and third plate in
            the same frame is a reader deciding which to read rather than
            reading one. */
-        if(m>0||o.d<.4||said.has(o.via)||L<120) return;
+        if(m>0||o.d<.4||said.has(o.via)) return;
         said.add(o.via);
         const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
-        /* along the line, unless the line is steep, in which case flat. Set
-           on a near-vertical line the plate ran bottom to top and had to be
-           read with your head on one side, which is a lot to ask of a label
-           whose job is to be read at a glance. */
-        let an=Math.atan2(ty-sy,tx-sx);
-        if(an>1.5708||an<-1.5708) an+=Math.PI;
-        if(Math.abs(an)>.95) an=0;
-        ctx.save(); ctx.translate(mx,my); ctx.rotate(an);
-        const lab="focuses on “"+o.via+"”";
+        /* HORIZONTAL. Always. Set along the line, the plate flipped end over
+           end as the volume turned and on a steep one had to be read with
+           your head on one side. A label is read at a glance or it is worse
+           than no label. It lies across the line and hides the piece of it
+           running underneath, which is what the plate is for. */
+        ctx.save(); ctx.translate(mx,my);
+        const lab="means “"+o.via+"”";
         const lw=ctx.measureText(lab).width+12, lh=FS+6;
         ctx.globalAlpha=Math.min(1,a*2);
         ctx.beginPath();
@@ -1302,7 +1334,13 @@ async function sequence(){
       CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
       CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
       place(curA,curB,io(seg(el,0,1250)));
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.13:0; });
+      /* THE WEB STAYS UP from here to the end of the step. It is what makes
+         the volume a volume: without it the words are a scatter of type at
+         assorted depths and the thing being turned has no structure to turn.
+         It was being dropped to nothing on every beat to quieten the frame,
+         which quietened the one element doing the work of saying this is a
+         space with things joined up inside it. */
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.11:0; });
       nodes.forEach((n,j)=>{ const r=recs[j];
         if(r.role===4){ n.op=0; return; }
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
@@ -1328,13 +1366,12 @@ async function sequence(){
           CLIT=io(t)*.5;
           light(i,0,0,io(cl(el/(TURN*.86))));
           place(curA,curB);
-          EDGES.forEach(e=>{ if(e.layer===0) e.op=0; });
         });
         if(me!==run) throw ABORT;
       }
       hud(P.pull
-        ? "“"+QW[P.pull.i]+"” is what focuses “"+P.w
-          +"” on “"+P.pull.via+"”"
+        ? "“"+QW[P.pull.i]+"” is what makes “"+P.w
+          +"” mean “"+P.pull.via+"” here"
         : (P.adds.length
             ? "“"+P.w+"”, and what this sentence puts beside it"
             : "“"+P.w+"”, and the neighbourhood it arrived with"));
@@ -1345,7 +1382,6 @@ async function sequence(){
         CUR=i; CLIT=.42+lit*.58;
         light(i,lit,arrive,1);
         place(curA,curB);
-        EDGES.forEach(e=>{ if(e.layer===0) e.op=0; });
       });
       if(me!==run) throw ABORT;
     }
@@ -1387,7 +1423,7 @@ async function sequence(){
         if(r.role===0) n.warm=1;
         else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
       });
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.13:0)*(1-t);
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t);
                          else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
       recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
     });
