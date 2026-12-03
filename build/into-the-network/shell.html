@@ -81,28 +81,27 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    and it belongs to none of them. Deliberately not anyone's logo. */
 .think{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto;margin-top:4px;
   transition:opacity .55s ease}
-/* THE SAME WAVE, CROSSING THESE THREE.
+/* The mark keeps the beat three times over, at 900ms, which is the beat
+   divided by three. Lit in order, left to right, 120ms apart.
 
-   The caption and the plate's edge each have one band of light that travels
-   their own width in 2.7 seconds. The mark has three fixed lights instead of
-   a moving one, so the way to put it on the same wave is to light each dot
-   when the wave is passing over it: at a ninth of the way across, at the
-   half, and at eight ninths, which is where the three of them sit in the row.
+   Timed off the fraction of the row each dot sits at, it was technically in
+   step with the wave crossing the caption and the edge and looked broken:
+   twenty-three pixels is nothing to cross, so what you saw was one dot
+   holding a long glow, then the next, then the next. A mark is read as a
+   tempo rather than as a distance. Three dot-cycles to the beat keeps it a
+   tempo and still lands on the beat, every third time round.
 
-   The timing comes out of that rather than being chosen. The keyframe peaks
-   at the half, so each dot is held back by the difference between the half
-   and its own position, and a dot past the middle waits most of a period
-   rather than a negative one. The lit window is 32% wide, the same width as
-   the bright part of the gradient the other two are using, so a dot is lit
-   for as long as a letter under the band is. */
+   The two later dots are held back by a negative delay rather than a
+   positive one, 120ms and 240ms behind expressed as 780ms and 660ms ahead,
+   which is the same thing once it is looping and does not sit on its first
+   frame waiting to begin. */
 .think b{width:5px;height:5px;border-radius:50%;background:var(--clay);
-  animation:thinkpulse 2.7s linear infinite;
-  animation-delay:calc(var(--phase,0s) - 1053ms)}
-.think b:nth-child(2){animation-delay:var(--phase,0s)}
-.think b:nth-child(3){animation-delay:calc(var(--phase,0s) - 1647ms)}
-@keyframes thinkpulse{0%,34%{opacity:.26;transform:scale(.78)}
-                      50%{opacity:1;transform:scale(1)}
-                      66%,100%{opacity:.26;transform:scale(.78)}}
+  animation:thinkpulse .9s ease-in-out infinite;
+  animation-delay:var(--phase,0s)}
+.think b:nth-child(2){animation-delay:calc(var(--phase,0s) - 780ms)}
+.think b:nth-child(3){animation-delay:calc(var(--phase,0s) - 660ms)}
+@keyframes thinkpulse{0%,72%,100%{opacity:.26;transform:scale(.78)}
+                      34%{opacity:1;transform:scale(1)}}
 /* The mark stays up until the answer is finished, not until the cursor
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
@@ -153,35 +152,40 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
-  background-size:200% 100%;
+  background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
   transition:opacity .5s ease}
-/* Left to right, the way the sentence is read, the way the dots fire, and
-   the way the light runs along the edge of the plate below.
+/* ONE WAVE, CROSSING THE PAGE.
 
-   The percentages run DOWNWARD for that, which looks wrong and is not: with
-   a background wider than the box it sits in, background-position aligns the
-   same percentage of the image with that percentage of the box, and the
-   image is the bigger of the two. So the offset is (box - image) times the
-   percentage, and (box - image) is negative: raising the percentage slides
-   the image LEFT and the bright band with it.
+   Not one wave per element. Three elements each running a wave across its
+   own width cannot be made to agree, and the last two attempts were both
+   attempts at that. Hold the fraction of the way across the same and they
+   travel at wildly different speeds, because the plate's edge is the width
+   of the page, the caption is a few hundred pixels of type that changes
+   length at every step, and the mark is twenty-three pixels. Hold the speed
+   the same and they finish at different times and drift apart. The caption
+   is the worst of it: its width changes with the words, so matching it to
+   anything by percentage means its wave changes speed every step.
 
-   And the numbers are 100 to 0 against a background of exactly 200%, which
-   is the one pair that makes the band's centre leave the left edge at the
-   start of the period and reach the right edge at the end of it. Work it
-   through: the band sits at the middle of the image, so its position across
-   the box is (1 - 2) times the percentage, plus the half of the image it
-   starts at, which is 1 - X/100. That is 0 at X = 100 and 1 at X = 0, and
-   it moves at one box width per period.
+   So there is one wave and it belongs to the PAGE. background-attachment
+   fixed positions a background against the viewport rather than against the
+   element it is painted on, so the caption and the plate's edge are no
+   longer carrying waves of their own: they are two windows onto the same
+   one, and each shows the part of it passing over where it happens to sit.
+   Nothing has to be matched because there is only one thing. The wave is
+   two viewports wide with its bright band in the middle, so the band is
+   about two thirds of a screen across, and it travels from fully off the
+   left to fully off the right in one period: 164vw of travel, starting at
+   -132vw where the band's trailing edge is at the left of the screen and
+   ending at 32vw where its leading edge has cleared the right. At the loop
+   it is off the screen at both ends, so there is nothing to see snap back.
 
-   This is what it takes for the three of them to agree. At 280% the band
-   crossed its box in under a third of the period and sat off the ends for
-   the rest, so however the dots were timed they were lighting up when there
-   was no band anywhere near them. With the traverse pinned to the period,
-   the fraction of the way across equals the fraction of the way through,
-   and the dots can simply be lit at their own positions. */
-@keyframes sweep{0%{background-position:100% 0}100%{background-position:0% 0}}
+   The mark is the one thing that cannot join in, and that is geometry, not
+   taste: a page-wide wave crosses twenty-three pixels in thirty
+   milliseconds. It keeps the beat instead, three times over, which is what
+   a row of dots is read as anyway. */
+@keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
@@ -317,7 +321,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
   background:linear-gradient(90deg,
     #9c4e2d 0%, #9c4e2d 34%, #ffd9c2 50%, #9c4e2d 66%, #9c4e2d 100%);
-  background-size:200% 100%;
+  background-attachment:fixed; background-size:200vw 100vh;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}
 .door.dn::before{bottom:calc(100% - 1.5px)}
