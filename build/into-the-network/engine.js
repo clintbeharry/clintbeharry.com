@@ -467,7 +467,7 @@ function buildCloud(){
   if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>{
     const last=e.at[e.at.length-1];
     e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-      .sort((a,b)=>last[b]-last[a]).slice(0,5).forEach(j=>must.push(e.pool[j]));
+      .sort((a,b)=>last[b]-last[a]).slice(0,4).forEach(j=>must.push(e.pool[j]));
     const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3).sort((a,b)=>b[3]-a[3])[0];
     if(pl) must.push(pl[2]);
   });
@@ -890,6 +890,27 @@ async function sequence(){
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
     const qIdx=recs.map((r,j)=>r.role===0?j:-1).filter(j=>j>=0);
+    /* A BEAT IS A WORD THAT CARRIES MEANING.
+
+       Every word of the question used to get one, and the closed-class ones
+       were the worst thing in the step. "the" in "Why is the sky blue?" came
+       round, lit, and pulled in water, writing, green and honey, with a line
+       from "Why" claiming responsibility for the green. None of that is
+       wrong as a measurement: it is what the top of the stack holds over a
+       determiner, which is nothing lexical, so the ranking against a pool of
+       nouns is noise and reads as noise. Meanwhile "sky" focusing "blue" on
+       "orange", which is the sunset and is the best thing the step has to
+       say, went past at the same weight as the honey.
+
+       So determiners, the copula and its auxiliaries, and bare pronouns do
+       not get a beat. They are still in the haystack, still carry the rule
+       under them that marks them as the sentence's own, and still act on
+       other words where the ablation says they do: "the" moves "sky" toward
+       "clouds", which is real. They simply do not get a turn in the middle
+       asking to be read for meaning they do not have. */
+    const DULL=/^(the|a|an|is|are|was|were|be|been|am|do|does|did|has|have|had|will|would|can|could|of|to|it|its|they|them|we|us|you|your|he|she|his|her)$/i;
+    const beats=qIdx.map((j,i)=>i).filter(i=>!DULL.test(QW[i]||""));
+    const BEATS=beats.length>=2?beats:qIdx.map((j,i)=>i);
     const byW=new Map();
     recs.forEach((r,j)=>{ if(r.role===3||!r.w) return;
       const k=r.w.toLowerCase(); if(!byW.has(k)) byW.set(k,j); });
@@ -944,7 +965,7 @@ async function sequence(){
        and that angle plus a turn are the same view, so the smaller rotation
        is the only honest one; a fixed direction sent the volume most of the
        way round for a word that was already nearly in front. */
-    const AIM=qIdx.map(j=>{ const p=HSN[j];
+    const AIM=BEATS.map(i=>{ const p=HSN[qIdx[i]];
       return [Math.atan2(p.x,p.z), Math.atan2(p.y,Math.hypot(p.x,p.z))]; });
     for(let i=1;i<AIM.length;i++){
       let d=AIM[i][0]-AIM[i-1][0];
@@ -955,7 +976,8 @@ async function sequence(){
 
     /* what each beat has to say, all of it measured */
     const claimed=new Set();
-    const plan=qIdx.map((qj,i)=>{
+    const plan=BEATS.map(i=>{
+      const qj=qIdx[i];
       const e=C?C.words.filter(z=>z.w===QW[i])[0]:null;
       const P={qj:qj, n:nodes[qj], w:QW[i],
                near:kids.filter(r=>r.parent===i), adds:[], pull:null};
@@ -965,7 +987,7 @@ async function sequence(){
          the embedding already gave this word, ranked by where they stand at
          the top of the stack */
       P.adds=e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-        .sort((a,b)=>last[b]-last[a]).slice(0,5)
+        .sort((a,b)=>last[b]-last[a]).slice(0,4)
         .map(j=>({w:e.pool[j], j:byW.has(e.pool[j].toLowerCase())
                                  ?byW.get(e.pool[j].toLowerCase()):-1}))
         /* and never another of the QUESTION's own words. "water" is in the
@@ -991,11 +1013,19 @@ async function sequence(){
          just the strongest. "cold" in the fridge question is pushed by five
          of the six words before it, and showing one of them made the step
          look like a chain when it is a pile-up. */
-      P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1)
+      /* and the word doing the pushing has to carry meaning too. A
+         determiner moves the words after it, measurably, because it sits
+         between them and the start of the sentence: "a" came out as the
+         thing focusing "prime" on "healthy", and "does" as the thing
+         focusing "fridge" on "grocer". Both are real numbers and neither is
+         about meaning. Ruling the closed class out as sources costs almost
+         nothing and reads better everywhere: "prime" goes to "What" and
+         "primitive", "fridge" keeps "grocer" and gets "How" for it. */
+      P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1&&!DULL.test(q[0]))
         .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3]}))
         .filter(o=>o.i>=0&&o.i!==i)
-        .sort((a,b)=>b.d-a.d).slice(0,3);
-      const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3)
+        .sort((a,b)=>b.d-a.d).slice(0,2);
+      const pl=(e.pull||[]).filter(q=>q[3]>=.4&&q[1]>=.3&&!DULL.test(q[0]))
                            .sort((a,b)=>b[3]-a[3])[0];
       if(pl){
         const si=QW.indexOf(pl[0]);
@@ -1025,21 +1055,29 @@ async function sequence(){
       P.adds.forEach((o,m)=>{
         const th=m/Math.max(1,P.adds.length)*6.283+i*1.1;
         o.from=(o.bridge&&P.pull)
-          ? HSN[plan[P.pull.i].qj].clone().multiplyScalar(.92)
+          ? HSN[qIdx[P.pull.i]].clone().multiplyScalar(.92)
           : HSN[o.j].clone();
-        o.to=V3(cl(c.x+Math.cos(th)*.235,-1,1), cl(c.y+Math.sin(th)*.175,-1,1),
-                cl(c.z+((m%2)?.1:-.1),-1,1));
+        /* further out than they were. The focus word grows when it lights
+           and the four arrivals were docking at a radius set for it at rest,
+           so the biggest word in the frame spent each beat sitting on top of
+           one of them. */
+        o.to=V3(cl(c.x+Math.cos(th)*.3,-1,1), cl(c.y+Math.sin(th)*.225,-1,1),
+                cl(c.z+((m%2)?.11:-.11),-1,1));
         const gp=mkNode("",0,0,0,0); gp.base3=0; gp.dr=0; gp.ghost=1;
         nodes.push(gp); recs.push({role:4,w:"",n:gp,vis:[true]});
         HSN.push(o.from.clone()); ghosts.push(gp);
         o.trail=mkEdge(gp,nodes[o.j],GREY,0,.34);
         o.reach=mkEdge(nodes[P.qj],nodes[o.j],ACC,0,.74);
       });
-      if(P.pull) P.bridge=mkEdge(nodes[plan[P.pull.i].qj],nodes[P.qj],ACC,0,.95);
+      if(P.pull) P.bridge=mkEdge(nodes[qIdx[P.pull.i]],nodes[P.qj],ACC,0,.95);
     });
 
     const base3=nodes.map(n=>n.base3);
     const sizes=nodes.map(n=>n.size);
+    /* a node that names its own hue is drawn in it whatever its warmth says,
+       so the hue has to come off before anything can be recoloured, and go
+       back on for every node that is not being recoloured this frame */
+    const hues=nodes.map(n=>n.hue);
     const DRIFTA=.22, TURN=1100, WORK=1600;
     const done=new Set();
     let curA=0, curB=0;
@@ -1067,7 +1105,7 @@ async function sequence(){
     const OUTt=nodes.map(()=>0), OUT0=nodes.map(()=>0);
     function census(i){
       const P=plan[i], live=new Set([P.qj]);
-      plan.forEach(Q=>live.add(Q.qj));
+      qIdx.forEach(j=>live.add(j));
       P.near.forEach(r=>live.add(recs.indexOf(r)));
       P.adds.forEach(o=>live.add(o.j));
       for(let j=0;j<nodes.length;j++){
@@ -1091,15 +1129,21 @@ async function sequence(){
         const here=1-cl(OUT[j]/.34);
         let o=base3[j]*(done.has(j)?.34:.24)*here;
         if(r.role===0) o=mine?1:.55;
-        n.op=o; n.dr=r.role===0?0:.2; n.am=5;
+        n.op=o; n.dr=r.role===0?0:.2; n.am=5; n.hue=hues[j];
         if(r.e2) r.e2.op=0;
         if(r.role===0) n.warm=mine?1:.35;
         else if(n.warm!==undefined) n.warm=0;
         n.size=sizes[j]*(mine?1+.22*lit:1);
       }
-      P.near.forEach(r=>{ const n=r.n;
+      /* the six closest, not all thirteen. A word with a full neighbourhood
+         threw a line to every one of them and the focus sat at the middle of
+         a starburst: the lines stopped being relations and became a texture,
+         and the thing in the middle got harder to read the more it had to
+         say. The rest of the neighbourhood is still there and still lit,
+         just not wired. */
+      P.near.forEach((r,ni)=>{ const n=r.n;
         n.op=Math.max(n.op,(.22+r.rel*.52)*(.3+lit*.7)); n.warm=0;
-        if(r.e2) r.e2.op=.06+lit*.44; });
+        if(r.e2) r.e2.op=ni<6?(.05+lit*.34):0; });
       /* every other beat's reach lines go quiet. They were set once, when
          that word was in focus, and never set again, so by the last beat six
          words were all still throwing bright orange lines at company nobody
@@ -1114,6 +1158,18 @@ async function sequence(){
         o.reach.op=lit*(.25+arrive*.6);
         nodes[o.j].dr=0; });
       if(P.bridge) P.bridge.op=0;      /* drawn on the overlay instead */
+      /* THE WORD DOING THE PUSHING SHOWS IT. It sat at the same weight as
+         the four other words of the question that were doing nothing, so the
+         only thing saying which one was acting was a thin line, and the
+         claim the whole step is making was the quietest thing in the frame.
+         It goes white and comes up, which is the colour the line and its
+         pulse are already using for the sentence acting on itself. */
+      (P.infl||[]).forEach((o,oi)=>{
+        const n=nodes[qIdx[o.i]]; if(!n) return;
+        n.op=Math.max(n.op,.55+lit*(oi?.18:.4));
+        n.hue=undefined; n.warm=oi?.2:0;
+        n.size=sizes[qIdx[o.i]]*(1+lit*(oi?.05:.12));
+      });
       done.add(P.qj); P.adds.forEach(o=>done.add(o.j));
     }
 
@@ -1137,8 +1193,8 @@ async function sequence(){
       ctx.lineCap="butt";
       /* a rule under every word of the question, so which words came from
          the sentence and which the model fetched never needs working out */
-      plan.forEach(Q=>{
-        const n=nodes[Q.qj]; if(n.op<=.05) return;
+      qIdx.forEach(j=>{
+        const n=nodes[j]; if(n.op<=.05) return;
         const [x,y]=to2(n.p);
         ctx.globalAlpha=cl(n.op)*.4;
         ctx.strokeStyle="#ffffff"; ctx.lineWidth=1.2;
@@ -1149,7 +1205,7 @@ async function sequence(){
       ctx.textAlign="center"; ctx.textBaseline="middle";
       const said=new Set(), u=(GT%PULSE)/PULSE;
       (P.infl||[]).forEach((o,m)=>{
-        const S=nodes[plan[o.i].qj], T=nodes[P.qj];
+        const S=nodes[qIdx[o.i]], T=nodes[P.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
         const a=CLIT*(.34+o.d*.46);
         if(a<=.02) return;
@@ -1158,11 +1214,14 @@ async function sequence(){
            the thing it is about */
         const c0=Math.min(26,L*.2), c1=Math.min(30,L*.24);
         const ax=sx+ux*c0, ay=sy+uy*c0, bx=tx-ux*c1, by=ty-uy*c1;
-        ctx.globalAlpha=a*.8;
+        /* A plain faint line. Dashes, a travelling pulse and a plate was
+           three textures saying one thing, and the dashes were the one
+           carrying no information: the pulse already gives the line its
+           direction, which is the only thing the dashes were there to
+           suggest. */
+        ctx.globalAlpha=a*.5;
         ctx.strokeStyle="#ffffff"; ctx.lineWidth=1;
-        ctx.setLineDash([5,5]); ctx.lineDashOffset=0;
         ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
-        ctx.setLineDash([]);
         /* and the pulse, source to target. Built as a short bright piece of
            the line with its own gradient rather than as a moving stop on a
            gradient along the whole of it, because the stops have to stay in
@@ -1187,7 +1246,10 @@ async function sequence(){
            to be fully lit. Gated on the lighting it was there for a little
            over half of each beat, and absent for the half a reader spends
            working out what they are looking at. */
-        if(o.d<.4||said.has(o.via)||L<120) return;
+        /* and only the strongest gets named. A second and third plate in
+           the same frame is a reader deciding which to read rather than
+           reading one. */
+        if(m>0||o.d<.4||said.has(o.via)||L<120) return;
         said.add(o.via);
         const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
@@ -1199,7 +1261,7 @@ async function sequence(){
         if(an>1.5708||an<-1.5708) an+=Math.PI;
         if(Math.abs(an)>.95) an=0;
         ctx.save(); ctx.translate(mx,my); ctx.rotate(an);
-        const lab="brings \u201c"+o.via+"\u201d";
+        const lab="focuses on “"+o.via+"”";
         const lw=ctx.measureText(lab).width+12, lh=FS+6;
         ctx.globalAlpha=Math.min(1,a*2);
         ctx.beginPath();
@@ -1271,8 +1333,8 @@ async function sequence(){
         if(me!==run) throw ABORT;
       }
       hud(P.pull
-        ? "without “"+QW[P.pull.i]+"”, “"+P.w
-          +"” would not keep company with “"+P.pull.via+"”"
+        ? "“"+QW[P.pull.i]+"” is what focuses “"+P.w
+          +"” on “"+P.pull.via+"”"
         : (P.adds.length
             ? "“"+P.w+"”, and what this sentence puts beside it"
             : "“"+P.w+"”, and the neighbourhood it arrived with"));
@@ -1293,6 +1355,7 @@ async function sequence(){
        cursor than a hundred and thirty words it stopped looking at. */
     hud("the sentence, and the company it ended up keeping");
     const keep=new Set(), brought=new Set();
+    qIdx.forEach(j=>keep.add(j));
     plan.forEach(P=>{ keep.add(P.qj);
       P.adds.forEach(o=>{ keep.add(o.j); brought.add(o.j); });
       P.near.slice(0,5).forEach(r=>keep.add(recs.indexOf(r))); });

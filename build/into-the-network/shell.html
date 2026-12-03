@@ -274,11 +274,12 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   16%{opacity:1} 80%{opacity:1}
   100%{opacity:0;transform:translateX(-52%)}}
 
-/* the two walls of the cut, which do not move */
-.stage::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
-  background:
-    linear-gradient(90deg, rgba(0,0,0,.5) 0 2px, rgba(0,0,0,0) 2px),
-    linear-gradient(270deg, rgba(0,0,0,.5) 0 2px, rgba(0,0,0,0) 2px)}
+/* No walls down the sides. They were meant as the cut edges of an opening,
+   back when it had rounded corners and sat in from the page; full bleed, the
+   glass runs to both edges of the screen and there is nothing beside it to
+   be an edge of. All they did was read as a shadow thrown by a panel off to
+   the left, which is a second light source in a picture that has one, and it
+   is above. */
 
 /* the two doors, which are the chat surface itself. Each covers just over
    half, so shut they overlap and the join reads as a seam between panels
