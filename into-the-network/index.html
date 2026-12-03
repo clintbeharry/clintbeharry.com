@@ -81,19 +81,28 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    and it belongs to none of them. Deliberately not anyone's logo. */
 .think{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto;margin-top:4px;
   transition:opacity .55s ease}
-/* On the same clock as the caption beside them and the lit edge below them:
-   one period of 2.7s, one direction, left to right. They used to run at half
-   that, which put them in step with the other two only every second beat and
-   made three things that are saying the same thing look like three things.
-   The stagger is a twelfth of the period, so the wave crosses the mark and
-   then crosses the sentence, in that order, the way it is read. */
+/* THE SAME WAVE, CROSSING THESE THREE.
+
+   The caption and the plate's edge each have one band of light that travels
+   their own width in 2.7 seconds. The mark has three fixed lights instead of
+   a moving one, so the way to put it on the same wave is to light each dot
+   when the wave is passing over it: at a ninth of the way across, at the
+   half, and at eight ninths, which is where the three of them sit in the row.
+
+   The timing comes out of that rather than being chosen. The keyframe peaks
+   at the half, so each dot is held back by the difference between the half
+   and its own position, and a dot past the middle waits most of a period
+   rather than a negative one. The lit window is 32% wide, the same width as
+   the bright part of the gradient the other two are using, so a dot is lit
+   for as long as a letter under the band is. */
 .think b{width:5px;height:5px;border-radius:50%;background:var(--clay);
-  animation:thinkpulse 2.7s ease-in-out infinite;
-  animation-delay:var(--phase,0s)}
-.think b:nth-child(2){animation-delay:calc(var(--phase,0s) + .225s)}
-.think b:nth-child(3){animation-delay:calc(var(--phase,0s) + .45s)}
-@keyframes thinkpulse{0%,55%,100%{opacity:.26;transform:scale(.78)}
-                      17%{opacity:1;transform:scale(1)}}
+  animation:thinkpulse 2.7s linear infinite;
+  animation-delay:calc(var(--phase,0s) - 1053ms)}
+.think b:nth-child(2){animation-delay:var(--phase,0s)}
+.think b:nth-child(3){animation-delay:calc(var(--phase,0s) - 1647ms)}
+@keyframes thinkpulse{0%,34%{opacity:.26;transform:scale(.78)}
+                      50%{opacity:1;transform:scale(1)}
+                      66%,100%{opacity:.26;transform:scale(.78)}}
 /* The mark stays up until the answer is finished, not until the cursor
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
@@ -144,13 +153,35 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
-  background-size:280% 100%;
+  background-size:200% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
   transition:opacity .5s ease}
-/* left to right, the way the sentence is read, the way the dots fire, and
-   the way the light runs along the edge of the plate below */
-@keyframes sweep{0%{background-position:-40% 0}100%{background-position:140% 0}}
+/* Left to right, the way the sentence is read, the way the dots fire, and
+   the way the light runs along the edge of the plate below.
+
+   The percentages run DOWNWARD for that, which looks wrong and is not: with
+   a background wider than the box it sits in, background-position aligns the
+   same percentage of the image with that percentage of the box, and the
+   image is the bigger of the two. So the offset is (box - image) times the
+   percentage, and (box - image) is negative: raising the percentage slides
+   the image LEFT and the bright band with it.
+
+   And the numbers are 100 to 0 against a background of exactly 200%, which
+   is the one pair that makes the band's centre leave the left edge at the
+   start of the period and reach the right edge at the end of it. Work it
+   through: the band sits at the middle of the image, so its position across
+   the box is (1 - 2) times the percentage, plus the half of the image it
+   starts at, which is 1 - X/100. That is 0 at X = 100 and 1 at X = 0, and
+   it moves at one box width per period.
+
+   This is what it takes for the three of them to agree. At 280% the band
+   crossed its box in under a third of the period and sat off the ends for
+   the rest, so however the dots were timed they were lighting up when there
+   was no band anywhere near them. With the traverse pinned to the period,
+   the fraction of the way across equals the fraction of the way through,
+   and the dots can simply be lit at their own positions. */
+@keyframes sweep{0%{background-position:100% 0}100%{background-position:0% 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
@@ -286,7 +317,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
   background:linear-gradient(90deg,
     #9c4e2d 0%, #9c4e2d 34%, #ffd9c2 50%, #9c4e2d 66%, #9c4e2d 100%);
-  background-size:280% 100%;
+  background-size:200% 100%;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}
 .door.dn::before{bottom:calc(100% - 1.5px)}
