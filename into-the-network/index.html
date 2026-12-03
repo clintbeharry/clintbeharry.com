@@ -251,8 +251,44 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
     radial-gradient(135% 150% at 14% -22%,
       #141821 0%, #0d1118 30%, #070a0e 58%, #040608 82%, #020304 100%)}
 
+/* THE PANE IS IN THE WAVE TOO.
+
+   The caption, the stroke and the dots were all being crossed by the one
+   light and the sheet of glass between them was not, which left the light
+   looking like something happening to the trim rather than to the surface.
+   It is the largest thing on the screen and it was the only part of the
+   screen not admitting there was a light.
+
+   So the pane takes the same wave as everything else, at a fifth of the
+   strength of the one the doors throw: a pale band drifting across the
+   glass, enough to read as a surface catching something when you are not
+   looking at it, not enough to compete with what is behind it. Barely off
+   vertical, because a reflection on an upright pane leans, and only barely
+   because it has to stay in register with the stroke it crosses at the same
+   moment. */
+.stage::after{content:"";position:absolute;inset:0;z-index:3;
+  pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(96deg,
+    rgba(255,255,255,0) 0%,    rgba(255,255,255,0) 33%,
+    rgba(255,255,255,.022) 42%, rgba(255,255,255,.05) 50%,
+    rgba(255,255,255,.022) 58%, rgba(255,255,255,0) 67%,
+    rgba(255,255,255,0) 100%);
+  background-size:200vw 100%;
+  animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
+
+/* AND THE SHEEN IS KEPT INSIDE THE GLASS.
+
+   It is a band half as tall again as the stage and nearly twice as wide,
+   because an angled highlight has to start and finish off the pane. The
+   stage used to clip it. Then the close began lifting the answer above the
+   doors, which meant letting the stage overflow so a long answer was not
+   cut off, and the highlight went out with it: it washed across the thread
+   above and below the glass, and because it outlasts the doors what you saw
+   was a reflection drifting over a pane that had already shut. A reflection
+   belongs to the surface it is on, so the surface is what holds it. */
+.pane{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .sheen{position:absolute;top:-25%;bottom:-25%;left:-40%;right:-40%;
-  z-index:2;pointer-events:none;mix-blend-mode:screen;opacity:0;
+  pointer-events:none;mix-blend-mode:screen;opacity:0;
   transform:translateX(-52%);
   background:
     linear-gradient(104deg,
@@ -319,10 +355,27 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    three dots are already a left-to-right pulse. Same direction, same clock.
    The edge, the words and the dots are then obviously one mechanism, which
    is the thing the glass is for. */
+/* The bright of it is a LIFT, not a hotspot. Near white at full opacity on a
+   one and a half pixel line is the brightest thing on the page by some way,
+   and a one pixel highlight that outshines the picture it is framing stops
+   being an edge catching the light and starts being a light of its own. The
+   peak is now a warmer orange a few steps up from the stroke's own colour,
+   over a wider band, so what travels along the edge is the stroke brightening
+   and dimming rather than a white dash running down it. */
+/* It takes the page's wave WITHOUT the fixed attachment, and gets the same
+   wave anyway. A fixed background is positioned against the viewport, except
+   inside a transformed ancestor, where it is positioned against that instead,
+   and the doors are transformed the whole time they are open. So the one
+   thing in here that most needed to be in register with the page was quietly
+   keeping its own time. These run the full width of the screen from its left
+   edge, which means their own box already IS the viewport box: two hundred
+   viewport widths of image travelling the same hundred and sixty-four, out of
+   the same keyframes, with nothing to resolve against but themselves. */
 .door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
   background:linear-gradient(90deg,
-    #9c4e2d 0%, #9c4e2d 34%, #ffd9c2 50%, #9c4e2d 66%, #9c4e2d 100%);
-  background-attachment:fixed; background-size:200vw 100vh;
+    #9c4e2d 0%, #9c4e2d 30%, #c4703f 42%,
+    #dc9263 50%, #c4703f 58%, #9c4e2d 70%, #9c4e2d 100%);
+  background-size:200vw 100%;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}
 .door.dn::before{bottom:calc(100% - 1.5px)}
@@ -334,12 +387,36 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    rather than faded, because a cast shadow has an edge and the edge is the
    whole of the information. */
 .door .cast{display:none}
+/* and it clips, because what crosses it is two screens wide */
 .door.up .cast{display:block;position:absolute;left:0;right:0;
-  top:100%;height:10px;
+  top:100%;height:10px;overflow:hidden;
   background:linear-gradient(180deg,
     rgba(0,0,0,.44) 0 4px,
     rgba(0,0,0,.2) 4px 7px,
     rgba(0,0,0,0) 7px 10px)}
+/* AND THE SHADOW ANSWERS TO THE LIGHT THAT MAKES IT.
+   A brighter light casts a harder shadow, so where the wave is passing the
+   shadow deepens, and either side of it the shadow is the ordinary one. That
+   is what ties the three of them together into one account of a lit surface
+   rather than three animations that happen to be in step: the same wave that
+   brightens the stroke and crosses the pane presses this darker at the same
+   instant, from the same place on the screen.
+
+   Its own box runs the full width of the screen, so it carries the wave the
+   same way the stroke above it does. The falloff down through the band comes
+   from a mask rather than from the gradient, because the gradient is busy
+   going the other way: banded on the same four and seven pixels as the
+   shadow it is darkening. */
+.door.up .cast::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,
+    rgba(0,0,0,0) 0%, rgba(0,0,0,0) 36%,
+    rgba(0,0,0,.34) 50%, rgba(0,0,0,0) 64%, rgba(0,0,0,0) 100%);
+  background-size:200vw 100%;
+  animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
+  -webkit-mask-image:linear-gradient(180deg,
+    #000 0 4px, rgba(0,0,0,.45) 4px 7px, transparent 7px);
+  mask-image:linear-gradient(180deg,
+    #000 0 4px, rgba(0,0,0,.45) 4px 7px, transparent 7px)}
 /* They stop a pixel and a half short of gone, which is the stroke: retracted
    the whole way, the lit edge is the first thing off the screen and the lip
    of the opening loses the one line that was drawing it. */
@@ -348,6 +425,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
   .stage.sweep .sheen{animation:none}
+  .stage::after,.door.up .cast::after{animation:none;background:none}
 }
 
 #ov{pointer-events:none}
@@ -691,7 +769,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   <div class="stage" id="stage">
     <canvas id="gl"></canvas>
     <canvas id="ov"></canvas>
-    <i class="sheen"></i>
+    <i class="pane"><i class="sheen"></i></i>
     <i class="door up"><i class="cast"></i></i>
     <i class="door dn"><i class="cast"></i></i>
     <div class="hud" id="hud"></div>
@@ -2852,8 +2930,22 @@ function collapse(stage, bot){
     stage.style.overflow = "visible";
     const surf = stage.querySelector(".reply");
     if(surf) surf.style.zIndex = "6";
-    stage.classList.remove("open");
+    /* THE LIGHT GOES ACROSS FIRST, AND THE DOORS FOLLOW IT SHUT.
+
+       Both were starting on the same frame, and since the doors take six
+       hundred milliseconds and the sheen takes a thousand, the panels met
+       while the highlight was still two thirds of the way across. What you
+       saw was the tray close and then a reflection arrive on a surface that
+       was no longer there, which is backwards: the sheen is the light
+       moving, and the light has to reach the pane before the pane answers
+       to it.
+
+       The sheen is armed first and the doors are released once it is most
+       of the way over, so the highlight sweeps the glass, the panels come
+       after it, and they land a little behind it. Cause, then effect, in
+       that order and close enough together to read as one move. */
     stage.classList.add("sweep", "rev");
+    setTimeout(() => stage.classList.remove("open"), 620);
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
     setTimeout(() => {
       const p = stage.querySelector(".reply"), th = $("thread");
@@ -2901,7 +2993,11 @@ function collapse(stage, bot){
       }
       stage.style.transition = ""; stage.style.height = ""; stage.style.opacity = "";
       r();
-    }, 680);
+      /* the doors now leave six hundred milliseconds after the sheen does,
+         so the answer steps out of the tray that much later: it waits for
+         the panels to actually meet over it, not for the clock they used to
+         keep */
+    }, 1300);
   });
 }
 

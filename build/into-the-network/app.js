@@ -481,8 +481,22 @@ function collapse(stage, bot){
     stage.style.overflow = "visible";
     const surf = stage.querySelector(".reply");
     if(surf) surf.style.zIndex = "6";
-    stage.classList.remove("open");
+    /* THE LIGHT GOES ACROSS FIRST, AND THE DOORS FOLLOW IT SHUT.
+
+       Both were starting on the same frame, and since the doors take six
+       hundred milliseconds and the sheen takes a thousand, the panels met
+       while the highlight was still two thirds of the way across. What you
+       saw was the tray close and then a reflection arrive on a surface that
+       was no longer there, which is backwards: the sheen is the light
+       moving, and the light has to reach the pane before the pane answers
+       to it.
+
+       The sheen is armed first and the doors are released once it is most
+       of the way over, so the highlight sweeps the glass, the panels come
+       after it, and they land a little behind it. Cause, then effect, in
+       that order and close enough together to read as one move. */
     stage.classList.add("sweep", "rev");
+    setTimeout(() => stage.classList.remove("open"), 620);
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
     setTimeout(() => {
       const p = stage.querySelector(".reply"), th = $("thread");
@@ -530,7 +544,11 @@ function collapse(stage, bot){
       }
       stage.style.transition = ""; stage.style.height = ""; stage.style.opacity = "";
       r();
-    }, 680);
+      /* the doors now leave six hundred milliseconds after the sheen does,
+         so the answer steps out of the tray that much later: it waits for
+         the panels to actually meet over it, not for the clock they used to
+         keep */
+    }, 1300);
   });
 }
 
