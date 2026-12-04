@@ -389,7 +389,8 @@ async function runInto(bt, G, qi, my){
      is where it stays, and that is checked again over the next second and a
      half rather than assumed. */
   const ans = bt.querySelector(".reply") || bt.querySelector(".answer");
-  const y0 = ans ? ans.getBoundingClientRect().top : 0;
+  const y0 = ans ? (ans.__y !== undefined ? ans.__y
+                                          : ans.getBoundingClientRect().top) : 0;
   if(qi >= 0) loadBranches(qi);
   if(ans) pin($("thread"), ans, y0);
 }
@@ -631,8 +632,34 @@ function collapse(stage, bot){
           p.getBoundingClientRect().top - stage.getBoundingClientRect().top));
         p.classList.remove("inglass");
         p.style.left = p.style.top = p.style.width = p.style.zIndex = "";
+        /* AND THE MARGIN IS SET, NOT ANIMATED.
+
+           The finished paragraph carries a transition on line-height and
+           margin-top, which is there so the band can open once when the
+           writing stops. Handing the answer to the thread sets its margin
+           too, and that inherited the transition: the margin that is
+           supposed to hold the sentence exactly where the glass left it
+           instead slid it there over half a second. Worse, the checks that
+           put the answer back were running during the slide and pinning it
+           against a value still in motion, so each correction was undone by
+           the next frame of the animation. That is the jerk: not one move,
+           but a tug of war between a transition and a correction.
+
+           Turned off for the one assignment, forced to take, and handed
+           back. The band keeps its transition for the next time it opens. */
+        const tr0 = p.style.transition;
+        p.style.transition = "none";
         p.style.marginTop = gap + "px";
         bot.appendChild(p);
+        void p.offsetHeight;
+        p.style.transition = tr0;
+        p.__gap = gap; p.__tr0 = tr0;
+        /* the one position that matters, kept on the element: where the
+           sentence was standing at the instant the doors met over it.
+           Everything after this is supposed to leave it there, and the
+           watcher that checks needs something to check against that was not
+           itself measured after something had already moved it. */
+        p.__y = before;
       }
       stage.style.transition = "none"; stage.style.overflow = "";
       stage.style.height = "0px"; stage.style.opacity = "0";
@@ -664,9 +691,42 @@ function collapse(stage, bot){
          was written on. The pad is the empty space under the last message
          that every chat thread has anyway, and it is recomputed, not
          accumulated, so it never grows. */
+      /* AND THEN CHECKED, BECAUSE THE GAP IS NOT THE GAP.
+
+         The margin is measured from the glass's top edge and applied from
+         the status line's bottom edge, and those are not the same place: the
+         status line carries four pixels of bottom margin, and adjacent
+         sibling margins collapse to the larger of the two rather than adding
+         up. So the answer landed four pixels high, every time, and four
+         pixels at the moment the doors meet is exactly enough to read as a
+         twitch.
+
+         Rather than subtract the four, which would be right until some other
+         margin changes, the answer is put where it was asked to go and then
+         asked where it ended up. It has to be asked AFTER the glass has
+         given its height back, or the reply is still sitting below four
+         hundred pixels of stage and the answer comes back nonsense. One
+         reflow, before this frame is painted, so the correction is never
+         seen. */
       if(p && th){
-        const want = Math.round(th.scrollTop + p.getBoundingClientRect().top - before);
-        hold(th, want);
+        /* The scroll first, because the glass giving its height back has just
+           had the thread's scroll clamped and everything on screen is that
+           much lower than it belongs; measuring the answer before this is
+           measuring it somewhere it is not about to be. */
+        hold(th, Math.round(th.scrollTop + p.getBoundingClientRect().top - before));
+        /* then the margin, and only then, for the four pixels the scroll
+           cannot account for */
+        if(p.__gap !== undefined){
+          const land = p.getBoundingClientRect().top;
+          if(Math.abs(land - before) > .5){
+            p.style.transition = "none";
+            p.style.marginTop = Math.max(0, p.__gap + (before - land)) + "px";
+            void p.offsetHeight;
+            p.style.transition = p.__tr0 || "";
+            /* which moved everything under it, so the scroll is set again */
+            hold(th, Math.round(th.scrollTop + p.getBoundingClientRect().top - before));
+          }
+        }
       }
       r();
       /* the doors now leave six hundred milliseconds after the sheen does,
