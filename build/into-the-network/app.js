@@ -164,6 +164,20 @@ async function provider(onPct){
   return loading;
 }
 
+/* The question in the thread, split the way the engine wants to launch it:
+   one element per word, so step one can measure where each word is sitting
+   and fly it from exactly there. The engine rebuilds these when it runs, to
+   clear the marks a previous pass left on them, but it no longer owns when
+   they appear. */
+function showQuestion(text){
+  const q = $("q");
+  q.innerHTML = "";
+  text.split(/(?=\s)/).forEach(w => {
+    const b = document.createElement("b"); b.textContent = w; q.appendChild(b); });
+  q.style.opacity = 0;
+  requestAnimationFrame(() => { q.style.opacity = 1; });
+}
+
 /* ---- ask ---- */
 async function ask(text){
   const my = ++token;
@@ -171,7 +185,16 @@ async function ask(text){
 
   const ut = turn("user");
   claim($("q"), ut);
-  $("q").style.opacity = 0;
+  /* AND IT IS THERE BEFORE ANYTHING ELSE IS.
+
+     The bubble used to be filled by the engine, which does not start until
+     the tray has finished opening, so there was a second of blank glass
+     with no question above it and the sentence turned up at about the same
+     moment its words started flying out of it. The whole of step one is
+     the question leaving the thread, and it cannot leave somewhere it has
+     not arrived. Filling it here, on the press, means the bubble lands
+     first and the tokenizing is read as coming OUT of it. */
+  showQuestion(text);
 
   const bt = turn("bot");
   bt.classList.add("working");

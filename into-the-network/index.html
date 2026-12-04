@@ -259,20 +259,28 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    It is the largest thing on the screen and it was the only part of the
    screen not admitting there was a light.
 
-   So the pane takes the same wave as everything else, at a fifth of the
-   strength of the one the doors throw: a pale band drifting across the
-   glass, enough to read as a surface catching something when you are not
-   looking at it, not enough to compete with what is behind it. Barely off
-   vertical, because a reflection on an upright pane leans, and only barely
-   because it has to stay in register with the stroke it crosses at the same
-   moment. */
+   TWO BARS, FLAT. A soft gradient band is how a photograph of glass looks,
+   and a photograph of glass on top of a diagram is a smudge: it had a bright
+   middle that drew the eye to a place where nothing was happening. Drawn the
+   way a cel painter draws a highlight instead, as two hard edged bars of one
+   flat translucent grey, a wide one and a narrow one, it reads as glass
+   without pretending to be lit from anywhere in particular. There is no
+   brightest point to look at, which is the entire improvement.
+
+   Held very low. On a near black pane a flat three per cent white is a
+   change you notice at the edge of your eye and stop seeing when you look
+   straight at it, which is the right amount of attention for a reflection
+   to ask for. Barely off vertical, because a reflection on an upright pane
+   leans, and only barely because it has to stay in register with the stroke
+   it crosses at the same moment. */
 .stage::after{content:"";position:absolute;inset:0;z-index:3;
   pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(96deg,
-    rgba(255,255,255,0) 0%,    rgba(255,255,255,0) 33%,
-    rgba(255,255,255,.022) 42%, rgba(255,255,255,.05) 50%,
-    rgba(255,255,255,.022) 58%, rgba(255,255,255,0) 67%,
-    rgba(255,255,255,0) 100%);
+    transparent 0 40.5%,
+    rgba(255,255,255,.019) 40.5% 46.5%,
+    transparent 46.5% 49.5%,
+    rgba(255,255,255,.019) 49.5% 51.8%,
+    transparent 51.8% 100%);
   background-size:200vw 100%;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 
@@ -963,17 +971,35 @@ function blendAcc(c1,c2,k){
 }
 const mixc=(a,b,k)=>"rgb("+a.map((v,i)=>Math.round(v+(b[i]-v)*k)).join(",")+")";
 const REF=760;
+/* the way the camera is pointing this frame, and somewhere to do the
+   subtraction, both kept out of the per word loop */
+const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
 function labels(){
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
+  cam.getWorldDirection(FWD);
   const list=[];
   for(const n of NODES){
     if(n.op<=.02||!n.w) continue;
     const v=n.p.clone().project(cam);
     if(v.z<-1||v.z>1) continue;
-    const d=cam.position.distanceTo(n.p);
-    /* the far end of the range bottomed out at .3, which on a phone stage is
-       four pixels of type. Depth still reads, it just reads over a narrower
+    /* DEPTH, NOT DISTANCE.
+
+       This was the straight line distance from the camera to the word, which
+       is not what a lens does. A perspective projection scales by how far
+       along its own axis a thing is, so two words side by side on one plane
+       are the same size however far out to the side either of them sits; and
+       a lens focuses on a plane, so those two words are equally sharp. Using
+       the distance instead made both fall off towards the edges of the
+       frame, and the wider the layout the worse it got: with the sentence
+       opened out across the whole pane the first and last words came out
+       noticeably smaller and softer than the ones in the middle, as though
+       the sentence were curved away from you. It is not. It is flat, and it
+       is all the same distance away.
+
+       The far end of the range bottoms out at .60 rather than .3, which on a
+       phone was four pixels of type. Depth still reads, over a narrower
        range than it used to. */
+    const d=Math.max(80, FWD.dot(DTMP.subVectors(n.p, cam.position)));
     list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,s:cl(REF/d,.60,2.1),z:v.z});
   }
   list.sort((a,b)=>b.z-a.z);
@@ -1158,9 +1184,14 @@ let ROWG=168;               /* and how far apart those rows sit */
    and below that it does not have beside, but only a little of it: stretched
    to fill the height, the top row's neighbours climbed out of the frame and a
    word's network read as a column rather than a neighbourhood. */
-const KID_R=66, KID_DEPTH=110;
-const kidUp=()=>lerp(1.3,1.5,cl((1.5-VW/VH)/.9));
-const kidReach=()=>KID_R*kidUp()+26;
+/* Both are worked out per question, below, from the frame the type size
+   leaves: a neighbourhood is as wide as its word's share of the row and as
+   tall as its row's share of the glass. They were fixed, and a short
+   question therefore drew five words and their people across a quarter of
+   the pane with the rest of it empty. */
+const KID_DEPTH=110;
+let KIDR=66, KIDUP=1.3;
+const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
   const r=Math.floor(i/COLS), c=i%COLS, rows=Math.ceil(NQ/COLS);
@@ -1432,9 +1463,8 @@ function buildCloud(){
     if(r.role===0){ const t=seat(r.parent); r.p2=V3(t.x,t.y,0); return; }
     if(r.role===2){ r.p2=null; return; }
     const a=seat(r.parent);
-    const up=kidUp();
-    const R=36+(1-r.rel)*30, th=ang(r);
-    r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*up, (r.rel-.45)*200);
+    const R=KIDR*(.55+(1-r.rel)*.45), th=ang(r);
+    r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*KIDUP, (r.rel-.45)*200);
   });
   nodes=recs.map((r,j)=>{
     const st=r.p2||lay[j][0];
@@ -1559,12 +1589,44 @@ async function sequence(){
   const two = Math.ceil(NQ/2);
   if(Math.ceil(NQ/COLS) > 2 && two * pitch <= VW * .95) COLS = two;
   const rows = Math.ceil(NQ/COLS);
-  GAP = cl(Math.max(pitch, VW * .9 / COLS) / PPU, 60, 118);
-  /* What is left for the rows is the half-height at the NEAR face, not at the
-     centre: a neighbour sitting KID_DEPTH closer projects as if the frame were
-     that much smaller, and the ones that cropped were the near ones. */
-  const room = TANH()*(CAM2 - KID_DEPTH) - kidReach();
-  ROWG = rows > 1 ? cl(room*2/(rows-1), 130, 300) : 168;
+  /* AND THEN IT FILLS THE GLASS.
+
+     The gap was capped at a number, which is right for a question with
+     enough words in it to reach the edges and wrong for every question
+     without. Five words a hundred and eighteen apart sat in a huddle across
+     a quarter of the pane with the other three quarters empty, and the step
+     after it fills the pane completely: the same words, moments later, four
+     times the size. That jump was reading as the cloud being a bigger thing
+     rather than the same thing seen another way.
+
+     So the row is given the width and the neighbourhoods are given the
+     height. Each word gets a share of the row and its people reach about
+     half a share either side, which is as wide as they can be before one
+     word's company starts standing in another's. The type does not move,
+     because the type is set by where the camera is and the camera has not
+     moved: the same sentence at the same size, opened out to the edges of
+     the thing it is sitting in. */
+  const halfW = TANH() * CAM2 * (VW/VH);
+  const halfH = TANH() * (CAM2 - KID_DEPTH);
+  /* a narrow pane keeps a little more margin, because the neighbourhoods
+     reach the same distance either side whatever the pane is and on a phone
+     that is most of the way to the edge already */
+  const spread = (VW/VH) >= 1.2 ? 1.84 : 1.66;
+  GAP  = Math.max(pitch / PPU, spread * halfW / COLS);
+  /* A neighbourhood is sized by the height its row has been given, and then
+     held back by the gap so one word's people do not stand in the middle of
+     the next word's. Held back, not fenced in: on a phone the row is barely
+     eighty units wide a word and a neighbourhood that fits strictly between
+     two of them is a dozen words in a knot. They are allowed to reach into
+     each other, which is what depth is for, and what they did before any of
+     this was parameterised. */
+  const band = halfH * .92 / rows;
+  KIDR = cl(Math.min(band * .55, GAP * .72), 40, 150);
+  /* and it is an oval, not a column. The height is there to be used, but a
+     word whose people are stacked straight up and down reads as a list of
+     them rather than as a place. */
+  KIDUP = cl((band - 26) / KIDR, 1, 1.9);
+  ROWG  = rows > 1 ? band * 2 : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
@@ -1595,13 +1657,14 @@ async function sequence(){
   }
   const K=buildCloud();
 
-  /* the question, as it was typed */
-  const qel=$("q"); qel.innerHTML=""; qel.style.opacity=0;
+  /* the question, as it was typed. The page has already put it in the thread
+     and faded it up, on the press; this rebuilds the per word elements so a
+     replay starts from unmarked words, and leaves the bubble showing. */
+  const qel=$("q"); qel.innerHTML="";
   const marks=G.prompt.split(/(?=\s)/).map(w=>{
     const b=document.createElement("b"); b.textContent=w; qel.appendChild(b); return b;});
-  await sleep(120); if(me!==run) throw ABORT;
   qel.style.opacity=1;
-  await sleep(760); if(me!==run) throw ABORT;
+  await sleep(300); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
   mark(me,1,"1 / 5");
@@ -1771,6 +1834,42 @@ async function sequence(){
       const mx=m("x"), my=m("y"), mz=m("z");
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
     }
+
+    /* ---------- THE SPACE HAS COLOUR IN IT ----------
+
+       Two colours were doing all the work: clay for what the sentence is
+       acting on, grey for everything else. That is enough to say which word
+       is in focus and nothing at all about where in the space it sits, and
+       where in the space it sits is the only thing this step is about.
+
+       So the volume is a colour wheel. A word's hue is the DIRECTION it
+       lies in from the centre of the head's own reading of the space, taken
+       around the axis the camera orbits, and its saturation is how far out
+       it is: a word near the middle is barely tinted because it is barely
+       characterised, and one at the edge is firmly somewhere. Turn the
+       volume and you turn through the spectrum, which is a true statement
+       about it, because turning the volume is turning through the
+       directions this head reads with.
+
+       The wheel is seated so the first needle's own region lands on clay.
+       The sentence arrives out of step two in clay, and if the space it
+       arrived into were coloured arbitrarily, the first thing it did would
+       be to lurch. It opens in the house colour and the spectrum spreads
+       away from there. */
+    const DEG=180/Math.PI;
+    const HUE=[], SAT=[];
+    {
+      const p0=HSN[qIdx[0]]||V3(0,0,1);
+      const off=CLAY_H-Math.atan2(p0.x,p0.z)*DEG;
+      for(let j=0;j<HSN.length;j++){
+        const p=HSN[j];
+        HUE[j]=Math.atan2(p.x,p.z)*DEG+off;
+        SAT[j]=cl(Math.hypot(p.x,p.z)*.80,.12,.64);
+      }
+    }
+    /* and the short way round from clay, so a word crossing from one to the
+       other does not take the long way through the whole wheel to get there */
+    const nearClay=h=>{ while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360; return h; };
     const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SP={k:1};
     let OUT=null;
@@ -1899,17 +1998,48 @@ async function sequence(){
         nodes.push(gp); recs.push({role:4,w:"",n:gp,vis:[true]});
         HSN.push(o.from.clone()); ghosts.push(gp);
         o.trail=mkEdge(gp,nodes[o.j],GREY,0,.34);
-        o.reach=mkEdge(nodes[P.qj],nodes[o.j],ACC,0,.74);
+        /* and the line that carries a word in is the colour of the word it
+           is carrying, so what the focus is reaching for is legible before
+           you have read what arrived */
+        const hv=hsl(HUE[o.j],cl(SAT[o.j]*1.1,.2,.7),.56);
+        o.reach=mkEdge(nodes[P.qj],nodes[o.j],
+          (hv[0]<<16)|(hv[1]<<8)|hv[2],0,.74);
       });
       if(P.pull) P.bridge=mkEdge(nodes[qIdx[P.pull.i]],nodes[P.qj],ACC,0,.95);
     });
 
+    /* ---------- AND A WORD TAKES THE COLOUR OF WHAT IT PULLS IN ----------
+
+       Each word of the question starts clay, like everything did a moment
+       ago, and then the sentence hands it its company: five words from
+       somewhere in the volume, which is to say five words from somewhere on
+       the wheel. The word becomes where they came from, weighted by how
+       strongly each one arrived, and it KEEPS it. By the last beat the
+       sentence is a row of different colours standing in a coloured space,
+       and each one says which part of the space that word ended up drawing
+       on. That is the claim of the whole step, said in the one channel that
+       was sitting unused.
+
+       It is measured, not decorative: the company is the recorded pool, the
+       weighting is its recorded ranking at the top of the stack, and the
+       position is the head's own. Nothing here is chosen except the wheel's
+       starting angle. */
+    const beatHue=plan.map(()=>null), beatSat=plan.map(()=>null);
+    plan.forEach((P,i)=>{
+      let sx=0, sy=0, ss=0, w=0;
+      P.adds.forEach((o,m)=>{
+        const k=1/(1+m*.55), h=HUE[o.j]/DEG;
+        sx+=Math.cos(h)*k; sy+=Math.sin(h)*k; ss+=SAT[o.j]*k; w+=k;
+      });
+      if(!w) return;
+      beatHue[i]=nearClay(Math.atan2(sy,sx)*DEG);
+      /* a touch more saturated than its company's average: this is the word
+         the step is about, and it has to hold its own against five of them */
+      beatSat[i]=cl(ss/w*1.18,.20,.62);
+    });
+
     const base3=nodes.map(n=>n.base3);
     const sizes=nodes.map(n=>n.size);
-    /* a node that names its own hue is drawn in it whatever its warmth says,
-       so the hue has to come off before anything can be recoloured, and go
-       back on for every node that is not being recoloured this frame */
-    const hues=nodes.map(n=>n.hue);
     const DRIFTA=.22, TURN=1100, WORK=1600;
     const done=new Set();
     let curA=0, curB=0;
@@ -1951,6 +2081,9 @@ async function sequence(){
         OUTt[j]=live.has(j)?0:(((j*7+i*131)%5)<2?0:1);
       }
     }
+    /* which beat each question word is, so a word that has had its turn can
+       be given back the colour it earned on it */
+    const beatOf=new Map(); plan.forEach((P,i)=>beatOf.set(P.qj,i));
     function light(i,lit,arrive,prog){
       const P=plan[i], pg=prog===undefined?1:prog;
       for(let j=0;j<nodes.length;j++){
@@ -1961,7 +2094,21 @@ async function sequence(){
         const here=1-cl(OUT[j]/.34);
         let o=base3[j]*(done.has(j)?.34:.24)*here;
         if(r.role===0) o=mine?1:.55;
-        n.op=o; n.dr=r.role===0?0:.2; n.am=5; n.hue=hues[j];
+        n.op=o; n.dr=r.role===0?0:.2; n.am=5;
+        if(r.role===0){
+          /* the sentence's own words are the ones that EARN a colour, so
+             they are not coloured by where they stand. Before its beat a
+             word is clay, during it the colour arrives with the company
+             arriving, and after it the word keeps it. */
+          const bi=beatOf.has(j)?beatOf.get(j):-1;
+          const bh=bi>=0?beatHue[bi]:null;
+          if(bh===null){ n.hue=undefined; n.hueS=undefined; }
+          else if(bi===i){
+            n.hue=lerp(CLAY_H,bh,arrive); n.hueS=lerp(.62,beatSat[bi],arrive);
+          }
+          else if(done.has(j)){ n.hue=bh; n.hueS=beatSat[bi]; }
+          else { n.hue=undefined; n.hueS=undefined; }
+        } else { n.hue=HUE[j]; n.hueS=SAT[j]; }
         if(r.e2) r.e2.op=0;
         if(r.role===0) n.warm=mine?1:.35;
         else if(n.warm!==undefined) n.warm=0;
@@ -1985,7 +2132,12 @@ async function sequence(){
         Q.adds.forEach(o=>{ o.trail.op=0; o.reach.op=qi<i?.06:0; }); });
       P.adds.forEach(o=>{ const n=nodes[o.j];
         n.op=Math.max(n.op,.25+arrive*.72);
-        n.warm=arrive; n.size=sizes[o.j]*(1+.12*arrive);
+        /* they come up in their own colour, saturating as they land. Warming
+           them toward clay was the old way of saying these ones matter, and
+           it threw away the one thing they are here to say, which is where
+           in the space they came from. */
+        n.hueS=lerp(SAT[o.j],cl(SAT[o.j]*1.5,.26,.66),arrive);
+        n.size=sizes[o.j]*(1+.12*arrive);
         o.trail.op=Math.min(arrive,1-arrive)*1.7;
         o.reach.op=lit*(.25+arrive*.6);
         nodes[o.j].dr=0; });
@@ -2142,6 +2294,11 @@ async function sequence(){
       nodes.forEach((n,j)=>{ const r=recs[j];
         if(r.role===4){ n.op=0; return; }
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
+        /* and the colour arrives with the fold. The words come out of the
+           embedding step in clay and grey and settle into a space that has
+           hues in it, so the hue is faded up over the same move that puts
+           them in their places rather than switched on when it finishes. */
+        if(r.role!==0){ n.hue=HUE[j]; n.hueS=SAT[j]*t; }
         n.size=sz00[j]; n.dr=r.role===0?0:.2*t; });
       recs.forEach(r=>{ if(r.e2) r.e2.op=lerp(r.e2.op,.07,t); });
       HITS.length=0;
@@ -2613,6 +2770,20 @@ async function provider(onPct){
   return loading;
 }
 
+/* The question in the thread, split the way the engine wants to launch it:
+   one element per word, so step one can measure where each word is sitting
+   and fly it from exactly there. The engine rebuilds these when it runs, to
+   clear the marks a previous pass left on them, but it no longer owns when
+   they appear. */
+function showQuestion(text){
+  const q = $("q");
+  q.innerHTML = "";
+  text.split(/(?=\s)/).forEach(w => {
+    const b = document.createElement("b"); b.textContent = w; q.appendChild(b); });
+  q.style.opacity = 0;
+  requestAnimationFrame(() => { q.style.opacity = 1; });
+}
+
 /* ---- ask ---- */
 async function ask(text){
   const my = ++token;
@@ -2620,7 +2791,16 @@ async function ask(text){
 
   const ut = turn("user");
   claim($("q"), ut);
-  $("q").style.opacity = 0;
+  /* AND IT IS THERE BEFORE ANYTHING ELSE IS.
+
+     The bubble used to be filled by the engine, which does not start until
+     the tray has finished opening, so there was a second of blank glass
+     with no question above it and the sentence turned up at about the same
+     moment its words started flying out of it. The whole of step one is
+     the question leaving the thread, and it cannot leave somewhere it has
+     not arrived. Filling it here, on the press, means the bubble lands
+     first and the tokenizing is read as coming OUT of it. */
+  showQuestion(text);
 
   const bt = turn("bot");
   bt.classList.add("working");
