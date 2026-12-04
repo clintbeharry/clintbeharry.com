@@ -191,6 +191,39 @@ const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
 /* the axes table and which head's three columns of it the volume is laid out
    along, kept where the colour map can reach them */
 let HUEAX=null, HUEHVI=0;
+/* THE WHEEL, WORKED OUT ONCE AND EARLY.
+
+   It used to be computed at the top of the haystack, because that is where
+   it is used. But the step before wants it too: the embedding's words arrive
+   grey, the way a lookup result arrives, and then take the colour of where
+   they sit, so that the space the next step turns is a space you have
+   already watched being coloured in. A cut from grey type to a full spectrum
+   was the one hard edge left in the sequence.
+
+   So it is derived from the layout as soon as the layout exists, and both
+   steps read the same arrays. */
+let HUEA=[], SATA=[], HOFF=0, HNX=1, HNZ=1;
+const DEG=180/Math.PI;
+function buildHues(lay, qIdx){
+  const n=lay.length;
+  const ax=k=>{ const a=lay.map(L=>Math.abs(L[0][k])).sort((p,q)=>p-q);
+    return Math.max(1e-3, a[Math.floor(a.length*.92)]); };
+  HNX=ax("x"); HNZ=ax("z");
+  const nx=j=>cl(lay[j][0].x/HNX,-1,1), nz=j=>cl(lay[j][0].z/HNZ,-1,1);
+  /* seated so the first needle's own region lands on clay, which is the
+     colour the sentence arrives wearing */
+  const q0=(qIdx&&qIdx.length)?qIdx[0]:0;
+  HOFF=CLAY_H-Math.atan2(nx(q0),nz(q0))*DEG;
+  HUEA=[]; SATA=[];
+  for(let j=0;j<n;j++){
+    const x=nx(j), z=nz(j);
+    HUEA[j]=Math.atan2(x,z)*DEG+HOFF;
+    SATA[j]=cl(Math.hypot(x,z)*.80,.12,.64);
+  }
+}
+/* and the short way round from clay, so a word crossing from one to the
+   other does not take the long way through the whole wheel */
+const nearClay=h=>{ while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360; return h; };
 function labels(){
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
@@ -258,7 +291,8 @@ function labels(){
     /* a node may name its own hue, which is how the company carries which
        area of meaning it belongs to */
     ctx.fillStyle = it.n.hue!==undefined
-      ? "rgb("+hsl(it.n.hue,it.n.hueS===undefined?.62:it.n.hueS,.61).join(",")+")"
+      ? "rgb("+hsl(it.n.hue,it.n.hueS===undefined?.62:it.n.hueS,
+                  it.n.hueL===undefined?.61:it.n.hueL).join(",")+")"
       : it.n.warm!==undefined
         ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
         : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
@@ -967,6 +1001,7 @@ async function sequence(){
     CARETF=(1-FY)/2;
   }
   const K=buildCloud();
+  buildHues(lay, recs.map((r,j)=>r.role===0?j:-1).filter(j=>j>=0));
 
   /* the question, as it was typed. The page has already put it in the thread
      and faded it up, on the press; this rebuilds the per word elements so a
@@ -1020,14 +1055,34 @@ async function sequence(){
     });
   }
   const STEP=230;
-  await clock((NQ-1)*STEP+900,(_,el)=>{
+  /* THE NEIGHBOURS ARRIVE GREY AND THEN TAKE THEIR COLOUR.
+
+     A word's neighbourhood is a lookup: these are the words that sit near it
+     in the embedding, and arriving as plain grey type is what a lookup
+     result looks like. But where each of them sits is also what decides its
+     colour in the step after this, and that step was opening on a full
+     spectrum from nothing, which is the one hard cut left in the sequence.
+
+     So the colour arrives here, a moment behind the word, on the same wheel
+     the haystack uses. The embedding step fills in: grey words appearing
+     around the question, then colour washing into them where they stand. By
+     the time the volume forms there is nothing to introduce, and the story
+     the sequence tells in colour runs clean from end to end. Clay and white
+     for the sentence, the spectrum for the space it is being read in, and
+     clay again when the whole of it folds into a cursor. */
+  await clock((NQ-1)*STEP+1150,(_,el)=>{
     G.q.forEach((d,i)=>{
       const t0=i*STEP, k=io(seg(el,t0,t0+620));
       words[i].warm=io(seg(el,t0+120,t0+520));
       kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
+        const j=recs.indexOf(r);
         r.n.op=k*(.17+r.rel*.55);
         r.n.dr=.40; r.n.am=6.5;
         r.n.size=.88+r.rel*.34;
+        /* a beat behind its own arrival, and slower, so the two reads as one
+           word settling rather than as two things happening to it */
+        const c=io(seg(el,t0+420,t0+1480));
+        if(c>0&&HUEA[j]!==undefined){ r.n.hue=HUEA[j]; r.n.hueS=SATA[j]*c; }
         if(r.e2) r.e2.op=k*(.25+r.rel*.6);
       });
     });
@@ -1145,10 +1200,6 @@ async function sequence(){
        around, and the volume fills the tray on a phone and on a desktop by
        the same arithmetic. */
     const HSN=nodes.map((n,j)=>lay[j][0].clone());
-    /* kept out of the block below, because the colour map further down needs
-       the same divisors to put a word that is NOT in the volume on the same
-       wheel as the ones that are */
-    let HNX=1, HNZ=1;
     {
       /* on the ninety-second percentile, not the furthest word: one outlier
          three times further out than the rest sets the scale and pulls the
@@ -1156,7 +1207,6 @@ async function sequence(){
       const m=k=>{ const a=HSN.map(v=>Math.abs(v[k])).sort((p2,q)=>p2-q);
         return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
       const mx=m("x"), my=m("y"), mz=m("z");
-      HNX=mx; HNZ=mz;
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
     }
 
@@ -1181,16 +1231,10 @@ async function sequence(){
        arrived into were coloured arbitrarily, the first thing it did would
        be to lurch. It opens in the house colour and the spectrum spreads
        away from there. */
-    const DEG=180/Math.PI;
-    const HUE=[], SAT=[];
+    /* worked out before step two ran, so the embedding could colour its
+       words in with it; the same arrays, read again here */
+    const HUE=HUEA, SAT=SATA, off=HOFF;
     {
-      const p0=HSN[qIdx[0]]||V3(0,0,1);
-      const off=CLAY_H-Math.atan2(p0.x,p0.z)*DEG;
-      for(let j=0;j<HSN.length;j++){
-        const p=HSN[j];
-        HUE[j]=Math.atan2(p.x,p.z)*DEG+off;
-        SAT[j]=cl(Math.hypot(p.x,p.z)*.80,.12,.64);
-      }
       /* AND THE SAME WHEEL IS HANDED TO THE WRITING.
 
          Every word the model offered as a next word is in the recording's
@@ -1221,9 +1265,6 @@ async function sequence(){
         return "rgb("+hsl(h,sa,li===undefined?.62:li).join(",")+")";
       };
     }
-    /* and the short way round from clay, so a word crossing from one to the
-       other does not take the long way through the whole wheel to get there */
-    const nearClay=h=>{ while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360; return h; };
     const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SP={k:1};
     let OUT=null;
@@ -1454,7 +1495,7 @@ async function sequence(){
         const mine=(r.role===0&&j===P.qj);
         const here=1-cl(OUT[j]/.34);
         let o=base3[j]*(done.has(j)?.36:.27)*here;
-        if(r.role===0) o=mine?1:.55;
+        if(r.role===0) o=mine?1:.72;
         n.op=o; n.dr=r.role===0?0:.2; n.am=5;
         if(r.role===0){
           /* the sentence's own words are the ones that EARN a colour, so
@@ -1536,16 +1577,15 @@ async function sequence(){
       const P=plan[CUR], FS=10.5*Math.min(1.25,Math.max(.92,VW/1000));
       ctx.save();
       ctx.lineCap="butt";
-      /* a rule under every word of the question, so which words came from
-         the sentence and which the model fetched never needs working out */
-      qIdx.forEach(j=>{
-        const n=nodes[j]; if(n.op<=.05) return;
-        const [x,y]=to2(n.p);
-        ctx.globalAlpha=cl(n.op)*.4;
-        ctx.strokeStyle="#ffffff"; ctx.lineWidth=1.2;
-        ctx.beginPath();
-        ctx.moveTo(x-12,y+10); ctx.lineTo(x+12,y+10); ctx.stroke();
-      });
+      /* NO RULE UNDER THE QUESTION'S WORDS. It was there so that which
+         words came from the sentence and which the model fetched never
+         needed working out, and it did say that. But it put a short white
+         horizontal line under six words in a volume whose whole content is
+         lines between words, so the one mark that was not a relation looked
+         exactly like one. The words are told apart by weight instead: they
+         are the only bold type in the space, they are the only type drawn at
+         full brightness, and that is enough in a frame where everything else
+         is sitting back. */
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
       const said=new Set(), plates=[], u=(GT%PULSE)/PULSE;
@@ -1703,11 +1743,10 @@ async function sequence(){
       nodes.forEach((n,j)=>{ const r=recs[j];
         if(r.role===4){ n.op=0; return; }
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
-        /* and the colour arrives with the fold. The words come out of the
-           embedding step in clay and grey and settle into a space that has
-           hues in it, so the hue is faded up over the same move that puts
-           them in their places rather than switched on when it finishes. */
-        if(r.role!==0){ n.hue=HUE[j]; n.hueS=SAT[j]*t; }
+        /* the colour is already on the neighbours, put there as they
+           arrived in the step before; this brings the rest of the volume up
+           to meet them over the same move that puts everything in place */
+        if(r.role!==0){ n.hue=HUE[j]; n.hueS=lerp(n.hueS||0,SAT[j],t); }
         n.size=sz00[j]; n.dr=r.role===0?0:.2*t; });
       recs.forEach(r=>{ if(r.e2) r.e2.op=lerp(r.e2.op,.07,t); });
       HITS.length=0;
@@ -1896,11 +1935,25 @@ async function sequence(){
       const h0=hue0[n.i4];
       if(h0){ if(warm>=1){ n.hue=undefined; n.hueS=undefined; }
               else { n.hue=lerp(h0[0],CLAY_H,warm); n.hueS=lerp(h0[1],.62,warm); } }
-      n.op=n.op0*(1-gone)*(1-.35*packed);
+      /* IT GETS SOLID ON THE WAY IN, rather than thinner.
+
+         Four hundred words were being faded as they packed, so the last half
+         second was four hundred translucent things lying on top of each
+         other in a two pixel band, each one showing through the ones in
+         front: the overlaps beat against each other frame by frame and the
+         whole thing shimmered just before it was supposed to become a
+         steady cursor. A cursor is one opaque mark. So they go the other
+         way and come up to full as they close, and since the colour is
+         draining to clay over the same stretch, what the band becomes is a
+         single solid clay bar, which is already the thing it is about to
+         hand over to. Nothing is left to dissolve into anything. */
+      n.op=(n.op0>.02?lerp(n.op0,1,close):0)*(1-gone);
     });
     EDGES.forEach((e,ei)=>{
       e.col.copy(col0[ei]).lerp(CC,warm);
-      e.op=e.op0*(1-gone)*(1-.45*packed)*(e.stub?1-bye:1);
+      /* and the lines get out of the way instead of piling up with them: a
+         line between two words a pixel apart is not a line, it is noise */
+      e.op=e.op0*(1-gone)*(1-packed)*(e.stub?1-bye:1);
     });
     /* The moment the cursor exists, the page stops saying it is thinking:
        the thinking mark hands over to the cursor, because from here it is

@@ -258,6 +258,16 @@ function pin(th, el, y){
 async function ask(text){
   const my = ++token;
   if(window.stopRun) window.stopRun();
+  /* AND THE LAST ANSWER STOPS BEING HELD IN PLACE.
+
+     The watcher that keeps a finished answer from drifting is looking at the
+     thread's height, and the next question changes the thread's height by
+     four hundred and fifty pixels when its glass opens. So it did exactly
+     what it was built to do: it scrolled the thread back to keep the
+     previous answer where it was, which is the opposite of what is wanted
+     once there is a new question to watch. It is released the moment another
+     one is asked. */
+  if(pin.stop) pin.stop();
 
   const ut = turn("user");
   claim($("q"), ut);
