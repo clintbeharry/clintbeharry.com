@@ -1070,7 +1070,28 @@ async function sequence(){
      the sequence tells in colour runs clean from end to end. Clay and white
      for the sentence, the spectrum for the space it is being read in, and
      clay again when the whole of it folds into a cursor. */
-  await clock((NQ-1)*STEP+1150,(_,el)=>{
+  /* TWO BEATS, NOT ONE BLURRED INTO ITSELF.
+
+     The colour used to follow each word's own arrival, four hundred
+     milliseconds behind it. So the colour was staggered because the words
+     were staggered, and with six neighbourhoods coming in across a second
+     and a half there was never a moment when one thing was happening: words
+     landing on the left while colour washed through the middle while more
+     words landed on the right. Everything was moving and nothing was
+     legible.
+
+     They are separated. First the networks arrive, left to right, in grey,
+     which is the whole of the first idea: here is a word, here are the words
+     that sit near it. Then a second of nothing, which is what lets the first
+     idea finish. Then the colour, all of it at once, as a single move across
+     the whole picture, which is the second idea on its own: and here is
+     where all of them sit in the space. One beat each, in the order the two
+     ideas go in. */
+  const APPEAR=(NQ-1)*STEP+620, HOLD=900, TINT=1150;
+  await clock(APPEAR+HOLD+TINT+180,(_,el)=>{
+    /* one ramp for the colour, read by every word, so the wash crosses the
+       whole frame as one thing rather than as six */
+    const c=io(seg(el,APPEAR+HOLD,APPEAR+HOLD+TINT));
     G.q.forEach((d,i)=>{
       const t0=i*STEP, k=io(seg(el,t0,t0+620));
       words[i].warm=io(seg(el,t0+120,t0+520));
@@ -1079,9 +1100,6 @@ async function sequence(){
         r.n.op=k*(.17+r.rel*.55);
         r.n.dr=.40; r.n.am=6.5;
         r.n.size=.88+r.rel*.34;
-        /* a beat behind its own arrival, and slower, so the two reads as one
-           word settling rather than as two things happening to it */
-        const c=io(seg(el,t0+420,t0+1480));
         if(c>0&&HUEA[j]!==undefined){ r.n.hue=HUEA[j]; r.n.hueS=SATA[j]*c; }
         if(r.e2) r.e2.op=k*(.25+r.rel*.6);
       });
