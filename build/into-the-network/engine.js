@@ -120,8 +120,28 @@ function sync(){
     P[k]=A.x;P[k+1]=A.y;P[k+2]=A.z;P[k+3]=B.x;P[k+4]=B.y;P[k+5]=B.z;
     /* strength in the alpha channel, colour left at full value: folding it
        into rgb draws an opaque dark line the moment blending is not additive */
-    C[c]=C[c+4]=e.col.r; C[c+1]=C[c+5]=e.col.g; C[c+2]=C[c+6]=e.col.b;
-    C[c+3]=C[c+7]=g;
+    /* EACH END IS ITS OWN WORD'S END.
+
+       A line had one colour and one alpha from end to end, which gave the
+       web two faults at once. It ran grey through a volume where the words
+       are coloured by where they sit, so the one thing drawing the regions
+       together was the one thing not admitting there were regions. And it
+       held full strength all the way to a word that might not be drawn at
+       all, so lines ran out to the edge of the cloud and stopped dead at
+       nothing, several of them at the same nothing, which looks arbitrary
+       because you cannot see the reason: the reason is a word too faint to
+       read.
+
+       Both ends now carry their own word's colour and their own word's
+       opacity. A line between two regions is a gradient between them, and a
+       line to a word that is not there fades out on the way rather than
+       arriving somewhere. Nothing is culled and nothing is special-cased;
+       the line simply stops being visible where its reason does. */
+    const ca=e.a.hc||e.col, cb=e.b.hc||e.col;
+    C[c]=ca.r; C[c+1]=ca.g; C[c+2]=ca.b;
+    C[c+4]=cb.r; C[c+5]=cb.g; C[c+6]=cb.b;
+    C[c+3]=g*(.12+.88*cl(e.a.op*2.6));
+    C[c+7]=g*(.12+.88*cl(e.b.op*2.6));
   }
   egeo.setDrawRange(0,n*2);
   egeo.attributes.position.needsUpdate=true;
@@ -201,23 +221,28 @@ function labels(){
   }
   list.sort((a,b)=>b.z-a.z);
   ctx.textAlign="center";
-  /* Depth of field, which is what tells you there is glass in front of this
-     rather than a flat picture. A word's scale is already its distance from
-     the camera, so the blur comes straight off that: nothing at the front of
-     the box, a little over two pixels at the back of it.
+  /* THE DEPTH OF FIELD IS GONE, AND IT WAS THE SLOWDOWN.
 
-     Quantised, and only reset when the bucket changes. Setting ctx.filter
-     flushes the canvas, so one change per word would be a hundred and thirty
-     flushes a frame; the list is already sorted far to near, so the buckets
-     arrive in order and there are six or seven changes instead. */
-  let bucket=-1;
+     It softened the back of the box by a pixel or two, on the reasoning that
+     a little blur is what says there is glass in front of this rather than a
+     flat picture. It was quantised into a handful of buckets and the list is
+     sorted far to near, so there were six or seven ctx.filter changes a
+     frame rather than one per word, and by every measure of the JavaScript
+     it was costing nothing: the labels pass timed at two or three
+     milliseconds.
+
+     The cost was not in the JavaScript. A filtered 2D canvas draw is handed
+     to the rasteriser, which does the work after the call has returned, so
+     it never appears in a timer wrapped around the call. Counting frames
+     instead of timing them found it at once. Embedding, with sixty-five
+     words on the glass: four frames a second with the blur, seventy-one
+     without. The whole of the step-two-into-step-three choppiness was this,
+     and so was most of the rest.
+
+     Depth still reads, because it was never only the blur carrying it: a
+     word's size comes off its distance and so does its opacity, which is two
+     cues for the price of none. */
   for(const it of list){
-    /* Only the back third of the box softens, and not by much. Starting it
-       further forward put mid-depth words under two pixels of blur, which is
-       a legibility cost for an effect that only has to be felt. */
-    const want=Math.round(cl((.88-it.s)/.28)*1.7*PXS/.4)*.4;
-    if(want!==bucket){ bucket=want;
-      ctx.filter = want>.05 ? "blur("+want.toFixed(1)+"px)" : "none"; }
     const fs=it.n.size*12.5*it.s*PXS;
     if(fs<4.2*PXS) continue;
     /* words on the reply line share a baseline, the way type in a chat thread
@@ -481,7 +506,64 @@ function buildCloud(){
   const around=(a,n)=>a.length<=n?a
     :Array.from({length:n},(_,i)=>a[Math.round(i*a.length/n)%a.length]);
   G.q.forEach((d,i)=>around(d.assoc,KIDS).forEach((a,k)=>
-    recs.push({w:a.w,role:1,parent:i,k,xy:a.xy,rel:rel1(a.xy),h3:hash3(a.w)})));
+    recs.push({w:a.w,role:1,ring:1,parent:i,k,xy:a.xy,rel:rel1(a.xy),h3:hash3(a.w)})));
+  /* ---- A SECOND RING. ----
+
+     The embedding step drew one word and the eleven to thirteen neighbours
+     the recording carries for it, and that was the whole of it: a handful of
+     small stars round each word with a lot of black between them. The
+     recording's neighbour list is as long as it is and nothing here can make
+     it longer. But the recording also carries coordinates for every word it
+     ever saw, two hundred and sixty of them, including all sixty of those
+     neighbours, and in that space a neighbour has neighbours of its own.
+
+     So each of them gets two. They are found the same way the first ring
+     was: nearest in the recorded projection of the embedding space, by
+     straight distance over all twelve of its components, which is the same
+     measurement on the same numbers one step further out. They read as you
+     would hope. "clouds" brings "celestial" and "oceans"; "reasoning" brings
+     "rationale" and "justification"; "skies" brings "heavens" and
+     "astronomical".
+
+     And it says something the first ring could not. One ring is a word and
+     its associations, which is a lookup. Two is a word whose associations
+     have associations, which is the beginning of a space, and a space is
+     what the next step is going to turn. */
+  {
+    const AXE=(G.heads&&G.heads.ax)||G.axes||null;
+    if(AXE){
+      const dim=Math.min(12,(AXE[Object.keys(AXE)[0]]||[]).length);
+      const vocab=Object.keys(AXE);
+      const d2=(a,b)=>{ let t=0;
+        for(let i=0;i<dim;i++){ const u=a[i]-b[i]; t+=u*u; } return t; };
+      const taken=new Set(recs.map(r=>r.w.toLowerCase()));
+      const ring1=recs.filter(r=>r.role===1&&r.ring===1);
+      /* two each on a wide stage, one on a narrow one. A phone is showing
+         the same number of words through a third of the width, and a second
+         ring of two there stops being a network and becomes a smudge. */
+      const RING2=(VW/VH)>=1.2?2:1;
+      ring1.forEach(r=>{
+        const a=AXE[r.w]; if(!a) return;
+        const near=[];
+        for(const k of vocab){
+          if(k===r.w) continue;
+          const b=AXE[k]; if(!b) continue;
+          near.push([k,d2(a,b)]);
+        }
+        near.sort((m,n)=>m[1]-n[1]);
+        let put=0;
+        for(const [k] of near){
+          if(put>=RING2) break;
+          const lk=k.toLowerCase();
+          if(taken.has(lk)) continue;
+          if(!/^[A-Za-z][A-Za-z'-]{1,}$/.test(k)) continue;
+          taken.add(lk); put++;
+          recs.push({w:k,role:1,ring:2,parent:r.parent,pw:r.w,k:put,
+                     xy:null,rel:Math.max(.12,r.rel*.6),h3:hash3(k)});
+        }
+      });
+    }
+  }
   const best=new Map();
   G.reply.forEach(r=>r.cands.forEach(cd=>{const k=(cd.w||"").trim();
     if(k) best.set(k,Math.max(best.get(k)||0,cd.p));}));
@@ -667,16 +749,40 @@ function buildCloud(){
   recs.forEach(r=>{
     if(r.role===0){ const t=seat(r.parent); r.p2=V3(t.x,t.y,0); return; }
     if(r.role===2){ r.p2=null; return; }
+    if(r.ring===2) return;            /* seated below, around its own word */
     const a=seat(r.parent);
     const R=KIDR*(.55+(1-r.rel)*.45), th=ang(r);
     r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*KIDUP, (r.rel-.45)*200);
   });
+  /* and then the second ring, around the first, now that the first has
+     somewhere to be. Out along the line from its word to its own word, so
+     the pair reads as a thread leaving the middle rather than as a cluster,
+     and a third of the way back in depth so the two rings do not lie in one
+     plane. */
+  {
+    const byW=new Map();
+    recs.forEach(r=>{ if(r.role===1&&r.ring===1&&r.p2) byW.set(r.w,r); });
+    recs.forEach(r=>{
+      if(r.role!==1||r.ring!==2) return;
+      const par=byW.get(r.pw);
+      if(!par||!par.p2){ r.p2=null; return; }
+      const a=seat(r.parent);
+      const dx=par.p2.x-a.x, dy=par.p2.y-a.y;
+      const L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L;
+      /* fanned either side of that line rather than strung along it */
+      const sp=(r.k===1?-1:1)*(.55+r.h3[1]*.5);
+      const out=KIDR*(.52+r.h3[0]*.22);
+      r.p2=V3(par.p2.x+ux*out-uy*sp*out*.75,
+              par.p2.y+(uy*out+ux*sp*out*.75)*KIDUP*.55,
+              par.p2.z*.6+(r.h3[2]-.5)*120);
+    });
+  }
   nodes=recs.map((r,j)=>{
     const st=r.p2||lay[j][0];
     const n=mkNode(r.w,st.x,st.y,st.z,0);
-    n.size=r.role===0?1.26:(r.role===1?.98:.94);
+    n.size=r.role===0?1.26:(r.role===1?(r.ring===2?.80:.98):.94);
     n.bold=r.role===0;
-    n.base3=[1,.68,.60][r.role];
+    n.base3=r.role===1&&r.ring===2?.44:[1,.68,.60][r.role];
     n.rec=r; r.n=n; return n;
   });
   words=recs.filter(r=>r.role===0).map(r=>r.n);
@@ -900,10 +1006,19 @@ async function sequence(){
      neighbourhood with its far side cut off is a direction, not a
      neighbourhood. */
   const shown=new Map();
-  G.q.forEach((d,i)=>{
-    kids.filter(r=>r.parent===i).forEach(r=>{ shown.set(r,1);
-      const e=mkEdge(words[i],r.n,GREY,0,r.rel); r.e2=e; });
-  });
+  {
+    const byW=new Map();
+    kids.forEach(r=>{ if(r.ring!==2) byW.set(r.w,r); });
+    G.q.forEach((d,i)=>{
+      kids.filter(r=>r.parent===i).forEach(r=>{ shown.set(r,1);
+        /* a second ring word is joined to the word that brought it, which is
+           the whole claim of having one: these are not more neighbours of
+           the question, they are neighbours of its neighbours */
+        const from=r.ring===2?(byW.get(r.pw)||{}).n:words[i];
+        if(!from) return;
+        const e=mkEdge(from,r.n,GREY,0,r.rel); r.e2=e; });
+    });
+  }
   const STEP=230;
   await clock((NQ-1)*STEP+900,(_,el)=>{
     G.q.forEach((d,i)=>{
@@ -1090,6 +1205,12 @@ async function sequence(){
          glance that it is choosing between different regions of the space
          and not between six shades of the same thought, and the word it
          takes carries the colour of where it came from into the sentence. */
+      /* and the web is told, once: an edge reads its endpoints' colours
+         straight off the nodes rather than being recoloured every frame */
+      for(let j=0;j<nodes.length;j++){
+        const v=hsl(HUE[j],cl(SAT[j]*.9,.10,.56),.56);
+        nodes[j].hc={r:v[0]/255,g:v[1]/255,b:v[2]/255};
+      }
       const SX=HNX?RX/HNX:1, SZ=HNZ?RZ/HNZ:1, AXH=HUEAX, HI3=HUEHVI*3;
       window.hueOf=(w,li)=>{
         const a=AXH&&(AXH[w]||AXH[(w||"").trim()]);
@@ -1144,7 +1265,11 @@ async function sequence(){
       const qj=qIdx[i];
       const e=C?C.words.filter(z=>z.w===QW[i])[0]:null;
       const P={qj:qj, n:nodes[qj], w:QW[i],
-               near:kids.filter(r=>r.parent===i), adds:[], pull:null};
+               /* the first ring only: the second is in the volume and is
+                  lit with it, but a beat's "own people" are the neighbours
+                  the embedding gave this word, not their neighbours */
+               near:kids.filter(r=>r.parent===i&&r.ring!==2),
+               adds:[], pull:null};
       if(!e) return P;
       const last=e.at[e.at.length-1];
       /* the words the sentence adds: in the pool, NOT in the neighbourhood
@@ -1520,7 +1645,14 @@ async function sequence(){
            than no label. It lies across the line and hides the piece of it
            running underneath, which is what the plate is for. */
         ctx.save(); ctx.translate(mx,my);
-        const lab="means “"+o.via+"”";
+        /* BOTH WORDS, AND WHICH WAY ROUND. The plate named the bridge
+           word alone, so it said what the focus had come to be related
+           to and not what had done it, which is half a sentence and the
+           less useful half: the line it sits on is the only thing saying
+           where the push came from, and a line is not a name. White, on
+           the white line, because this is the sentence acting on itself;
+           the words in the volume keep the colour of where they sit. */
+        const lab='“'+QW[o.i]+'” suggests “'+o.via+'”';
         const lw=ctx.measureText(lab).width+12, lh=FS+6;
         ctx.globalAlpha=Math.min(1,a*2);
         ctx.beginPath();
@@ -1567,7 +1699,7 @@ async function sequence(){
          It was being dropped to nothing on every beat to quieten the frame,
          which quietened the one element doing the work of saying this is a
          space with things joined up inside it. */
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.11:0; });
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.30:0; });
       nodes.forEach((n,j)=>{ const r=recs[j];
         if(r.role===4){ n.op=0; return; }
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
@@ -1602,8 +1734,8 @@ async function sequence(){
         if(me!==run) throw ABORT;
       }
       hud(P.pull
-        ? "“"+QW[P.pull.i]+"” is what makes “"+P.w
-          +"” mean “"+P.pull.via+"” here"
+        ? "“"+QW[P.pull.i]+"” is what suggests “"+P.pull.via
+          +"” for “"+P.w+"” here"
         : (P.adds.length
             ? "“"+P.w+"”, and what this sentence puts beside it"
             : "“"+P.w+"”, and the neighbourhood it arrived with"));
@@ -1667,7 +1799,7 @@ async function sequence(){
       });
       /* and the web thins rather than going, because it is going to be
          gathered up with everything it joins */
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t*.55);
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.30:0)*(1-t*.55);
                          else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
       recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
     });
@@ -1717,10 +1849,16 @@ async function sequence(){
   /* Once the stack is a cursor there is nothing left to watch, so the hold
      between the squeeze finishing and the cloud clearing is dead time. The
      fade now starts almost on the beat the squeeze lands. */
-  await clock(2820,(_,t)=>{
-    const close=io(seg(t,1600,2460));
+  await clock(2980,(_,t)=>{
+    /* THE SQUEEZE WAITS FOR THE STRAGGLERS. It used to begin at 1600 while
+       the last words were still travelling in, so for the better part of a
+       second the band was tightening around a cursor that some of the cloud
+       had not reached yet, and those words sat above it. Everything is home
+       by 2050; the squeeze runs from there, which is the only way the whole
+       of it ends up inside the shape the cursor is about to be. */
+    const close=io(seg(t,2060,2620));
     const packed=io(seg(t,760,2050));
-    const gone=seg(t,2500,2700), bye=seg(t,120,620);
+    const gone=seg(t,2660,2860), bye=seg(t,120,620);
     /* The fold starts from wherever the camera happens to be, orbiting and
        off centre, and the camera finds its way head-on while the fold runs.
        Nothing waits for the shot. The cloud scales with the dolly so its
@@ -1732,7 +1870,7 @@ async function sequence(){
        after the step that spent half a minute establishing it. It resolves
        as it becomes a cursor, which is the moment there is one thing left
        to be the colour of. */
-    const warm=io(seg(t,1700,2900));
+    const warm=io(seg(t,1700,2660));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
     LOOK=V3(0,lerp(cam0[3],22,ck),0);

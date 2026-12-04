@@ -215,6 +215,45 @@ function hold(th, want){
   }
 }
 
+/* Keep an element exactly where it is on the screen, whatever has just been
+   added below it or taken away. hold() pins a scroll position at the moment
+   it is called, which is enough when nothing changes afterwards, and things
+   do change afterwards: the controls arrive, the inspector marks the
+   paragraph up, a field of candidate words is torn down. Any of those can
+   alter the thread's height, and a thread whose height changes while it is
+   scrolled to its limit gets its scroll clamped, which moves everything.
+   Checked again a moment later, and once more after that, the position
+   survives all of it. */
+function pin(th, el, y){
+  if(!th || !el) return;
+  const go = () => {
+    if(!el.isConnected) return stop();
+    const now = el.getBoundingClientRect().top;
+    if(Math.abs(now - y) > .5) hold(th, Math.round(th.scrollTop + now - y));
+  };
+  /* Watched, not polled. Three checks over a second and a quarter caught
+     the controls arriving and the inspector marking the paragraph up, and
+     missed whatever settles at six seconds: a phone still slid four pixels
+     after the checking had stopped. What moves the answer is the thread's
+     height changing, so that is the thing to watch, and then the answer is
+     put back the moment it happens rather than at times guessed in advance.
+     It stops when the turn stops being the last one, because from then on
+     the page belongs to the next question. */
+  let ro = null;
+  const stop = () => { if(ro){ ro.disconnect(); ro = null; } };
+  go();
+  if(typeof ResizeObserver === "function"){
+    ro = new ResizeObserver(go);
+    ro.observe(log);
+    if(el.parentElement) ro.observe(el.parentElement);
+  }
+  pin.stop && pin.stop();
+  pin.stop = stop;
+  /* and a backstop, for a change that moves nothing's box: a late webfont,
+     an image, anything that reflows without resizing what is being watched */
+  [160, 500, 1200, 2600].forEach(ms => setTimeout(() => { if(ro) go(); }, ms));
+}
+
 /* ---- ask ---- */
 async function ask(text){
   const my = ++token;
@@ -343,11 +382,16 @@ async function runInto(bt, G, qi, my){
   bt.classList.add("spoken");       /* the caption has nothing left to report */
   actions(bt);
   inspector(bt.querySelector(".reply"));
-  if(qi >= 0) loadBranches(qi);
   /* and it does NOT scroll to the bottom here. The controls and whatever the
      inspector adds all sit below the answer, so they are already visible
      without moving it, and jumping to the bottom to show them is the same
-     distracting slide by another route. */
+     distracting slide by another route. Where the answer is at this instant
+     is where it stays, and that is checked again over the next second and a
+     half rather than assumed. */
+  const ans = bt.querySelector(".reply") || bt.querySelector(".answer");
+  const y0 = ans ? ans.getBoundingClientRect().top : 0;
+  if(qi >= 0) loadBranches(qi);
+  if(ans) pin($("thread"), ans, y0);
 }
 
 /* Re-run the turn that last answered, optionally stopping on a step. Used by
