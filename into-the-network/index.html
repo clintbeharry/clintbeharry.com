@@ -100,8 +100,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   animation-delay:var(--phase,0s)}
 .think b:nth-child(2){animation-delay:calc(var(--phase,0s) - 780ms)}
 .think b:nth-child(3){animation-delay:calc(var(--phase,0s) - 660ms)}
-@keyframes thinkpulse{0%,72%,100%{opacity:.26;transform:scale(.78)}
-                      34%{opacity:1;transform:scale(1)}}
+@keyframes thinkpulse{0%,72%,100%{opacity:var(--dotlo);transform:scale(var(--dotslo))}
+                      34%{opacity:var(--dothi);transform:scale(var(--dotshi))}}
 /* The mark stays up until the answer is finished, not until the cursor
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
@@ -151,7 +151,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    mid-sentence, which is a poor way to explain anything */
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
-    var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
+    var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
+    var(--dimmer) 66%, var(--dimmer) 100%);
   background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
@@ -185,12 +186,57 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    taste: a page-wide wave crosses twenty-three pixels in thirty
    milliseconds. It keeps the beat instead, three times over, which is what
    a row of dots is read as anyway. */
+/* ---- WHAT THE LIGHT DOES WHEN IT IS PAUSED ----
+
+   Three dots going round and a white wave crossing the caption are the page
+   saying it is working on it. Paused, it is not working on it, and saying so
+   anyway is the interface contradicting the button somebody just pressed.
+
+   Nothing stops, though. Stopping is what makes a pause look broken: an
+   animation halted on whatever frame it was on leaves a bright band sitting
+   across half a word, or one dot lit and two dark, which reads as stuck
+   rather than as held. And an animation that stops has to be started again,
+   out of phase with every other animation that stopped at a different
+   moment, which is the problem the single page-wide wave exists to solve.
+
+   So the light goes OUT instead, and keeps travelling in the dark. Every
+   moving part here is driven by a colour or a pair of numbers rather than by
+   its own clock: the wave's bright stop, the stroke's bright stop, the two
+   ends of the dots' pulse. Those are registered properties, so they can be
+   transitioned, and pausing fades them to their own flat value over a third
+   of a second. The pulse flattens, the wave dims into the line it was
+   crossing, the shadow under the seam settles to its plain self, and what is
+   left is the same picture with nothing moving in it. Release it and the
+   light comes back up exactly where the wave had got to, because the wave
+   never stopped. */
+@property --sheen   { syntax:"<color>";  inherits:true; initial-value:#ffffff }
+@property --strokehi{ syntax:"<color>";  inherits:true; initial-value:#dc9263 }
+@property --strokemid{syntax:"<color>";  inherits:true; initial-value:#c4703f }
+@property --dotlo   { syntax:"<number>"; inherits:true; initial-value:.26 }
+@property --dothi   { syntax:"<number>"; inherits:true; initial-value:1 }
+@property --dotslo  { syntax:"<number>"; inherits:true; initial-value:.78 }
+@property --dotshi  { syntax:"<number>"; inherits:true; initial-value:1 }
+:root{
+  transition:--sheen .34s ease, --strokehi .34s ease, --strokemid .34s ease,
+             --dotlo .34s ease, --dothi .34s ease,
+             --dotslo .34s ease, --dotshi .34s ease}
+:root[data-paused="1"]{
+  --sheen:#ffffff66; --strokehi:#9c4e2d; --strokemid:#9c4e2d;
+  --dotlo:.46; --dothi:.46; --dotslo:.88; --dotshi:.88}
+:root[data-paused="1"] .door.up .cast::after{opacity:0}
+.door.up .cast::after{transition:opacity .34s ease}
+
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
 }
 .turn.bot .answer{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
+/* A word cools to the page's ink over a couple of seconds after it is taken,
+   from whatever colour the space it came out of gave it. Long enough to be
+   read as a colour, short enough that a finished paragraph is black and
+   white type and not a rainbow. */
+.tok .word{transition:color 2.3s ease}
 
 /* The visualisation sits where a chat puts its thinking, and sits ON the
    thread rather than inside a frame. A border and a darker fill made it read
@@ -368,8 +414,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the same keyframes, with nothing to resolve against but themselves. */
 .door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
   background:linear-gradient(90deg,
-    #9c4e2d 0%, #9c4e2d 30%, #c4703f 42%,
-    #dc9263 50%, #c4703f 58%, #9c4e2d 70%, #9c4e2d 100%);
+    #9c4e2d 0%, #9c4e2d 30%, var(--strokemid) 42%,
+    var(--strokehi) 50%, var(--strokemid) 58%, #9c4e2d 70%, #9c4e2d 100%);
   background-size:200vw 100%;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}
@@ -961,6 +1007,9 @@ const REF=760;
 /* the way the camera is pointing this frame, and somewhere to do the
    subtraction, both kept out of the per word loop */
 const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
+/* the axes table and which head's three columns of it the volume is laid out
+   along, kept where the colour map can reach them */
+let HUEAX=null, HUEHVI=0;
 function labels(){
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
@@ -1253,7 +1302,13 @@ function buildCloud(){
      step look like the model had found a handful of associations rather than
      a neighbourhood. They are drawn with transparency and they read through
      each other, so a crowd is the better failure. */
-  const POOL=Math.round(lerp(22,48,DENSE)), KIDS=99;
+  /* More of it. The haystack is meant to read as a space with a great many
+     words in it that the sentence is picking its way through, and it was
+     being cut to about forty: enough to make the point, few enough that the
+     volume looked like a diagram of a dozen relations rather than a place.
+     The words cost almost nothing, they are drawn with transparency and they
+     read through each other, and a crowd is the better failure here. */
+  const POOL=Math.round(lerp(40,86,DENSE)), KIDS=99;
   recs=[];
   G.q.forEach((d,i)=>recs.push({w:d.w,role:0,parent:i,xy:null,rel:1,h3:hash3(d.w)}));
   /* A recorded neighbourhood is one word per direction, listed in order
@@ -1283,7 +1338,7 @@ function buildCloud(){
   if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>{
     const last=e.at[e.at.length-1];
     e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-      .sort((a,b)=>last[b]-last[a]).slice(0,4).forEach(j=>must.push(e.pool[j]));
+      .sort((a,b)=>last[b]-last[a]).slice(0,7).forEach(j=>must.push(e.pool[j]));
     const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3).sort((a,b)=>b[3]-a[3])[0];
     if(pl) must.push(pl[2]);
   });
@@ -1331,6 +1386,7 @@ function buildCloud(){
      there is no model to ask. */
   const HD_=G.heads&&G.heads.ax?G.heads.ax:null;
   const AX=HD_||G.axes||null;
+  HUEAX=AX;
   const onAxes=t=>r=>{ const a=AX&&AX[r.w]; return a
     ? V3(a[t*3]*RX, a[t*3+1]*RY, a[t*3+2]*RZ) : null; };
   const GUESS=[
@@ -1367,6 +1423,7 @@ function buildCloud(){
      head's reading, and the needles are where that head put them. */
   const NV=HD_?(G.heads.views.length):1;
   const HVI=HD_?Math.min(1,NV-1):0;
+  HUEHVI=HVI;
   if(HD_) G.heads.shown=HVI;
   const LAYOUTS=[(function(){ const real=onAxes(HVI), g=GUESS[0];
     return r=>real(r)||g(r); })()];
@@ -1812,6 +1869,10 @@ async function sequence(){
        around, and the volume fills the tray on a phone and on a desktop by
        the same arithmetic. */
     const HSN=nodes.map((n,j)=>lay[j][0].clone());
+    /* kept out of the block below, because the colour map further down needs
+       the same divisors to put a word that is NOT in the volume on the same
+       wheel as the ones that are */
+    let HNX=1, HNZ=1;
     {
       /* on the ninety-second percentile, not the furthest word: one outlier
          three times further out than the rest sets the scale and pulls the
@@ -1819,6 +1880,7 @@ async function sequence(){
       const m=k=>{ const a=HSN.map(v=>Math.abs(v[k])).sort((p2,q)=>p2-q);
         return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
       const mx=m("x"), my=m("y"), mz=m("z");
+      HNX=mx; HNZ=mz;
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
     }
 
@@ -1853,6 +1915,29 @@ async function sequence(){
         HUE[j]=Math.atan2(p.x,p.z)*DEG+off;
         SAT[j]=cl(Math.hypot(p.x,p.z)*.80,.12,.64);
       }
+      /* AND THE SAME WHEEL IS HANDED TO THE WRITING.
+
+         Every word the model offered as a next word is in the recording's
+         axes table, because capture wrote one there for all of them, so a
+         candidate has a real position in this head's space exactly as the
+         words standing in the volume do. That means the last step can be
+         coloured by the same rule as this one, out of the same numbers,
+         rather than by a second scheme that happens to look similar.
+
+         What it gives is worth having: the field of words the model is
+         choosing between is spread across the spectrum, so you can see at a
+         glance that it is choosing between different regions of the space
+         and not between six shades of the same thought, and the word it
+         takes carries the colour of where it came from into the sentence. */
+      const SX=HNX?RX/HNX:1, SZ=HNZ?RZ/HNZ:1, AXH=HUEAX, HI3=HUEHVI*3;
+      window.hueOf=(w,li)=>{
+        const a=AXH&&(AXH[w]||AXH[(w||"").trim()]);
+        if(!a||a.length<HI3+3) return null;
+        const x=cl(a[HI3]*SX,-1,1), z=cl(a[HI3+2]*SZ,-1,1);
+        const h=Math.atan2(x,z)*DEG+off;
+        const sa=cl(Math.hypot(x,z)*.80,.12,.64);
+        return "rgb("+hsl(h,sa,li===undefined?.62:li).join(",")+")";
+      };
     }
     /* and the short way round from clay, so a word crossing from one to the
        other does not take the long way through the whole wheel to get there */
@@ -1905,7 +1990,7 @@ async function sequence(){
          the embedding already gave this word, ranked by where they stand at
          the top of the stack */
       P.adds=e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-        .sort((a,b)=>last[b]-last[a]).slice(0,4)
+        .sort((a,b)=>last[b]-last[a]).slice(0,7)
         .map(j=>({w:e.pool[j], j:byW.has(e.pool[j].toLowerCase())
                                  ?byW.get(e.pool[j].toLowerCase()):-1}))
         /* and never another of the QUESTION's own words. "water" is in the
@@ -1942,7 +2027,7 @@ async function sequence(){
       P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1&&!DULL.test(q[0]))
         .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3]}))
         .filter(o=>o.i>=0&&o.i!==i)
-        .sort((a,b)=>b.d-a.d).slice(0,2);
+        .sort((a,b)=>b.d-a.d).slice(0,3);
       const pl=(e.pull||[]).filter(q=>q[3]>=.4&&q[1]>=.3&&!DULL.test(q[0]))
                            .sort((a,b)=>b[3]-a[3])[0];
       if(pl){
@@ -2109,7 +2194,7 @@ async function sequence(){
          just not wired. */
       P.near.forEach((r,ni)=>{ const n=r.n;
         n.op=Math.max(n.op,(.22+r.rel*.52)*(.3+lit*.7)); n.warm=0;
-        if(r.e2) r.e2.op=ni<6?(.05+lit*.34):0; });
+        if(r.e2) r.e2.op=ni<9?(.05+lit*.34):0; });
       /* every other beat's reach lines go quiet. They were set once, when
          that word was in focus, and never set again, so by the last beat six
          words were all still throwing bright orange lines at company nobody
@@ -2174,7 +2259,7 @@ async function sequence(){
       });
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      const said=new Set(), u=(GT%PULSE)/PULSE;
+      const said=new Set(), plates=[], u=(GT%PULSE)/PULSE;
       (P.infl||[]).forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[P.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
@@ -2217,13 +2302,36 @@ async function sequence(){
            to be fully lit. Gated on the lighting it was there for a little
            over half of each beat, and absent for the half a reader spends
            working out what they are looking at. */
-        /* and only the strongest gets named. A second and third plate in
-           the same frame is a reader deciding which to read rather than
-           reading one. */
-        if(m>0||o.d<.4||said.has(o.via)) return;
-        said.add(o.via);
+        /* NAME ALL OF THEM THAT FIT. Only the strongest was named, on the
+           grounds that a second plate is a reader deciding which to read
+           rather than reading one. But a beat usually has two or three words
+           of the sentence pushing on the word in focus, and showing one of
+           them says the focus has a single cause, which is the wrong claim
+           and the less interesting one. The real reason to show one was that
+           two plates landed on top of each other.
+
+           So: draw them until they collide, and stop. Each is placed a
+           little further along its own line than the last, which separates
+           them before the test has to; anything still overlapping something
+           already drawn is dropped rather than stacked. */
+        /* The floor is on how strongly the source pushed, and it was set
+           where a second DISTINCT bridge word usually fell just under it:
+           "cold" is pushed to "inside" by three words and to "frozen" by a
+           fourth at .39, and the one that says something new was the one
+           being dropped. Several sources pushing the same word still get one
+           plate between them, because two identical plates stacked up read
+           as a fault rather than as agreement, and their lines already say
+           how many of them there are. */
+        if(o.d<.3||said.has(o.via)||plates.length>=3) return;
         const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        {
+          const lw0=ctx.measureText("means \u201c"+o.via+"\u201d").width+12;
+          const box=[mx-lw0/2-7, my-FS/2-7, mx+lw0/2+7, my+FS/2+7];
+          if(plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])) return;
+          plates.push(box);
+        }
+        said.add(o.via);
         /* HORIZONTAL. Always. Set along the line, the plate flipped end over
            end as the volume turned and on a steep one had to be read with
            your head on one side. A label is read at a glance or it is worse
@@ -2653,7 +2761,10 @@ function turn(role){
     const h = $("hud");
     if(h){ claim(h, row); h.textContent = ""; }
   }
-  log.appendChild(t); scroll();
+  log.appendChild(t);
+  const pad = $("pad");
+  if(pad){ pad.style.height = "0px"; log.appendChild(pad); }
+  scroll();
   return t;
 }
 /* The caption, not the whole line. Setting textContent on .who wiped out the
@@ -2769,6 +2880,40 @@ function showQuestion(text){
     const b = document.createElement("b"); b.textContent = w; q.appendChild(b); });
   q.style.opacity = 0;
   requestAnimationFrame(() => { q.style.opacity = 1; });
+}
+
+/* Keep the thread at a given scroll position, making room for it if the
+   thread is not tall enough to hold it. Everything that lands after an
+   answer does, the controls under it and anything the inspector adds, is
+   laid out below the answer and therefore cannot move it; the only thing
+   that can is the scroll being clamped, so this is the one thing to guard. */
+function hold(th, want){
+  const pad = $("pad") || (() => {
+    const d = document.createElement("div");
+    d.id = "pad"; d.setAttribute("aria-hidden", "true");
+    /* the log is a flex column, and a flex child with a height is still a
+       flex child: left to itself it shrank to whatever space was going,
+       which for a pad whose entire job is to BE space meant it gave back
+       about two fifths of what it was asked for */
+    d.style.flex = "0 0 auto";
+    log.appendChild(d); return d;
+  })();
+  if(want <= 0){ pad.style.height = "0px"; th.scrollTop = Math.max(0, want); return; }
+  /* Asked for, then checked, rather than worked out. The arithmetic version
+     read the scroll room as scrollHeight minus clientHeight, which reports
+     nought both when the content exactly fills the thread and when it falls
+     a hundred pixels short of filling it, so the pad came out short by
+     however much slack there already was. Setting it, reading back what the
+     thread actually did, and making up the difference converges in two
+     passes and does not care what the layout is doing. */
+  let h = 0;
+  pad.style.height = "0px";
+  th.scrollTop = want;
+  for(let i = 0; i < 3 && th.scrollTop < want - .5; i++){
+    h += want - th.scrollTop;
+    pad.style.height = h + "px";
+    th.scrollTop = want;
+  }
 }
 
 /* ---- ask ---- */
@@ -2900,7 +3045,10 @@ async function runInto(bt, G, qi, my){
   actions(bt);
   inspector(bt.querySelector(".reply"));
   if(qi >= 0) loadBranches(qi);
-  scroll();
+  /* and it does NOT scroll to the bottom here. The controls and whatever the
+     inspector adds all sit below the answer, so they are already visible
+     without moving it, and jumping to the bottom to show them is the same
+     distracting slide by another route. */
 }
 
 /* Re-run the turn that last answered, optionally stopping on a step. Used by
@@ -2944,6 +3092,11 @@ function pauseUI(){
   const on = !!(window.isPaused && window.isPaused());
   b.dataset.p = on ? "1" : "0";
   b.setAttribute("aria-label", on ? "Play" : "Pause");
+  /* and the page is told, because what is paused is not the button, it is
+     everything the button was driving: the dots, the caption's wave, the lit
+     edge and the shadow under it all rest together or the pause only half
+     happened */
+  document.documentElement.dataset.paused = on ? "1" : "0";
 }
 window.pauseUI = pauseUI;
 /* Called by the engine every time it crosses a step boundary, including the
@@ -3141,24 +3294,37 @@ function collapse(stage, bot){
       stage.style.transition = "none"; stage.style.overflow = "";
       stage.style.height = "0px"; stage.style.opacity = "0";
       void stage.offsetHeight;
-      /* Scroll absorbs the difference when there is any scroll to spend. On a
-         short thread there is none, so whatever is left over is glided rather
-         than jumped: the answer slides the last inch into its place in the
-         thread instead of arriving there between two frames. */
-      if(p && th) th.scrollTop += p.getBoundingClientRect().top - before;
       stage.remove(); $("park").appendChild(stage);
-      if(p){
-        const d = p.getBoundingClientRect().top - before;
-        if(Math.abs(d) > 1){
-          p.style.transition = "none";
-          p.style.transform = "translateY(" + (-d) + "px)";
-          void p.offsetHeight;
-          p.style.transition = "transform .36s cubic-bezier(.33,0,.18,1)";
-          p.style.transform = "";
-          setTimeout(() => { p.style.transition = ""; p.style.transform = ""; }, 420);
-        }
-      }
       stage.style.transition = ""; stage.style.height = ""; stage.style.opacity = "";
+      /* NOTHING MOVES. NOT A LITTLE, NOT SMOOTHLY, NOT AT ALL.
+
+         Four hundred and fifty pixels of glass has just stopped existing,
+         and almost all of it was below the answer, so the thread is that
+         much shorter than it was. The answer's own place in the document is
+         barely changed. What changes is how far the thread CAN scroll, and
+         the browser clamps the scroll position to the new limit the instant
+         the height goes.
+
+         That clamp is the bump. On the first answer of a session there is no
+         scroll to lose and nothing happens, which is why this looked solved.
+         On the second there was two hundred and seventy pixels of it, the
+         clamp handed all of it back at once, and the correction below could
+         not give it away again because scrollTop was already nought. What
+         was left over got glided, and a quarter of a second of the finished
+         answer sliding a third of the way down the screen is precisely the
+         thing a panel closing over it was supposed to rule out.
+
+         So the thread is given somewhere to keep the scroll instead. A pad
+         at the end of the log, exactly as tall as the scroll that would
+         otherwise be clamped away, means the position we want is still a
+         position the thread can hold, and the answer stays on the pixel it
+         was written on. The pad is the empty space under the last message
+         that every chat thread has anyway, and it is recomputed, not
+         accumulated, so it never grows. */
+      if(p && th){
+        const want = Math.round(th.scrollTop + p.getBoundingClientRect().top - before);
+        hold(th, want);
+      }
       r();
       /* the doors now leave six hundred milliseconds after the sheen does,
          so the answer steps out of the tray that much later: it waits for
@@ -3246,6 +3412,23 @@ function buildTok(step){
   const tok = el("span", "tok");
   const word = el("span", "word");
   word.textContent = step.tok;
+  /* THE COLOUR COMES WITH THE WORD.
+
+     The haystack hands over a map from a word to where it sits in the
+     attention head's space, and every word the model offered here has a
+     place in it. So the field is drawn across the spectrum of that space:
+     the candidates are not six shades of one thought, they are different
+     regions, and now they look like it. The word taken arrives in the
+     sentence wearing the colour of where it came from and cools to the
+     page's ink over the next couple of seconds, so a finished line is
+     ordinary type and a line being written still shows its origins. */
+  const hue = window.hueOf ? window.hueOf(step.tok, .66) : null;
+  if(hue){
+    word.style.color = hue;
+    /* a frame to be seen in, then it cools. The transition is on the class,
+       so the cooling runs even though the colour is being cleared. */
+    setTimeout(() => { word.classList.add("cool"); word.style.color = ""; }, 420);
+  }
   tok.appendChild(word);
 
   /* Rank order, by share, every time. The recording puts the word that was
@@ -3327,6 +3510,8 @@ function buildTok(step){
        shots were landing near invisible, and a candidate worth nothing is
        still worth seeing */
     row.style.setProperty("--o", (.24 + Math.sqrt(c.p) * .66).toFixed(3));
+    const ch = window.hueOf ? window.hueOf(c.w, .62) : null;
+    if(ch) row.style.color = ch;
     const a = place[i].a * Math.PI / 180, R = place[i].R;
     row.style.setProperty("--cx", "0%");       /* reach out to the right */
     row.style.setProperty("--x", (Math.cos(a) * R).toFixed(1) + "px");

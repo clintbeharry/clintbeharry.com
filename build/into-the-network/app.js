@@ -60,7 +60,10 @@ function turn(role){
     const h = $("hud");
     if(h){ claim(h, row); h.textContent = ""; }
   }
-  log.appendChild(t); scroll();
+  log.appendChild(t);
+  const pad = $("pad");
+  if(pad){ pad.style.height = "0px"; log.appendChild(pad); }
+  scroll();
   return t;
 }
 /* The caption, not the whole line. Setting textContent on .who wiped out the
@@ -176,6 +179,40 @@ function showQuestion(text){
     const b = document.createElement("b"); b.textContent = w; q.appendChild(b); });
   q.style.opacity = 0;
   requestAnimationFrame(() => { q.style.opacity = 1; });
+}
+
+/* Keep the thread at a given scroll position, making room for it if the
+   thread is not tall enough to hold it. Everything that lands after an
+   answer does, the controls under it and anything the inspector adds, is
+   laid out below the answer and therefore cannot move it; the only thing
+   that can is the scroll being clamped, so this is the one thing to guard. */
+function hold(th, want){
+  const pad = $("pad") || (() => {
+    const d = document.createElement("div");
+    d.id = "pad"; d.setAttribute("aria-hidden", "true");
+    /* the log is a flex column, and a flex child with a height is still a
+       flex child: left to itself it shrank to whatever space was going,
+       which for a pad whose entire job is to BE space meant it gave back
+       about two fifths of what it was asked for */
+    d.style.flex = "0 0 auto";
+    log.appendChild(d); return d;
+  })();
+  if(want <= 0){ pad.style.height = "0px"; th.scrollTop = Math.max(0, want); return; }
+  /* Asked for, then checked, rather than worked out. The arithmetic version
+     read the scroll room as scrollHeight minus clientHeight, which reports
+     nought both when the content exactly fills the thread and when it falls
+     a hundred pixels short of filling it, so the pad came out short by
+     however much slack there already was. Setting it, reading back what the
+     thread actually did, and making up the difference converges in two
+     passes and does not care what the layout is doing. */
+  let h = 0;
+  pad.style.height = "0px";
+  th.scrollTop = want;
+  for(let i = 0; i < 3 && th.scrollTop < want - .5; i++){
+    h += want - th.scrollTop;
+    pad.style.height = h + "px";
+    th.scrollTop = want;
+  }
 }
 
 /* ---- ask ---- */
@@ -307,7 +344,10 @@ async function runInto(bt, G, qi, my){
   actions(bt);
   inspector(bt.querySelector(".reply"));
   if(qi >= 0) loadBranches(qi);
-  scroll();
+  /* and it does NOT scroll to the bottom here. The controls and whatever the
+     inspector adds all sit below the answer, so they are already visible
+     without moving it, and jumping to the bottom to show them is the same
+     distracting slide by another route. */
 }
 
 /* Re-run the turn that last answered, optionally stopping on a step. Used by
@@ -351,6 +391,11 @@ function pauseUI(){
   const on = !!(window.isPaused && window.isPaused());
   b.dataset.p = on ? "1" : "0";
   b.setAttribute("aria-label", on ? "Play" : "Pause");
+  /* and the page is told, because what is paused is not the button, it is
+     everything the button was driving: the dots, the caption's wave, the lit
+     edge and the shadow under it all rest together or the pause only half
+     happened */
+  document.documentElement.dataset.paused = on ? "1" : "0";
 }
 window.pauseUI = pauseUI;
 /* Called by the engine every time it crosses a step boundary, including the
@@ -548,24 +593,37 @@ function collapse(stage, bot){
       stage.style.transition = "none"; stage.style.overflow = "";
       stage.style.height = "0px"; stage.style.opacity = "0";
       void stage.offsetHeight;
-      /* Scroll absorbs the difference when there is any scroll to spend. On a
-         short thread there is none, so whatever is left over is glided rather
-         than jumped: the answer slides the last inch into its place in the
-         thread instead of arriving there between two frames. */
-      if(p && th) th.scrollTop += p.getBoundingClientRect().top - before;
       stage.remove(); $("park").appendChild(stage);
-      if(p){
-        const d = p.getBoundingClientRect().top - before;
-        if(Math.abs(d) > 1){
-          p.style.transition = "none";
-          p.style.transform = "translateY(" + (-d) + "px)";
-          void p.offsetHeight;
-          p.style.transition = "transform .36s cubic-bezier(.33,0,.18,1)";
-          p.style.transform = "";
-          setTimeout(() => { p.style.transition = ""; p.style.transform = ""; }, 420);
-        }
-      }
       stage.style.transition = ""; stage.style.height = ""; stage.style.opacity = "";
+      /* NOTHING MOVES. NOT A LITTLE, NOT SMOOTHLY, NOT AT ALL.
+
+         Four hundred and fifty pixels of glass has just stopped existing,
+         and almost all of it was below the answer, so the thread is that
+         much shorter than it was. The answer's own place in the document is
+         barely changed. What changes is how far the thread CAN scroll, and
+         the browser clamps the scroll position to the new limit the instant
+         the height goes.
+
+         That clamp is the bump. On the first answer of a session there is no
+         scroll to lose and nothing happens, which is why this looked solved.
+         On the second there was two hundred and seventy pixels of it, the
+         clamp handed all of it back at once, and the correction below could
+         not give it away again because scrollTop was already nought. What
+         was left over got glided, and a quarter of a second of the finished
+         answer sliding a third of the way down the screen is precisely the
+         thing a panel closing over it was supposed to rule out.
+
+         So the thread is given somewhere to keep the scroll instead. A pad
+         at the end of the log, exactly as tall as the scroll that would
+         otherwise be clamped away, means the position we want is still a
+         position the thread can hold, and the answer stays on the pixel it
+         was written on. The pad is the empty space under the last message
+         that every chat thread has anyway, and it is recomputed, not
+         accumulated, so it never grows. */
+      if(p && th){
+        const want = Math.round(th.scrollTop + p.getBoundingClientRect().top - before);
+        hold(th, want);
+      }
       r();
       /* the doors now leave six hundred milliseconds after the sheen does,
          so the answer steps out of the tray that much later: it waits for
@@ -653,6 +711,23 @@ function buildTok(step){
   const tok = el("span", "tok");
   const word = el("span", "word");
   word.textContent = step.tok;
+  /* THE COLOUR COMES WITH THE WORD.
+
+     The haystack hands over a map from a word to where it sits in the
+     attention head's space, and every word the model offered here has a
+     place in it. So the field is drawn across the spectrum of that space:
+     the candidates are not six shades of one thought, they are different
+     regions, and now they look like it. The word taken arrives in the
+     sentence wearing the colour of where it came from and cools to the
+     page's ink over the next couple of seconds, so a finished line is
+     ordinary type and a line being written still shows its origins. */
+  const hue = window.hueOf ? window.hueOf(step.tok, .66) : null;
+  if(hue){
+    word.style.color = hue;
+    /* a frame to be seen in, then it cools. The transition is on the class,
+       so the cooling runs even though the colour is being cleared. */
+    setTimeout(() => { word.classList.add("cool"); word.style.color = ""; }, 420);
+  }
   tok.appendChild(word);
 
   /* Rank order, by share, every time. The recording puts the word that was
@@ -734,6 +809,8 @@ function buildTok(step){
        shots were landing near invisible, and a candidate worth nothing is
        still worth seeing */
     row.style.setProperty("--o", (.24 + Math.sqrt(c.p) * .66).toFixed(3));
+    const ch = window.hueOf ? window.hueOf(c.w, .62) : null;
+    if(ch) row.style.color = ch;
     const a = place[i].a * Math.PI / 180, R = place[i].R;
     row.style.setProperty("--cx", "0%");       /* reach out to the right */
     row.style.setProperty("--x", (Math.cos(a) * R).toFixed(1) + "px");

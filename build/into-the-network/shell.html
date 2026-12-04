@@ -100,8 +100,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   animation-delay:var(--phase,0s)}
 .think b:nth-child(2){animation-delay:calc(var(--phase,0s) - 780ms)}
 .think b:nth-child(3){animation-delay:calc(var(--phase,0s) - 660ms)}
-@keyframes thinkpulse{0%,72%,100%{opacity:.26;transform:scale(.78)}
-                      34%{opacity:1;transform:scale(1)}}
+@keyframes thinkpulse{0%,72%,100%{opacity:var(--dotlo);transform:scale(var(--dotslo))}
+                      34%{opacity:var(--dothi);transform:scale(var(--dotshi))}}
 /* The mark stays up until the answer is finished, not until the cursor
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
@@ -151,7 +151,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    mid-sentence, which is a poor way to explain anything */
 #hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
-    var(--dimmer) 0%, var(--dimmer) 34%, #ffffff 50%, var(--dimmer) 66%, var(--dimmer) 100%);
+    var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
+    var(--dimmer) 66%, var(--dimmer) 100%);
   background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
@@ -185,12 +186,57 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    taste: a page-wide wave crosses twenty-three pixels in thirty
    milliseconds. It keeps the beat instead, three times over, which is what
    a row of dots is read as anyway. */
+/* ---- WHAT THE LIGHT DOES WHEN IT IS PAUSED ----
+
+   Three dots going round and a white wave crossing the caption are the page
+   saying it is working on it. Paused, it is not working on it, and saying so
+   anyway is the interface contradicting the button somebody just pressed.
+
+   Nothing stops, though. Stopping is what makes a pause look broken: an
+   animation halted on whatever frame it was on leaves a bright band sitting
+   across half a word, or one dot lit and two dark, which reads as stuck
+   rather than as held. And an animation that stops has to be started again,
+   out of phase with every other animation that stopped at a different
+   moment, which is the problem the single page-wide wave exists to solve.
+
+   So the light goes OUT instead, and keeps travelling in the dark. Every
+   moving part here is driven by a colour or a pair of numbers rather than by
+   its own clock: the wave's bright stop, the stroke's bright stop, the two
+   ends of the dots' pulse. Those are registered properties, so they can be
+   transitioned, and pausing fades them to their own flat value over a third
+   of a second. The pulse flattens, the wave dims into the line it was
+   crossing, the shadow under the seam settles to its plain self, and what is
+   left is the same picture with nothing moving in it. Release it and the
+   light comes back up exactly where the wave had got to, because the wave
+   never stopped. */
+@property --sheen   { syntax:"<color>";  inherits:true; initial-value:#ffffff }
+@property --strokehi{ syntax:"<color>";  inherits:true; initial-value:#dc9263 }
+@property --strokemid{syntax:"<color>";  inherits:true; initial-value:#c4703f }
+@property --dotlo   { syntax:"<number>"; inherits:true; initial-value:.26 }
+@property --dothi   { syntax:"<number>"; inherits:true; initial-value:1 }
+@property --dotslo  { syntax:"<number>"; inherits:true; initial-value:.78 }
+@property --dotshi  { syntax:"<number>"; inherits:true; initial-value:1 }
+:root{
+  transition:--sheen .34s ease, --strokehi .34s ease, --strokemid .34s ease,
+             --dotlo .34s ease, --dothi .34s ease,
+             --dotslo .34s ease, --dotshi .34s ease}
+:root[data-paused="1"]{
+  --sheen:#ffffff66; --strokehi:#9c4e2d; --strokemid:#9c4e2d;
+  --dotlo:.46; --dothi:.46; --dotslo:.88; --dotshi:.88}
+:root[data-paused="1"] .door.up .cast::after{opacity:0}
+.door.up .cast::after{transition:opacity .34s ease}
+
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
 }
 .turn.bot .answer{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
+/* A word cools to the page's ink over a couple of seconds after it is taken,
+   from whatever colour the space it came out of gave it. Long enough to be
+   read as a colour, short enough that a finished paragraph is black and
+   white type and not a rainbow. */
+.tok .word{transition:color 2.3s ease}
 
 /* The visualisation sits where a chat puts its thinking, and sits ON the
    thread rather than inside a frame. A border and a darker fill made it read
@@ -368,8 +414,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the same keyframes, with nothing to resolve against but themselves. */
 .door::before{content:"";position:absolute;left:0;right:0;height:1.5px;
   background:linear-gradient(90deg,
-    #9c4e2d 0%, #9c4e2d 30%, #c4703f 42%,
-    #dc9263 50%, #c4703f 58%, #9c4e2d 70%, #9c4e2d 100%);
+    #9c4e2d 0%, #9c4e2d 30%, var(--strokemid) 42%,
+    var(--strokehi) 50%, var(--strokemid) 58%, #9c4e2d 70%, #9c4e2d 100%);
   background-size:200vw 100%;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}

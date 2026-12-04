@@ -168,6 +168,9 @@ const REF=760;
 /* the way the camera is pointing this frame, and somewhere to do the
    subtraction, both kept out of the per word loop */
 const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
+/* the axes table and which head's three columns of it the volume is laid out
+   along, kept where the colour map can reach them */
+let HUEAX=null, HUEHVI=0;
 function labels(){
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
@@ -460,7 +463,13 @@ function buildCloud(){
      step look like the model had found a handful of associations rather than
      a neighbourhood. They are drawn with transparency and they read through
      each other, so a crowd is the better failure. */
-  const POOL=Math.round(lerp(22,48,DENSE)), KIDS=99;
+  /* More of it. The haystack is meant to read as a space with a great many
+     words in it that the sentence is picking its way through, and it was
+     being cut to about forty: enough to make the point, few enough that the
+     volume looked like a diagram of a dozen relations rather than a place.
+     The words cost almost nothing, they are drawn with transparency and they
+     read through each other, and a crowd is the better failure here. */
+  const POOL=Math.round(lerp(40,86,DENSE)), KIDS=99;
   recs=[];
   G.q.forEach((d,i)=>recs.push({w:d.w,role:0,parent:i,xy:null,rel:1,h3:hash3(d.w)}));
   /* A recorded neighbourhood is one word per direction, listed in order
@@ -490,7 +499,7 @@ function buildCloud(){
   if(G.ctx&&G.ctx.words) G.ctx.words.forEach(e=>{
     const last=e.at[e.at.length-1];
     e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-      .sort((a,b)=>last[b]-last[a]).slice(0,4).forEach(j=>must.push(e.pool[j]));
+      .sort((a,b)=>last[b]-last[a]).slice(0,7).forEach(j=>must.push(e.pool[j]));
     const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3).sort((a,b)=>b[3]-a[3])[0];
     if(pl) must.push(pl[2]);
   });
@@ -538,6 +547,7 @@ function buildCloud(){
      there is no model to ask. */
   const HD_=G.heads&&G.heads.ax?G.heads.ax:null;
   const AX=HD_||G.axes||null;
+  HUEAX=AX;
   const onAxes=t=>r=>{ const a=AX&&AX[r.w]; return a
     ? V3(a[t*3]*RX, a[t*3+1]*RY, a[t*3+2]*RZ) : null; };
   const GUESS=[
@@ -574,6 +584,7 @@ function buildCloud(){
      head's reading, and the needles are where that head put them. */
   const NV=HD_?(G.heads.views.length):1;
   const HVI=HD_?Math.min(1,NV-1):0;
+  HUEHVI=HVI;
   if(HD_) G.heads.shown=HVI;
   const LAYOUTS=[(function(){ const real=onAxes(HVI), g=GUESS[0];
     return r=>real(r)||g(r); })()];
@@ -1019,6 +1030,10 @@ async function sequence(){
        around, and the volume fills the tray on a phone and on a desktop by
        the same arithmetic. */
     const HSN=nodes.map((n,j)=>lay[j][0].clone());
+    /* kept out of the block below, because the colour map further down needs
+       the same divisors to put a word that is NOT in the volume on the same
+       wheel as the ones that are */
+    let HNX=1, HNZ=1;
     {
       /* on the ninety-second percentile, not the furthest word: one outlier
          three times further out than the rest sets the scale and pulls the
@@ -1026,6 +1041,7 @@ async function sequence(){
       const m=k=>{ const a=HSN.map(v=>Math.abs(v[k])).sort((p2,q)=>p2-q);
         return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
       const mx=m("x"), my=m("y"), mz=m("z");
+      HNX=mx; HNZ=mz;
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
     }
 
@@ -1060,6 +1076,29 @@ async function sequence(){
         HUE[j]=Math.atan2(p.x,p.z)*DEG+off;
         SAT[j]=cl(Math.hypot(p.x,p.z)*.80,.12,.64);
       }
+      /* AND THE SAME WHEEL IS HANDED TO THE WRITING.
+
+         Every word the model offered as a next word is in the recording's
+         axes table, because capture wrote one there for all of them, so a
+         candidate has a real position in this head's space exactly as the
+         words standing in the volume do. That means the last step can be
+         coloured by the same rule as this one, out of the same numbers,
+         rather than by a second scheme that happens to look similar.
+
+         What it gives is worth having: the field of words the model is
+         choosing between is spread across the spectrum, so you can see at a
+         glance that it is choosing between different regions of the space
+         and not between six shades of the same thought, and the word it
+         takes carries the colour of where it came from into the sentence. */
+      const SX=HNX?RX/HNX:1, SZ=HNZ?RZ/HNZ:1, AXH=HUEAX, HI3=HUEHVI*3;
+      window.hueOf=(w,li)=>{
+        const a=AXH&&(AXH[w]||AXH[(w||"").trim()]);
+        if(!a||a.length<HI3+3) return null;
+        const x=cl(a[HI3]*SX,-1,1), z=cl(a[HI3+2]*SZ,-1,1);
+        const h=Math.atan2(x,z)*DEG+off;
+        const sa=cl(Math.hypot(x,z)*.80,.12,.64);
+        return "rgb("+hsl(h,sa,li===undefined?.62:li).join(",")+")";
+      };
     }
     /* and the short way round from clay, so a word crossing from one to the
        other does not take the long way through the whole wheel to get there */
@@ -1112,7 +1151,7 @@ async function sequence(){
          the embedding already gave this word, ranked by where they stand at
          the top of the stack */
       P.adds=e.pool.map((w,j)=>j).filter(j=>!e.from[j])
-        .sort((a,b)=>last[b]-last[a]).slice(0,4)
+        .sort((a,b)=>last[b]-last[a]).slice(0,7)
         .map(j=>({w:e.pool[j], j:byW.has(e.pool[j].toLowerCase())
                                  ?byW.get(e.pool[j].toLowerCase()):-1}))
         /* and never another of the QUESTION's own words. "water" is in the
@@ -1149,7 +1188,7 @@ async function sequence(){
       P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1&&!DULL.test(q[0]))
         .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3]}))
         .filter(o=>o.i>=0&&o.i!==i)
-        .sort((a,b)=>b.d-a.d).slice(0,2);
+        .sort((a,b)=>b.d-a.d).slice(0,3);
       const pl=(e.pull||[]).filter(q=>q[3]>=.4&&q[1]>=.3&&!DULL.test(q[0]))
                            .sort((a,b)=>b[3]-a[3])[0];
       if(pl){
@@ -1316,7 +1355,7 @@ async function sequence(){
          just not wired. */
       P.near.forEach((r,ni)=>{ const n=r.n;
         n.op=Math.max(n.op,(.22+r.rel*.52)*(.3+lit*.7)); n.warm=0;
-        if(r.e2) r.e2.op=ni<6?(.05+lit*.34):0; });
+        if(r.e2) r.e2.op=ni<9?(.05+lit*.34):0; });
       /* every other beat's reach lines go quiet. They were set once, when
          that word was in focus, and never set again, so by the last beat six
          words were all still throwing bright orange lines at company nobody
@@ -1381,7 +1420,7 @@ async function sequence(){
       });
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      const said=new Set(), u=(GT%PULSE)/PULSE;
+      const said=new Set(), plates=[], u=(GT%PULSE)/PULSE;
       (P.infl||[]).forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[P.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
@@ -1424,13 +1463,36 @@ async function sequence(){
            to be fully lit. Gated on the lighting it was there for a little
            over half of each beat, and absent for the half a reader spends
            working out what they are looking at. */
-        /* and only the strongest gets named. A second and third plate in
-           the same frame is a reader deciding which to read rather than
-           reading one. */
-        if(m>0||o.d<.4||said.has(o.via)) return;
-        said.add(o.via);
+        /* NAME ALL OF THEM THAT FIT. Only the strongest was named, on the
+           grounds that a second plate is a reader deciding which to read
+           rather than reading one. But a beat usually has two or three words
+           of the sentence pushing on the word in focus, and showing one of
+           them says the focus has a single cause, which is the wrong claim
+           and the less interesting one. The real reason to show one was that
+           two plates landed on top of each other.
+
+           So: draw them until they collide, and stop. Each is placed a
+           little further along its own line than the last, which separates
+           them before the test has to; anything still overlapping something
+           already drawn is dropped rather than stacked. */
+        /* The floor is on how strongly the source pushed, and it was set
+           where a second DISTINCT bridge word usually fell just under it:
+           "cold" is pushed to "inside" by three words and to "frozen" by a
+           fourth at .39, and the one that says something new was the one
+           being dropped. Several sources pushing the same word still get one
+           plate between them, because two identical plates stacked up read
+           as a fault rather than as agreement, and their lines already say
+           how many of them there are. */
+        if(o.d<.3||said.has(o.via)||plates.length>=3) return;
         const f=.4+m*.12;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        {
+          const lw0=ctx.measureText("means \u201c"+o.via+"\u201d").width+12;
+          const box=[mx-lw0/2-7, my-FS/2-7, mx+lw0/2+7, my+FS/2+7];
+          if(plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])) return;
+          plates.push(box);
+        }
+        said.add(o.via);
         /* HORIZONTAL. Always. Set along the line, the plate flipped end over
            end as the volume turned and on a steep one had to be read with
            your head on one side. A label is read at a glance or it is worse
