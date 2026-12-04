@@ -1478,13 +1478,20 @@ async function sequence(){
            little further along its own line than the last, which separates
            them before the test has to; anything still overlapping something
            already drawn is dropped rather than stacked. */
-        /* The floor is on how strongly the source pushed, and it was set
-           where a second DISTINCT bridge word usually fell just under it:
-           "cold" is pushed to "inside" by three words and to "frozen" by a
-           fourth at .39, and the one that says something new was the one
-           being dropped. Several sources pushing the same word still get one
-           plate between them, because two identical plates stacked up read
-           as a fault rather than as agreement.
+        /* THE FLOOR IS ON HOW HARD THE SOURCE PUSHED, and it belongs high.
+           Dropped to .3 to let a second bridge word through, it let the
+           bottom of the measurement through with it, and the bottom of this
+           measurement is noise: "What" was named as the thing making "bread"
+           mean "coffee", at .30, which is a real number and not a real
+           claim. The drop is normalised per word, so every word carries a
+           1.00 and everything else is a fraction of its own strongest; past
+           about half, what is left is the tail.
+
+           At .55 the ones that survive are the ones worth a sentence, and
+           there are still plenty of beats with two or three of them: "you"
+           is pushed to "water" by three different words, "number" to
+           "percentage" by two, "blue" to "orange" by two. The weaker ones
+           keep their lines. They are drawn, just not named.
 
            Which was true while they were being stacked. They are not any
            more: there is a real overlap test below, and two sources pushing
@@ -1494,7 +1501,7 @@ async function sequence(){
            sky blue", both "sky" and "Why" push "blue" toward "orange", and
            two lines arriving labelled the same thing is two words agreeing,
            which is a stronger claim than either of them alone. */
-        if(o.d<.3||plates.length>=3) return;
+        if(o.d<.55||plates.length>=3) return;
         /* spread further along the line for each one after the first, so two
            plates on two short nearly parallel lines have somewhere to be
            other than on top of each other */
@@ -1639,8 +1646,18 @@ async function sequence(){
       curA=lastA+t*.26; place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
+        /* THE WHOLE VOLUME GOES IN, not the shortlist. The chaff used to
+           be faded out here on the reasoning that the sentence and the
+           company it kept are a better thing to fold into a cursor than a
+           hundred and thirty words it had stopped looking at. But the step
+           before this one has just spent half a minute saying that the
+           hundred and thirty words ARE the space, and that the sentence
+           found its meaning by moving around in them. Emptying the room
+           before the fold says the opposite: that the rest of it was
+           scenery. It all goes in. The survivors come up and the rest sit
+           back, so the eye still knows which is which. */
         n.op=keep.has(j)?Math.max(op0b[j],lerp(op0b[j],r.role===0?1:.8,t))
-                        :op0b[j]*(1-t);
+                        :lerp(op0b[j],op0b[j]*.62,t);
         /* and the two kinds stay apart to the end: the question's words and
            the company this sentence brought them are clay, the neighbours
            the embedding had already given them stay grey */
@@ -1648,12 +1665,13 @@ async function sequence(){
         if(r.role===0) n.warm=1;
         else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
       });
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t);
+      /* and the web thins rather than going, because it is going to be
+         gathered up with everything it joins */
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t*.55);
                          else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
       recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
     });
     if(me!==run) throw ABORT;
-    nodes.forEach((n,j)=>{ if(!keep.has(j)) n.op=0; });
     LATE=null;
   }
 
@@ -1707,7 +1725,14 @@ async function sequence(){
        off centre, and the camera finds its way head-on while the fold runs.
        Nothing waits for the shot. The cloud scales with the dolly so its
        apparent size holds until the fold itself takes it. */
-    const warm=io(seg(t,800,2180));
+    /* The colour holds most of the way in and only comes home to clay at
+       the end. The whole volume is being gathered now rather than a dozen
+       survivors, and that volume's one distinguishing feature is that it is
+       a coloured space: bleaching it on the way in threw that away a second
+       after the step that spent half a minute establishing it. It resolves
+       as it becomes a cursor, which is the moment there is one thing left
+       to be the colour of. */
+    const warm=io(seg(t,1700,2900));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
     LOOK=V3(0,lerp(cam0[3],22,ck),0);

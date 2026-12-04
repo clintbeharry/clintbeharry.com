@@ -724,9 +724,13 @@ function buildTok(step){
   const hue = window.hueOf ? window.hueOf(step.tok, .66) : null;
   if(hue){
     word.style.color = hue;
-    /* a frame to be seen in, then it cools. The transition is on the class,
-       so the cooling runs even though the colour is being cleared. */
-    setTimeout(() => { word.classList.add("cool"); word.style.color = ""; }, 420);
+    /* It holds the colour for about as long as its share is in the air, and
+       only then cools. Four hundred milliseconds was the word going white
+       while the number saying why it was chosen was still rising off it,
+       which split one event into two. They belong together: the word
+       arrives in the colour of where it came from, the figure rises away in
+       the same colour, and the word goes to ink behind it. */
+    setTimeout(() => { word.style.color = ""; }, 1150);
   }
   tok.appendChild(word);
 
@@ -843,7 +847,14 @@ function wires(tok, fan, field, wi){
     ln.setAttribute("x1", ox.toFixed(1)); ln.setAttribute("y1", oy.toFixed(1));
     ln.setAttribute("x2", (x - 3).toFixed(1)); ln.setAttribute("y2", y.toFixed(1));
     const p = field[i] ? field[i].p : 0;
-    ln.setAttribute("stroke", i === wi ? "#d97757" : "#8a8a8a");
+    /* THE LINE IS THE COLOUR OF WHAT IT POINTS AT. Clay for the one taken
+       and grey for the rest said which was taken, which the highlight on
+       the row already says. Now that every candidate carries the colour of
+       where it sits in the attention space, a line in that colour says
+       which REGION the model is reaching into, and six lines of six
+       colours leaving one word is the shape of the choice. */
+    const cw = field[i] && window.hueOf ? window.hueOf(field[i].w, .60) : null;
+    ln.setAttribute("stroke", cw || (i === wi ? "#d97757" : "#8a8a8a"));
     /* the likelier the candidate, the heavier the line to it */
     ln.setAttribute("stroke-width", (0.5 + Math.sqrt(p) * 2.1).toFixed(2));
     ln.setAttribute("stroke-opacity", (0.2 + Math.sqrt(p) * 0.68).toFixed(2));
@@ -965,6 +976,13 @@ async function writeWords(p, caret, steps, my, rate){
        at once, so the line reads as a run of decisions rather than one */
     const lift = el("span", "lift");
     lift.textContent = share(took.p);
+    /* and the share rises in the word's own colour rather than in clay. It
+       is the figure for THIS word being chosen, so it belongs to the word,
+       and a clay number over a coloured word was the one piece of the line
+       still being coloured by what it is rather than by where it came
+       from. */
+    const lh = window.hueOf ? window.hueOf(step.tok, .62) : null;
+    if(lh) lift.style.color = lh;
     tok.appendChild(lift);
     requestAnimationFrame(() => lift.classList.add("go"));
     setTimeout(() => lift.remove(), 2700);

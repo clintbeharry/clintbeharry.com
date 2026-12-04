@@ -236,7 +236,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    from whatever colour the space it came out of gave it. Long enough to be
    read as a colour, short enough that a finished paragraph is black and
    white type and not a rainbow. */
-.tok .word{transition:color 2.3s ease}
+.tok .word{transition:color 1.9s ease}
 
 /* The visualisation sits where a chat puts its thinking, and sits ON the
    thread rather than inside a frame. A border and a darker fill made it read
@@ -2330,13 +2330,20 @@ async function sequence(){
            little further along its own line than the last, which separates
            them before the test has to; anything still overlapping something
            already drawn is dropped rather than stacked. */
-        /* The floor is on how strongly the source pushed, and it was set
-           where a second DISTINCT bridge word usually fell just under it:
-           "cold" is pushed to "inside" by three words and to "frozen" by a
-           fourth at .39, and the one that says something new was the one
-           being dropped. Several sources pushing the same word still get one
-           plate between them, because two identical plates stacked up read
-           as a fault rather than as agreement.
+        /* THE FLOOR IS ON HOW HARD THE SOURCE PUSHED, and it belongs high.
+           Dropped to .3 to let a second bridge word through, it let the
+           bottom of the measurement through with it, and the bottom of this
+           measurement is noise: "What" was named as the thing making "bread"
+           mean "coffee", at .30, which is a real number and not a real
+           claim. The drop is normalised per word, so every word carries a
+           1.00 and everything else is a fraction of its own strongest; past
+           about half, what is left is the tail.
+
+           At .55 the ones that survive are the ones worth a sentence, and
+           there are still plenty of beats with two or three of them: "you"
+           is pushed to "water" by three different words, "number" to
+           "percentage" by two, "blue" to "orange" by two. The weaker ones
+           keep their lines. They are drawn, just not named.
 
            Which was true while they were being stacked. They are not any
            more: there is a real overlap test below, and two sources pushing
@@ -2346,7 +2353,7 @@ async function sequence(){
            sky blue", both "sky" and "Why" push "blue" toward "orange", and
            two lines arriving labelled the same thing is two words agreeing,
            which is a stronger claim than either of them alone. */
-        if(o.d<.3||plates.length>=3) return;
+        if(o.d<.55||plates.length>=3) return;
         /* spread further along the line for each one after the first, so two
            plates on two short nearly parallel lines have somewhere to be
            other than on top of each other */
@@ -2491,8 +2498,18 @@ async function sequence(){
       curA=lastA+t*.26; place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
+        /* THE WHOLE VOLUME GOES IN, not the shortlist. The chaff used to
+           be faded out here on the reasoning that the sentence and the
+           company it kept are a better thing to fold into a cursor than a
+           hundred and thirty words it had stopped looking at. But the step
+           before this one has just spent half a minute saying that the
+           hundred and thirty words ARE the space, and that the sentence
+           found its meaning by moving around in them. Emptying the room
+           before the fold says the opposite: that the rest of it was
+           scenery. It all goes in. The survivors come up and the rest sit
+           back, so the eye still knows which is which. */
         n.op=keep.has(j)?Math.max(op0b[j],lerp(op0b[j],r.role===0?1:.8,t))
-                        :op0b[j]*(1-t);
+                        :lerp(op0b[j],op0b[j]*.62,t);
         /* and the two kinds stay apart to the end: the question's words and
            the company this sentence brought them are clay, the neighbours
            the embedding had already given them stay grey */
@@ -2500,12 +2517,13 @@ async function sequence(){
         if(r.role===0) n.warm=1;
         else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
       });
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t);
+      /* and the web thins rather than going, because it is going to be
+         gathered up with everything it joins */
+      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.11:0)*(1-t*.55);
                          else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
       recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
     });
     if(me!==run) throw ABORT;
-    nodes.forEach((n,j)=>{ if(!keep.has(j)) n.op=0; });
     LATE=null;
   }
 
@@ -2559,7 +2577,14 @@ async function sequence(){
        off centre, and the camera finds its way head-on while the fold runs.
        Nothing waits for the shot. The cloud scales with the dolly so its
        apparent size holds until the fold itself takes it. */
-    const warm=io(seg(t,800,2180));
+    /* The colour holds most of the way in and only comes home to clay at
+       the end. The whole volume is being gathered now rather than a dozen
+       survivors, and that volume's one distinguishing feature is that it is
+       a coloured space: bleaching it on the way in threw that away a second
+       after the step that spent half a minute establishing it. It resolves
+       as it becomes a cursor, which is the moment there is one thing left
+       to be the colour of. */
+    const warm=io(seg(t,1700,2900));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
     LOOK=V3(0,lerp(cam0[3],22,ck),0);
@@ -3452,9 +3477,13 @@ function buildTok(step){
   const hue = window.hueOf ? window.hueOf(step.tok, .66) : null;
   if(hue){
     word.style.color = hue;
-    /* a frame to be seen in, then it cools. The transition is on the class,
-       so the cooling runs even though the colour is being cleared. */
-    setTimeout(() => { word.classList.add("cool"); word.style.color = ""; }, 420);
+    /* It holds the colour for about as long as its share is in the air, and
+       only then cools. Four hundred milliseconds was the word going white
+       while the number saying why it was chosen was still rising off it,
+       which split one event into two. They belong together: the word
+       arrives in the colour of where it came from, the figure rises away in
+       the same colour, and the word goes to ink behind it. */
+    setTimeout(() => { word.style.color = ""; }, 1150);
   }
   tok.appendChild(word);
 
@@ -3571,7 +3600,14 @@ function wires(tok, fan, field, wi){
     ln.setAttribute("x1", ox.toFixed(1)); ln.setAttribute("y1", oy.toFixed(1));
     ln.setAttribute("x2", (x - 3).toFixed(1)); ln.setAttribute("y2", y.toFixed(1));
     const p = field[i] ? field[i].p : 0;
-    ln.setAttribute("stroke", i === wi ? "#d97757" : "#8a8a8a");
+    /* THE LINE IS THE COLOUR OF WHAT IT POINTS AT. Clay for the one taken
+       and grey for the rest said which was taken, which the highlight on
+       the row already says. Now that every candidate carries the colour of
+       where it sits in the attention space, a line in that colour says
+       which REGION the model is reaching into, and six lines of six
+       colours leaving one word is the shape of the choice. */
+    const cw = field[i] && window.hueOf ? window.hueOf(field[i].w, .60) : null;
+    ln.setAttribute("stroke", cw || (i === wi ? "#d97757" : "#8a8a8a"));
     /* the likelier the candidate, the heavier the line to it */
     ln.setAttribute("stroke-width", (0.5 + Math.sqrt(p) * 2.1).toFixed(2));
     ln.setAttribute("stroke-opacity", (0.2 + Math.sqrt(p) * 0.68).toFixed(2));
@@ -3693,6 +3729,13 @@ async function writeWords(p, caret, steps, my, rate){
        at once, so the line reads as a run of decisions rather than one */
     const lift = el("span", "lift");
     lift.textContent = share(took.p);
+    /* and the share rises in the word's own colour rather than in clay. It
+       is the figure for THIS word being chosen, so it belongs to the word,
+       and a clay number over a coloured word was the one piece of the line
+       still being coloured by what it is rather than by where it came
+       from. */
+    const lh = window.hueOf ? window.hueOf(step.tok, .62) : null;
+    if(lh) lift.style.color = lh;
     tok.appendChild(lift);
     requestAnimationFrame(() => lift.classList.add("go"));
     setTimeout(() => lift.remove(), 2700);
