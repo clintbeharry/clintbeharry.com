@@ -251,38 +251,25 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
     radial-gradient(135% 150% at 14% -22%,
       #141821 0%, #0d1118 30%, #070a0e 58%, #040608 82%, #020304 100%)}
 
-/* THE PANE IS IN THE WAVE TOO.
+/* NO STANDING HIGHLIGHT ON THE PANE.
 
-   The caption, the stroke and the dots were all being crossed by the one
-   light and the sheet of glass between them was not, which left the light
-   looking like something happening to the trim rather than to the surface.
-   It is the largest thing on the screen and it was the only part of the
-   screen not admitting there was a light.
+   There was one, briefly, on the reasoning that the caption and the stroke
+   and the dots were all being crossed by the one light and the sheet of
+   glass between them was not. It went from a soft gradient to two flat cel
+   painted bars to two per cent white, and at every strength it was the same
+   complaint: a thing moving across the middle of the frame, on its own loop,
+   over the one part of the screen somebody is actually reading. Turned down
+   far enough not to distract, it was not visible at all, and a moving
+   element nobody can see is cost with no return.
 
-   TWO BARS, FLAT. A soft gradient band is how a photograph of glass looks,
-   and a photograph of glass on top of a diagram is a smudge: it had a bright
-   middle that drew the eye to a place where nothing was happening. Drawn the
-   way a cel painter draws a highlight instead, as two hard edged bars of one
-   flat translucent grey, a wide one and a narrow one, it reads as glass
-   without pretending to be lit from anywhere in particular. There is no
-   brightest point to look at, which is the entire improvement.
-
-   Held very low. On a near black pane a flat three per cent white is a
-   change you notice at the edge of your eye and stop seeing when you look
-   straight at it, which is the right amount of attention for a reflection
-   to ask for. Barely off vertical, because a reflection on an upright pane
-   leans, and only barely because it has to stay in register with the stroke
-   it crosses at the same moment. */
-.stage::after{content:"";position:absolute;inset:0;z-index:3;
-  pointer-events:none;mix-blend-mode:screen;
-  background:linear-gradient(96deg,
-    transparent 0 40.5%,
-    rgba(255,255,255,.019) 40.5% 46.5%,
-    transparent 46.5% 49.5%,
-    rgba(255,255,255,.019) 49.5% 51.8%,
-    transparent 51.8% 100%);
-  background-size:200vw 100%;
-  animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
+   The rule was already written two comments down and should have settled
+   this: a highlight sliding about on its own loop is an animated GIF of
+   glass, and a highlight that travels once as the light source travels is
+   the surface catching it. The doors ARE the light source here. They throw
+   a sheen when they move, which is when there is something for a reflection
+   to be caused by, and the rest of the time the glass is simply glass. The
+   stroke and the shadow at the seam still carry the wave, because they are
+   trim at the edge of the frame rather than a film over the contents. */
 
 /* AND THE SHEEN IS KEPT INSIDE THE GLASS.
 
@@ -433,7 +420,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 @media (prefers-reduced-motion:reduce){
   .stage,.door{transition:none}
   .stage.sweep .sheen{animation:none}
-  .stage::after,.door.up .cast::after{animation:none;background:none}
+  .door.up .cast::after{animation:none;background:none}
 }
 
 #ov{pointer-events:none}
