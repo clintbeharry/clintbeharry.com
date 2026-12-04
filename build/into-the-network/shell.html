@@ -679,7 +679,20 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    own glyph given a name. Same clay, same round target inside a pill, so
    Replay under a finished answer is recognisably the same family of control
    as the one that was steering the sequence a moment ago. */
-.acts{display:flex;gap:6px;margin:11px 0 0}
+/* WELL CLEAR OF THE ANSWER.
+
+   Eleven pixels, which was fine for a paragraph that never moves and wrong
+   for this one. Every word of it opens a field of the words it might have
+   been when the pointer is on it, and that field hangs below the line it
+   belongs to, so on the last line it came down over these two buttons: it
+   covered them, and reaching for them took the pointer across the words
+   above, which opened the field that covered them. Picking a different word
+   then rewrites the sentence from that point, which can make it a line
+   longer while it is being written, and that landed on them too.
+
+   The gap is now deeper than the field reaches, so the buttons are always
+   somewhere the pointer can get to without crossing anything that reacts. */
+.acts{display:flex;gap:6px;margin:46px 0 0}
 .acts button{appearance:none;-webkit-appearance:none;cursor:pointer;
   display:inline-flex;align-items:center;gap:7px;height:27px;
   padding:0 12px 0 9px;border-radius:14px;

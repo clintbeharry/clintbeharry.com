@@ -1307,11 +1307,14 @@ async function sequence(){
         const r=recs[j];
         OUT0[j]=OUT[j];
         if(r.role===4){ OUTt[j]=0; continue; }
-        /* two in five of the rest stay as haystack, a different two in five
-           each beat, and the others leave. Showing them at a fraction of the
-           way out instead left them at a tenth of an opacity, which is not a
-           haystack, it is a smudge. In or gone. */
-        OUTt[j]=live.has(j)?0:(((j*7+i*131)%5)<2?0:1);
+        /* THREE in five of the rest stay as haystack, a different three in
+           five each beat, and the others leave. Two in five was emptying the
+           volume faster than the pool was filling it, so raising the number
+           of words in the space barely changed the number of words you could
+           see: the cap that mattered was this one. Showing the leavers at a
+           fraction of the way out instead left them at a tenth of an
+           opacity, which is not a haystack, it is a smudge. In or gone. */
+        OUTt[j]=live.has(j)?0:(((j*7+i*131)%5)<3?0:1);
       }
     }
     /* which beat each question word is, so a word that has had its turn can
@@ -1325,7 +1328,7 @@ async function sequence(){
         if(r.role===4){ n.op=0; continue; }
         const mine=(r.role===0&&j===P.qj);
         const here=1-cl(OUT[j]/.34);
-        let o=base3[j]*(done.has(j)?.34:.24)*here;
+        let o=base3[j]*(done.has(j)?.36:.27)*here;
         if(r.role===0) o=mine?1:.55;
         n.op=o; n.dr=r.role===0?0:.2; n.am=5;
         if(r.role===0){
@@ -1481,10 +1484,21 @@ async function sequence(){
            fourth at .39, and the one that says something new was the one
            being dropped. Several sources pushing the same word still get one
            plate between them, because two identical plates stacked up read
-           as a fault rather than as agreement, and their lines already say
-           how many of them there are. */
-        if(o.d<.3||said.has(o.via)||plates.length>=3) return;
-        const f=.4+m*.12;
+           as a fault rather than as agreement.
+
+           Which was true while they were being stacked. They are not any
+           more: there is a real overlap test below, and two sources pushing
+           one word are at two different places in the frame on two different
+           lines, so their plates do not land on each other. Hiding the second
+           was hiding the most interesting case in the data. On "why is the
+           sky blue", both "sky" and "Why" push "blue" toward "orange", and
+           two lines arriving labelled the same thing is two words agreeing,
+           which is a stronger claim than either of them alone. */
+        if(o.d<.3||plates.length>=3) return;
+        /* spread further along the line for each one after the first, so two
+           plates on two short nearly parallel lines have somewhere to be
+           other than on top of each other */
+        const f=.32+m*.23;
         const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
         {
           const lw0=ctx.measureText("means \u201c"+o.via+"\u201d").width+12;
