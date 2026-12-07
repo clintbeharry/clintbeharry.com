@@ -74,6 +74,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .turn.bot .who{display:flex;flex-direction:column;align-items:flex-start;
   gap:3px;margin:0 0 4px;
   font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:54px}
+.turn.bot .who{margin:7px 0 0}
 .turn.bot .wrow{display:flex;align-items:flex-start;gap:10px;width:100%}
 @media (max-width:760px){ .turn.bot .who{min-height:70px} }
 
@@ -106,6 +107,12 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
+/* And when it has nothing left to report it goes entirely. It sits UNDER the
+   glass now, so the fifty-four pixels it was reserving come off the bottom of
+   the turn rather than out from above the answer: nothing over it moves, and
+   the answer is left sitting directly under the question the way a chat
+   leaves it. */
+.turn.bot.spoken .who{display:none}
 
 /* ---- the transport ----
    The sequence is twenty-five seconds of things worth looking at and used to
@@ -500,13 +507,21 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .reply.inglass{position:absolute;z-index:0;margin:0;
   transform:translateY(-.74em)}
 .reply{position:relative;  /* the other sentence hangs off it */
-  --row:11px;             /* spacing once the field has settled */
+  --row:10px;             /* spacing once the field has settled */
   --gap:4px;              /* and how far under the word it settles */
   /* The band has to clear the field while it is OPEN, which hangs further
      down than the settled rows do. Tying it to the settled spacing meant the
      two could not be tuned apart: pulling the alternatives up under their
      word also pulled the next line up into the open field. */
-  --band:88px;
+  /* WHAT THE LINE COSTS WHILE IT IS BEING WRITTEN.
+     Three rejected words sit under each one at ten pixels apart, which is
+     about thirty, and the band was eighty-eight, so there were fifty
+     pixels of nothing between the bottom of one line's trace and the top of
+     the next. That is a sixth of a phone screen per line, seventeen lines
+     deep. The band has to clear the field while it is OPEN, which hangs
+     further than the settled rows do, so it comes down by bringing the open
+     field in rather than by cropping it. */
+  --band:62px;
   line-height:var(--band);margin:calc((1.6em - var(--band))/2) 0 0;
   white-space:pre-wrap;word-break:break-word;color:var(--ink)}
 /* finished, the words give back the room they were holding */
@@ -516,7 +531,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    slack in it meant every field landed squarely on the next line. Paid once,
    in the settled layout, rather than by moving the paragraph when the
    pointer arrives. */
-.reply.done{--band:2.05em;
+.reply.done{--band:1.78em;
   transition:line-height .55s cubic-bezier(.3,0,.2,1),margin-top .55s cubic-bezier(.3,0,.2,1)}
 /* Exploring does NOT reopen the band, and does not give the words back their
    padding either. Both of those relaid the paragraph out under the pointer:
@@ -544,15 +559,28 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
 .tok{position:relative;display:inline-block;white-space:pre;vertical-align:baseline;
   line-height:1.3;text-align:center;
+  /* kept as their own properties so the cursor can be put at the word's
+     left edge without having to know what the padding resolved to */
+  --padl:calc(var(--pad,0ch) * var(--spread,1));
+  --padr:calc(var(--pad,0ch) * var(--spread,1));
   /* Two falloffs, not one. --spread is the room a word takes, --mag is how
      strongly its field shows. Tied together, a neighbour at half strength
      showed a full-width field in half the room and sat on top of its
      neighbour's. Room has to open faster than the field appears. */
-  padding-left:calc(var(--pad,0ch) * var(--spread,1));
-  padding-right:calc(var(--pad,0ch) * var(--spread,1));
+  padding-left:var(--padl);
+  padding-right:var(--padr);
   transform-origin:50% 50%;
   transition:padding .26s cubic-bezier(.3,0,.2,1),
              transform .2s cubic-bezier(.3,0,.2,1)}
+/* THE FIRST WORD OF THE ANSWER STARTS WHERE THE ANSWER STARTS.
+   Every token is padded on both sides to make room for its field, which
+   centres the word in its own box. For the first word that put the first
+   letter a padding's width inside the column, while the network had just
+   folded itself into a cursor sitting ON the column's edge, so the handover
+   ended with a jump sideways. The same room, all of it taken on the right:
+   the box is the same width and in the same place, so the field above it is
+   unmoved, and the word begins on the edge the finished sentence begins on. */
+.tok.first{--padl:0ch;--padr:calc(var(--pad,0ch) * var(--spread,1) * 2)}
 .tok .word{display:inline-block;line-height:1.3;opacity:0;
   transition:opacity .2s ease,color .3s ease}
 .tok.set .word{opacity:1;color:var(--ink)}
@@ -681,7 +709,12 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   background:var(--clay);border-radius:1px;animation:blink 1.15s steps(1,end) infinite}
 /* the same height wherever it is, so the cursor the fold ends on and the
    cursor the writing runs on are one object that never resizes */
-.tok > .caret{position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+/* ON THE LEFT OF THE WORD, not in the middle of it. A cursor marks where
+   the next letter goes, and the next letter goes at the word's left edge.
+   Centred, it sat inside a word that had not been written yet, the lines to
+   the candidates left from the middle of a gap, and the handover from the
+   fold had to jump from the column's edge to the centre of the first word. */
+.tok > .caret{position:absolute;left:var(--padl);bottom:0;
   height:1.05em;vertical-align:baseline}
 @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
 

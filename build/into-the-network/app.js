@@ -366,6 +366,25 @@ async function runInto(bt, G, qi, my){
   const st = $("stage");
   st.style.height = ""; st.style.opacity = "";
   claim(st, bt);
+  /* AND THE STATUS LINE GOES UNDER THE GLASS, not over it.
+
+     The transport, the caption and the thinking mark sit in one row that
+     reserves fifty-four pixels on a desktop and seventy on a phone, because
+     the caption rewraps mid-sequence and the opening in the page must not
+     move when it does. Above the glass, that row is fifty-four pixels of
+     machinery between the question and the answer -- and the answer is
+     written at the top of the glass, so when the glass goes, the row is the
+     whole of the gap. It cannot simply be dropped at the end either: taking
+     fifty-four pixels out from ABOVE a finished answer moves the answer,
+     which is the one thing the close is built to prevent.
+     
+     Below it, none of that is a problem. The caption is a caption now, under
+     the thing it is describing, with the transport under the frame the way
+     every player in the world puts it, and when it has nothing left to say
+     it goes without disturbing a pixel of what is above it. The answer ends
+     up directly under the question, which is where a chat puts it. */
+  const wrow = bt.querySelector(".who");
+  if(wrow) bt.appendChild(wrow);
   /* twice: once now, and once after layout has taken the stage's height */
   showTurn(bt);
   requestAnimationFrame(() => showTurn(bt));
@@ -793,10 +812,19 @@ const FAN_N = 6;        /* candidates shown per word */
    SPREAD carries certainty: the arc is narrow where the model knew what came
    next and swings wide open where it did not. That is the reading available at
    a glance, before any single word is looked at. */
-const FAN_SPAN0 = 76, FAN_SPAN1 = 116;  /* degrees of arc: certain, uncertain */
-const FAN_MINY = 15;                    /* px, two rows may never sit closer */
+/* HOW FAR THE OPEN FIELD HANGS IS WHAT A LINE COSTS.
+   The band between one line of the answer and the next has to clear the
+   field while it is open, so these four numbers set the line height of the
+   whole paragraph being written: at a hundred and twenty-two pixels of reach
+   across a hundred and sixteen degrees, the lowest candidate landed a
+   hundred pixels under its word and the band had to be eighty-eight. Pulled
+   in, the same six candidates are still legible and still fan, and the band
+   comes down to sixty-two. On a phone that is four hundred pixels off a
+   seventeen-line answer. */
+const FAN_SPAN0 = 62, FAN_SPAN1 = 94;   /* degrees of arc: certain, uncertain */
+const FAN_MINY = 11;                    /* px, two rows may never sit closer */
 const FAN_TILT  = -6;                   /* the arc's centre line, just below level */
-const FAN_R0 = 44, FAN_R1 = 122;        /* and how far out each reaches */
+const FAN_R0 = 42, FAN_R1 = 104;        /* and how far out each reaches */
 /* cl() is the engine's clamp, declared above in the built page */
 /* 0 up through 3 down. A candidate that is punctuation would have closed the
    clause; one or two characters is the model starting to spell a different
@@ -817,7 +845,12 @@ const wobble = w => {
   for(let i = 0; i < w.length; i++){ h ^= w.charCodeAt(i); h = Math.imul(h, 16777619); }
   return ((h >>> 0) % 1000) / 1000 - .5;
 };
-const REST_GAP = 4, REST_ROW = 11;   /* these two match --gap and --row */
+const REST_GAP = 4, REST_ROW = 10;   /* these two match --gap and --row */
+/* HOW MANY REJECTED WORDS STAY UNDER EACH WORD. Four was a row more trace
+   than the eye reads and a row more height than the phone has. Three still
+   says the word was chosen out of a field rather than typed, and the fourth
+   is in the field anyway when you go back and open it. */
+const KEEP_N = 3;
 const MAX_CH = 13;      /* a long one is clipped so it cannot shove the line apart */
 /* Not a setTimeout. The reply is written by a chain of these, and a pause
    that stopped the canvas but let the words carry on writing themselves
@@ -979,7 +1012,14 @@ function wires(tok, fan, field, wi){
      the end rather than coming out of the thing. From the centre they read
      as radiating, which is what they are: one position, several ways it
      could go. */
-  const ox = tb.width / 2, oy = tb.height / 2;
+  /* ASKED, not assumed. The cursor used to be centred in the token, so the
+     middle of the token WAS the middle of the cursor. It sits on the word's
+     left edge now, and the lines have to leave from the thing they are
+     supposed to be leaving from, so its box is measured. */
+  const cel = tok.querySelector(".caret");
+  const cr = cel ? cel.getBoundingClientRect() : null;
+  const ox = cr ? (cr.left - tb.left + cr.width / 2) : tb.width / 2;
+  const oy = cr ? (cr.top - tb.top + cr.height / 2) : tb.height / 2;
   let deepest = 0;
   const lines = [];
   rows.forEach((row, i) => {
@@ -1039,8 +1079,17 @@ function wires(tok, fan, field, wi){
       st.setAttribute("offset", off); st.setAttribute("stop-color", col);
       grad.appendChild(st); return st;
     };
+    /* FIVE STOPS, NOT THREE. Three -- clear, white, clear -- is one ramp up
+       and one ramp down across the whole line, so at every moment most of
+       the line is partly lit and what you see is the line going white
+       rather than a light going along it. The bright stop is penned between
+       two clear ones a short way either side of it, and everything outside
+       that window stays dark, which is the volume's light: a point you can
+       watch move. */
     mk(0, "rgba(255,255,255,0)");
+    const b0 = mk(0, "rgba(255,255,255,0)");
     const hot = mk(0, "rgba(255,255,255,1)");
+    const b1 = mk(0, "rgba(255,255,255,0)");
     mk(1, "rgba(255,255,255,0)");
     const defs = document.createElementNS(NS, "defs");
     defs.appendChild(grad); svg.appendChild(defs);
@@ -1063,7 +1112,10 @@ function wires(tok, fan, field, wi){
       const step = () => {
         if(!pl.isConnected) return;
         const u = Math.min(1, (performance.now() - t0) / T);
-        hot.setAttribute("offset", (0.02 + u * 0.96).toFixed(3));
+        const at = 0.02 + u * 0.96, W = 0.10;
+        b0.setAttribute("offset", Math.max(0, at - W).toFixed(3));
+        hot.setAttribute("offset", at.toFixed(3));
+        b1.setAttribute("offset", Math.min(1, at + W).toFixed(3));
         /* and it goes out as it arrives, so the line is not left lit */
         pl.setAttribute("opacity", (u < .82 ? 1 : (1 - u) / .18).toFixed(3));
         if(u < 1) requestAnimationFrame(step);
@@ -1126,12 +1178,53 @@ async function writeReply(bot, G, my, at, qi){
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
   p.classList.add("done");
-  scroll();
   /* and the band settles before anything else happens. It eases shut over
      half a second, which was exactly the half second the doors were closing
      in: the message was being re-laid out underneath a panel coming down
      over it, and the seam was aiming at a line that was still moving. */
-  await new Promise(r => setTimeout(r, 620));
+  await new Promise(r => setTimeout(r, 380));
+  /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
+
+     The glass grows downward to hold a long answer and the thread follows
+     the writing down, so on a phone the top of the answer is a long way
+     above the fold by the time the last word lands. Everything after this
+     is built to keep the answer on the exact pixel it was written on, which
+     it did: it kept it on a pixel off the top of the screen, the doors shut
+     over nothing anybody could see, and the thread was left parked below
+     the end of the conversation.
+
+     Nothing moves during the close, so the answer has to be in view BEFORE
+     the close, not after. It happens while the band is still easing shut
+     and the paragraph is giving back the room it was written in -- a phone
+     drops from seventeen lines to four here -- so it reads as the writing
+     settling rather than as a jump, and by the time the sheen goes across
+     everything is where it will stay. */
+  reveal(p);
+  await new Promise(r => setTimeout(r, 420));
+}
+
+/* The answer, put where it can be read.
+
+   Only ever called when the answer is NOT already somewhere it can be read,
+   which on a desktop is never: a short answer in a tall window is in view
+   the moment it is written and this does nothing. It scrolls to put the top
+   of the answer just inside the thread, unless the whole answer already fits
+   and is merely hanging off the bottom, in which case it comes up by just
+   enough to clear it. Smooth, because this is the one place in the sequence
+   that is allowed to move: the writing has finished and the paragraph is
+   relaxing out of the shape it was written in. */
+function reveal(p){
+  const th = $("thread");
+  if(!th || !p || !p.isConnected) return;
+  const tr = th.getBoundingClientRect(), pr = p.getBoundingClientRect();
+  const top = tr.top + 18, bot = tr.bottom - 16;
+  let d = 0;
+  if(pr.top < top) d = pr.top - top;
+  else if(pr.bottom > bot) d = Math.min(pr.top - top, pr.bottom - bot);
+  if(Math.abs(d) < 2) return;
+  const want = Math.max(0, th.scrollTop + d);
+  if(th.scrollTo) th.scrollTo({ top: want, behavior: "smooth" });
+  else th.scrollTop = want;
 }
 
 /* THE GLASS IS MADE TALL ENOUGH FOR WHAT IS GOING INTO IT.
@@ -1188,6 +1281,7 @@ async function writeWords(p, caret, steps, my, rate){
        and its punctuation floats off on its own. */
     if(p.querySelector(".tok") && !/^[,.;:!?)\]'’]/.test(step.tok))
       p.insertBefore(document.createTextNode(" "), caret);
+    else if(!p.querySelector(".tok")) tok.classList.add("first");
     p.insertBefore(tok, caret);
     /* into the word while its field is open, so the cursor sits at the point
        all the lines to the candidates start from */
@@ -1252,7 +1346,7 @@ async function writeWords(p, caret, steps, my, rate){
     await pause(40);
     fan.classList.remove("in", "out");
     fan.classList.add("rest");
-    rows.forEach((c, i) => { if(i !== wi && i < 4) c.classList.add("keep"); });
+    rows.forEach((c, i) => { if(i !== wi && i < KEEP_N) c.classList.add("keep"); });
     win.style.setProperty("--x", "0px");
     win.style.setProperty("--y", (REST_GAP + wi * REST_ROW) + "px");
   }
