@@ -1852,8 +1852,17 @@ async function sequence(){
     /* Across: the left edge of the READING COLUMN, not of the glass. The
        tray runs the full width of the page and the answer does not, so a
        caret at the frame's edge put the first word a third of a screen away
-       from where the paragraph would live. */
-    const colW=Math.min(760,VW);
+       from where the paragraph would live.
+
+       And the column is the one the THREAD gives a reply, asked for rather
+       than worked out again here. This had its own rule, min(760, viewport),
+       which agrees with the page's on a desktop and disagrees with it by
+       eighty pixels on a phone: the fold aimed the cursor at the edge of the
+       glass while the first word landed a gutter inside it, so on a narrow
+       screen the whole network zipped up to a point off the side of the
+       column. Two rules for one measurement is one rule too many. */
+    const colW=Math.min(VW,
+      (window.replyColW&&window.replyColW())||Math.min(760,VW));
     /* and down: just far enough to clear the shadow under the upper door and
        leave the candidates a row above the line, and no further. The answer
        lands at the TOP of where the tray was once the tray is gone, so every
@@ -3524,7 +3533,25 @@ function bleed(){
   r.setProperty("--bleed", t.clientWidth + "px");
   r.setProperty("--trayh",
     Math.round(inner.clientWidth * (tall ? 1.3 : .60)) + "px");
+  /* THE READING COLUMN, MEASURED ONCE AND SHARED.
+
+     There were two rules for it and they did not agree. The engine aimed the
+     cursor at a column of min(760, viewport); the page laid the paragraph out
+     at min(760, trayWidth - 80); the thread actually gives a reply the inner
+     column's own width. On a desktop all three come to 760 and nothing shows.
+     On a phone they come to 400, 320 and 372, and both faults the narrow
+     screen has follow from that: the fold aims the cursor eighty pixels left
+     of where the first word lands, which is off the side of the column, and
+     the paragraph is written fifty-two pixels narrower than it will be once
+     the doors shut, so the finished answer re-wraps onto different lines at
+     the exact moment the glass is meant to be showing it unchanged.
+
+     The thread's own column is the only one of the three that is a fact. It
+     is measured here and read by both. */
+  COLW = inner.clientWidth;
 }
+let COLW = 0;
+window.replyColW = () => COLW || Math.min(760, innerWidth);
 addEventListener("resize", bleed);
 bleed();
 
@@ -3969,6 +3996,7 @@ function wires(tok, fan, field, wi){
      could go. */
   const ox = tb.width / 2, oy = tb.height / 2;
   let deepest = 0;
+  const lines = [];
   rows.forEach((row, i) => {
     const rb = row.getBoundingClientRect();
     const x = rb.left - tb.left, y = rb.top - tb.top + rb.height / 2;
@@ -3988,10 +4016,49 @@ function wires(tok, fan, field, wi){
     /* the likelier the candidate, the heavier the line to it */
     ln.setAttribute("stroke-width", (0.5 + Math.sqrt(p) * 2.1).toFixed(2));
     ln.setAttribute("stroke-opacity", (0.2 + Math.sqrt(p) * 0.68).toFixed(2));
+    lines[i] = ln;
     svg.appendChild(ln);
   });
   svg.setAttribute("width", Math.max(1, tb.width));
   svg.setAttribute("height", Math.max(1, deepest + 4));
+  /* AND A LIGHT GOES DOWN THE ONE IT TAKES.
+
+     Six lines leave the cursor and a moment later a word appears on the end
+     of one of them, and which one did it was something you worked out after
+     the fact from where the word had gone. The same thing is said in the
+     volume by sending a light along the line from the word doing the
+     pushing to the word being pushed, so it is said the same way here: a
+     short bright segment travels the chosen line, from the cursor out, and
+     the word lands as it arrives. The decision is watchable rather than
+     inferable, which is the whole argument of this step. */
+  const wl = rows[wi] && lines[wi];
+  if(wl){
+    const x1 = +wl.getAttribute("x1"), y1 = +wl.getAttribute("y1");
+    const x2 = +wl.getAttribute("x2"), y2 = +wl.getAttribute("y2");
+    const len = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+    const seg = Math.max(10, Math.min(30, len * .3));
+    const pl = document.createElementNS(NS, "line");
+    pl.setAttribute("class", "pulse");
+    pl.setAttribute("x1", x1); pl.setAttribute("y1", y1);
+    pl.setAttribute("x2", x2); pl.setAttribute("y2", y2);
+    pl.setAttribute("stroke", "#ffffff");
+    pl.setAttribute("stroke-width", "1.9");
+    pl.setAttribute("stroke-linecap", "round");
+    pl.setAttribute("stroke-dasharray", seg + " " + (len + seg));
+    pl.setAttribute("stroke-dashoffset", len + seg);
+    pl.setAttribute("opacity", "0");
+    svg.appendChild(pl);
+    /* driven from script rather than from a class, because the numbers are
+       this line's own length and a stylesheet cannot know them */
+    svg.__pulse = () => {
+      pl.setAttribute("opacity", "1");
+      pl.animate(
+        [{ strokeDashoffset: len + seg, opacity: .25 },
+         { opacity: 1, offset: .22 },
+         { strokeDashoffset: -seg, opacity: .9 }],
+        { duration: 360, easing: "cubic-bezier(.35,0,.4,1)", fill: "forwards" });
+    };
+  }
   tok.appendChild(svg);
   return svg;
 }
@@ -4016,7 +4083,7 @@ async function writeReply(bot, G, my, at, qi){
     /* The column's left edge, worked out by the same rule the engine uses to
        aim the caret, so the two agree exactly rather than nearly. Across is
        the column; down is wherever the fold finished. */
-    const colw = Math.round(Math.min(760, r.width - 80));
+    const colw = Math.round(Math.min(r.width, window.replyColW()));
     p.style.left = Math.round((r.width - colw) / 2) + "px";
     p.style.top = Math.round(at.y - r.top) + "px";
     p.style.width = colw + "px";
@@ -4055,6 +4122,43 @@ async function writeReply(bot, G, my, at, qi){
   await new Promise(r => setTimeout(r, 620));
 }
 
+/* THE GLASS IS MADE TALL ENOUGH FOR WHAT IS GOING INTO IT.
+
+   Its height is a proportion of the reading column, which is a fair way to
+   size an empty panel and no way at all to size one about to have a
+   paragraph written inside it. On a wide screen the answer is two or three
+   lines and there is room over. On a phone the same answer was running on
+   past the lower door and being written behind it.
+
+   It is worse than the finished answer being too tall, and that is why this
+   cannot be worked out in advance. While a word's field is open its token is
+   padded wide to make room, and its neighbours part a little to let it, so
+   the paragraph being written is far wider-set than the paragraph that will
+   be left: on a phone, seventeen lines where the finished answer is four.
+   That depends on which word is live, so there is no text to measure that
+   would give the answer before the writing starts.
+
+   Measured as it goes, then. After each word, if the paragraph has reached
+   the bottom of the glass, the glass is told to be taller, with enough over
+   to take the next few lines as well so that it is not re-sized at every
+   word. It eases into the new height over the same half second it opened
+   in, the lower door goes down with it, and it only ever grows: a panel
+   that shrank back as the wide-set writing relaxed would be a second
+   animation nobody asked for, and the next question resets it. */
+function growGlass(p){
+  const st = $("stage");
+  if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
+  const sb = st.getBoundingClientRect();
+  /* It grows BEFORE the writing gets there, not when it arrives. The panel
+     eases into a new height over about half a second, so a growth triggered
+     by the text reaching the door leaves the text behind the door for that
+     half second, which is the thing being fixed. Triggering a line and a
+     half early, and taking enough to clear several more, means the room is
+     already there by the time the words need it. */
+  const over = p.getBoundingClientRect().bottom - (sb.bottom - 150);
+  if(over > 0) st.style.height = Math.ceil(sb.height + over + 90) + "px";
+}
+
 /* The words themselves, one at a time, into whatever paragraph and from
    wherever the caret is. Written once for the first answer and again for
    every branch taken out of it, because a branch has to arrive the same way
@@ -4076,6 +4180,7 @@ async function writeWords(p, caret, steps, my, rate){
     /* into the word while its field is open, so the cursor sits at the point
        all the lines to the candidates start from */
     tok.appendChild(caret);
+    growGlass(p);
     scroll();
 
     const w = wires(tok, fan, field, wi);
@@ -4083,7 +4188,18 @@ async function writeWords(p, caret, steps, my, rate){
     if(w) w.classList.add("in");
     await pause(80 * rate);
     if(my !== token) return;
-    await pause(Math.min(680, Math.max(70, bitsOf(took.p) * 155)) * rate);
+    /* ONE PACE. It used to be a function of how uncertain the model was at
+       this position: seventy milliseconds where it was sure, up to six
+       hundred and eighty where it was not, so the dwell carried the same
+       information the percentages carry. Nearly ten to one is too wide a
+       range to read as pacing; it reads as the thing stalling on some words
+       and not others, and the number above the word was already saying it.
+       The field opens, the pulse crosses to the one taken, the word lands:
+       the same beat every time, so what varies between words is what the
+       words themselves are doing. */
+    if(w) w.classList.add("chose");
+    if(w && w.__pulse) w.__pulse();
+    await pause(330 * rate);
     if(my !== token) return;
 
     /* the one taken travels up and left onto the line; the rest slide left

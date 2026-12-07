@@ -990,8 +990,17 @@ async function sequence(){
     /* Across: the left edge of the READING COLUMN, not of the glass. The
        tray runs the full width of the page and the answer does not, so a
        caret at the frame's edge put the first word a third of a screen away
-       from where the paragraph would live. */
-    const colW=Math.min(760,VW);
+       from where the paragraph would live.
+
+       And the column is the one the THREAD gives a reply, asked for rather
+       than worked out again here. This had its own rule, min(760, viewport),
+       which agrees with the page's on a desktop and disagrees with it by
+       eighty pixels on a phone: the fold aimed the cursor at the edge of the
+       glass while the first word landed a gutter inside it, so on a narrow
+       screen the whole network zipped up to a point off the side of the
+       column. Two rules for one measurement is one rule too many. */
+    const colW=Math.min(VW,
+      (window.replyColW&&window.replyColW())||Math.min(760,VW));
     /* and down: just far enough to clear the shadow under the upper door and
        leave the candidates a row above the line, and no further. The answer
        lands at the TOP of where the tray was once the tray is gone, so every
