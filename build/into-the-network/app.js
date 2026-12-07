@@ -951,7 +951,14 @@ function wires(tok, fan, field, wi){
   if(!rows.length || !tb.width) return null;
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("class", "wires");
-  const ox = tb.width / 2, oy = tb.height;      /* the word's bottom centre */
+  /* FROM THE MIDDLE OF THE CURSOR, not its foot. The lines left from the
+     bottom edge, which is where a line leaves a word that is sitting on a
+     baseline. What they leave here is a cursor, and a cursor is a bar with
+     no baseline to sit on: a line from the bottom of it reads as hanging off
+     the end rather than coming out of the thing. From the centre they read
+     as radiating, which is what they are: one position, several ways it
+     could go. */
+  const ox = tb.width / 2, oy = tb.height / 2;
   let deepest = 0;
   rows.forEach((row, i) => {
     const rb = row.getBoundingClientRect();

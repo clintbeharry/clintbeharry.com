@@ -1191,11 +1191,18 @@ const CH=21;
    end on a cursor half again as tall as the one that started typing a moment
    later, which made two stages out of what is meant to be one handover. The
    page's cursor is 2px by 1.05em of the reply's own type, so this is too. */
-function caret(world,alpha,T){
+function caret(world,alpha,T,blink){
   const v=world.clone().project(cam);
   const x=(v.x*.5+.5)*VW, y=(-v.y*.5+.5)*VH;
   const h=1.05*(parseFloat(getComputedStyle(document.body).fontSize)||15);
-  ctx.globalAlpha=alpha*((Math.floor(T/330)%2)?.12:1);
+  /* IT BLINKS WHEN ASKED TO AND NOT BEFORE. The blink used to be built into
+     the drawing, so the cursor started flashing the instant it appeared,
+     which was while four hundred words were still packing themselves into
+     the same two pixels. A cursor flashing underneath a thing that has not
+     finished becoming it is the flicker: two events competing to be the one
+     you are watching. Solid while the fold lands on it, and blinking only
+     once there is nothing else on the glass. */
+  ctx.globalAlpha=alpha*(blink?((Math.floor(T/330)%2)?.12:1):1);
   ctx.fillStyle=CLAYC;
   ctx.fillRect(Math.round(x-1),Math.round(y-h/2),2,Math.round(h));
   ctx.globalAlpha=1;
@@ -1949,11 +1956,20 @@ async function sequence(){
      the whole picture, which is the second idea on its own: and here is
      where all of them sit in the space. One beat each, in the order the two
      ideas go in. */
-  const APPEAR=(NQ-1)*STEP+620, HOLD=900, TINT=1150;
-  await clock(APPEAR+HOLD+TINT+180,(_,el)=>{
-    /* one ramp for the colour, read by every word, so the wash crosses the
-       whole frame as one thing rather than as six */
-    const c=io(seg(el,APPEAR+HOLD,APPEAR+HOLD+TINT));
+  const APPEAR=(NQ-1)*STEP+620, HOLD=900, SWEEP=900, TINT=620;
+  /* WHERE EACH WORD SITS ACROSS THE FRAME, 0 at the left edge and 1 at the
+     right, so the colour can cross the picture as a wipe rather than come up
+     everywhere at once. All at once said the right thing and said it flatly;
+     a wipe says the same thing and says it in the direction everything else
+     in this step is already moving. */
+  {
+    let lo=Infinity, hi=-Infinity;
+    kids.forEach(r=>{ if(!r.p2) return;
+      if(r.p2.x<lo) lo=r.p2.x; if(r.p2.x>hi) hi=r.p2.x; });
+    const sp=(hi-lo)||1;
+    kids.forEach(r=>{ r.wx=r.p2?cl((r.p2.x-lo)/sp):.5; });
+  }
+  await clock(APPEAR+HOLD+SWEEP+TINT+180,(_,el)=>{
     G.q.forEach((d,i)=>{
       const t0=i*STEP, k=io(seg(el,t0,t0+620));
       words[i].warm=io(seg(el,t0+120,t0+520));
@@ -1962,6 +1978,10 @@ async function sequence(){
         r.n.op=k*(.17+r.rel*.55);
         r.n.dr=.40; r.n.am=6.5;
         r.n.size=.88+r.rel*.34;
+        /* its own place in the wipe, which only starts once every word of
+           every neighbourhood is already standing there */
+        const t0c=APPEAR+HOLD+r.wx*SWEEP;
+        const c=io(seg(el,t0c,t0c+TINT));
         if(c>0&&HUEA[j]!==undefined){ r.n.hue=HUEA[j]; r.n.hueS=SATA[j]*c; }
         if(r.e2) r.e2.op=k*(.25+r.rel*.6);
       });
@@ -2839,14 +2859,31 @@ async function sequence(){
        the thinking mark hands over to the cursor, because from here it is
        answering rather than working out what to answer. */
     if(t>2180 && !said){ said=1; if(window.onCursor) window.onCursor(); }
-    LATE=()=>{ if(t>2180) caret(CARET,seg(t,2180,2420),t); };
+    LATE=()=>{ if(t>2180) caret(CARET,seg(t,2180,2420),t,false); };
   });
   if(me!==run) throw ABORT;
   NODES.length=0; EDGES.length=0; HITS.length=0;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
-  /* One blink, not two. A cursor blinking on an empty line is a wait, and
-     the wait was longer than anything it was waiting for. */
-  await clock(700,(_,el)=>{ LATE=()=>caret(CARET,1,el); });
+  /* HELD, THEN TWO DELIBERATE BLINKS, THEN THE WRITING.
+
+     The handover used to run on one seven hundred millisecond clock with the
+     blink built into the drawing, so what you saw depended on where in the
+     blink's own cycle the fold happened to end: sometimes a solid bar,
+     sometimes a half-lit one, sometimes a cursor already flashing over the
+     last of the words. The timing was never stated, so it was never the
+     same twice.
+
+     Stated now. Half a second of the solid bar the fold just made, so the
+     thing that arrives gets a moment to be looked at. Then off, on, off,
+     on, at the rate the page's own cursor blinks. Then the first word. The
+     whole handover is one sentence with punctuation in it rather than an
+     overlap of three. */
+  await clock(520,(_,el)=>{ LATE=()=>caret(CARET,1,el,false); });
+  if(me!==run) throw ABORT;
+  await clock(1260,(_,el)=>{
+    const lit=[0,1,0,1][Math.min(3,Math.floor(el/315))];
+    LATE=()=>caret(CARET,lit?1:.10,el,false);
+  });
   if(me!==run) throw ABORT;
 
   /* ---------- and out ----------
@@ -3923,7 +3960,14 @@ function wires(tok, fan, field, wi){
   if(!rows.length || !tb.width) return null;
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("class", "wires");
-  const ox = tb.width / 2, oy = tb.height;      /* the word's bottom centre */
+  /* FROM THE MIDDLE OF THE CURSOR, not its foot. The lines left from the
+     bottom edge, which is where a line leaves a word that is sitting on a
+     baseline. What they leave here is a cursor, and a cursor is a bar with
+     no baseline to sit on: a line from the bottom of it reads as hanging off
+     the end rather than coming out of the thing. From the centre they read
+     as radiating, which is what they are: one position, several ways it
+     could go. */
+  const ox = tb.width / 2, oy = tb.height / 2;
   let deepest = 0;
   rows.forEach((row, i) => {
     const rb = row.getBoundingClientRect();
