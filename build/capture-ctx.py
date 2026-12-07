@@ -55,9 +55,25 @@ def _arg(flag, default):
 M = _arg("--model", os.environ.get("SMOL360", "models/smol360"))
 SEEDS = _arg("--seeds", "build/into-the-network/seeds.js")
 TAPS = [int(x) for x in _arg("--taps", "1,5,9,13,17,21,25,28,31").split(",")]
-POOL = int(_arg("--pool", "20"))
-HALF = POOL // 2
-TRY = 26                      # candidates per half put through substitution
+POOL = int(_arg("--pool", "30"))
+# HOW MUCH OF THE CLOUD IS THE DICTIONARY'S.
+#
+# It was half, and half is far too much for a step about attention. The whole
+# claim of this step is that the sentence decides what a word means, so a pool
+# that is half context-free synonyms is half a pool that cannot answer to the
+# sentence however the sentence is arranged. Worse, the dictionary half sits at
+# the top of the pool by construction, so it crowded out the candidates that
+# were doing the work: "water" was keeping company with air, river, moisture,
+# groundwater, milk, energy, MONEY, ocean, while the words the sentence
+# actually reaches for -- sugar, salt, metal, ice, copper, butter, the things
+# you heat -- were fighting over eight places.
+#
+# A few are still wanted. The first frame of this step ranks the pool by the
+# embedding alone, so the dictionary words are what SINKS as the layers run,
+# and with none of them in there is nothing for the sentence's words to rise
+# past. Six is enough to see fall.
+HALF = int(_arg("--dict", "6"))
+TRY = 44                      # candidates per half put through substitution
 SYSTEM = "You are a helpful assistant."
 KVH, HD = 5, 64
 
@@ -93,6 +109,28 @@ BY = {i: w for w, i in VOC.items()}
 WORD_IDS = np.array(sorted(i for w, i in VOC.items()
                            if w.startswith(GM) and OKW.match(w[1:]) and w[1:] in REAL))
 WORDS = [BY[int(i)][1:] for i in WORD_IDS]
+# AND THE SAME LIST IN CAPITALS.
+#
+# Every candidate was filtered through ^[a-z], so a word that only ever
+# appears capitalised could not be company for anything. That is most of the
+# first word of a question. "What" was therefore looking for its company among
+# lowercase words only, the substitution scorer was handed whatever survived,
+# and the cloud around it came out wat, luminosity, aquaculture, quinoa,
+# horsepower -- noise dressed as a measurement, and the one word in the
+# sentence everybody reads first.
+#
+# A capitalised word keeps capitalised company: What, How, Why, Who, Can, Does
+# are the words that could stand where it stands. Which list is used follows
+# the word's own case, so nothing else changes.
+CAP_IDS = np.array(sorted(i for w, i in VOC.items()
+                          if w.startswith(GM) and w[1:2].isupper()
+                          and OKW.match(w[1:].lower()) and w[1:].lower() in REAL))
+CAPS = [BY[int(i)][1:] for i in CAP_IDS]
+
+
+def shelf(word):
+    """the half of the vocabulary a word of this case keeps company with"""
+    return (CAP_IDS, CAPS) if word[:1].isupper() else (WORD_IDS, WORDS)
 
 
 def fwd(ids):
@@ -127,9 +165,12 @@ def dictionary_company(word, n):
     ids = tok.encode(" " + word, add_special_tokens=False).ids
     if not ids:
         return []
+    IDS, WS = shelf(word)
+    if not len(IDS):
+        return []
     v = emb[ids].mean(0); v /= max(np.linalg.norm(v), 1e-9)
-    s = embn[WORD_IDS] @ v
-    return dedupe([WORDS[int(j)] for j in np.argsort(-s)[:140]], word, n)
+    s = embn[IDS] @ v
+    return dedupe([WS[int(j)] for j in np.argsort(-s)[:140]], word, n)
 
 
 def sentence_company(ids, pos, word, n):
@@ -139,18 +180,25 @@ def sentence_company(ids, pos, word, n):
     # shortlist with the word's own embedding neighbours and appending these
     # meant the truncation threw every one of them away, and a pool with no
     # contextual candidates in it can only ever re-rank the dictionary.
+    IDS, WS = shelf(word)
+    cap = word[:1].isupper()
     out = fwd(ids)
     z = out[0][0, pos - 1]; z = z - z.max()
     p = np.exp(z); p /= p.sum()
     lead = []
-    for j in np.argsort(-p)[:600]:
+    for j in np.argsort(-p)[:900]:
         w = BY[int(j)]
-        if w.startswith(GM) and OKW.match(w[1:]) and w[1:] in REAL:
-            lead.append(w[1:])
+        if not w.startswith(GM):
+            continue
+        t = w[1:]
+        if (t[:1].isupper() if cap else t[:1].islower()) \
+                and OKW.match(t.lower()) and t.lower() in REAL:
+            lead.append(t)
         if len(lead) >= TRY:
             break
     v = emb[ids[pos]]; v = v / max(np.linalg.norm(v), 1e-9)
-    nearby = [WORDS[int(j)] for j in np.argsort(-(embn[WORD_IDS] @ v))[:200]]
+    nearby = ([WS[int(j)] for j in np.argsort(-(embn[IDS] @ v))[:200]]
+              if len(IDS) else [])
     shortlist = dedupe(lead + nearby, word, TRY)
 
     scored = []
@@ -205,8 +253,49 @@ def areas(pid, k=3):
 
 NEUTRAL = [" it", " the", " this"]
 
+# WORDS THAT CARRY GRAMMAR, NOT MEANING.
+#
+# They are in the sentence and they are attended to, so their lines belong in
+# the cloud. What does not belong is a LABEL on one. "a" suggests "bank" for
+# fridge is a sentence nobody believes, and the measurement behind it is not
+# claiming it: swapping the determiner changes the frame the word sits in,
+# which moves its company about without any meaning having been transferred.
+#
+# Worse, it was drowning the words that do carry meaning. Each focus word's
+# scores are scaled against the strongest of them, and for "fridge" the
+# strongest was the determiner, so "keep", "things" and "cold" -- the three
+# words in the sentence that actually say what a fridge is doing -- all came
+# out 0.00 and took a noise bridge with them. Scaled against the content
+# words alone, that word's influences separate properly.
+# Blocked at BOTH ends: there is no meaning here to give or to receive.
+GRAMMAR = set((
+    "is are was were am be been being a an the do does did done of to in on at "
+    "by and or but for with as from that this these those has have had can "
+    "could would should will shall may might must not no nor there here if "
+    "then than so about into over under"
+).split())
+# Blocked as a TARGET only. A wh-word or a pronoun has no meaning of its own
+# for the rest of the sentence to decide, so "happens suggests one for when"
+# is not a claim about anything. As a SOURCE it is a different matter: "What"
+# is the whole reason "happens" means changes rather than occasions, and
+# refusing to say so loses the clearest label in the sentence.
+EMPTY = set((
+    "what why how who whom where when which whether you your yours it its "
+    "they them their we us our i me my he she him her"
+).split())
 
-def pull(ids, pos, pid, pool, other, H_last_full):
+
+def carries(w):
+    """may this word be a source of meaning"""
+    return w.lower() not in GRAMMAR
+
+
+def takes(w):
+    """may this word be told what it means"""
+    return w.lower() not in GRAMMAR and w.lower() not in EMPTY
+
+
+def pull(word, ids, pos, pid, pool, other, H_last_full, frm=None):
     """Which other word of the sentence is doing this one's disambiguation,
        and which company word it is doing it through.
 
@@ -254,14 +343,58 @@ def pull(ids, pos, pid, pool, other, H_last_full):
         if not ds:
             continue
         drop = np.mean(drops, 0)
-        j = int(np.argmax(drop))
+        # AND THE BRIDGE IS A WORD THE SENTENCE PUT THERE.
+        #
+        # The bridge was the biggest faller anywhere in the pool, dictionary
+        # half included, and that is a category error: a dictionary neighbour
+        # is in the pool BECAUSE it sits near this word in the embedding
+        # table, which is true of every sentence ever written, so no other
+        # word of this sentence can be said to have put it there. The
+        # ablation can still shuffle it, and when it did, the label read
+        # "prime" suggests "percentage" -- true of the measurement, nonsense
+        # as a claim about meaning, because "number"'s dictionary company is
+        # amount, quantity, percentage, numerical, and not one word of it has
+        # a mathematical sense to reach for.
+        #
+        # Restricted to the contextual half, the same measurement names a
+        # word that is only in the pool because of this sentence, which is
+        # the only kind of word the sentence can be credited with.
+        cand = [i for i in range(len(drop)) if not (frm and frm[i])]
+        if not cand:
+            continue
+        j = max(cand, key=lambda i: float(drop[i]))
         out.append([cw, max(0.0, float(np.mean(ds))), pool[j], float(drop[j])])
-    if out:
-        mx = max(max(r[1] for r in out), 1e-6)
-        dx = max(max(r[3] for r in out), 1e-6)
-        out = [[w, round(v / mx, 3), b, round(max(0.0, dr) / dx, 3)]
-               for w, v, b, dr in out]
-    return out
+    # RAW, and scaled once for the whole question afterwards.
+    #
+    # Each word's scores used to be divided by the strongest of its own, which
+    # guarantees every word in the sentence has a 1.00 whether or not anything
+    # decides it. That is not a comparison, it is five separate comparisons
+    # wearing one set of numbers, and it had two costs. A word nothing much
+    # decides was promoted to full strength for having a strongest influence
+    # of its own. And a word that one grammar word happened to move further
+    # than its content words did -- "a" moves "fridge" more than "keep" does,
+    # by changing the frame rather than the meaning -- had every content
+    # source crushed to 0.00 underneath it.
+    #
+    # Left raw here. The question's own strongest content-to-content pull
+    # becomes the 1.00 and everything else is a share of it, so the numbers
+    # mean the same thing across the sentence and a weak influence reads weak.
+    me = takes(word)
+    return [[w, v, b, max(0.0, dr), 1 if (me and carries(w)) else 0]
+            for w, v, b, dr in out]
+
+
+def scale(entries):
+    """one scale for the whole question, set by its strongest content pull"""
+    rows = [r for e in entries for r in e["pull"]]
+    lead = [r for r in rows if r[4]] or rows
+    if not rows:
+        return
+    mx = max(max(r[1] for r in lead), 1e-6)
+    dx = max(max(r[3] for r in lead), 1e-6)
+    for r in rows:
+        r[1] = round(min(1.0, r[1] / mx), 3)
+        r[3] = round(min(1.0, r[3] / dx), 3)
 
 
 def trace(text, words):
@@ -300,6 +433,7 @@ def trace(text, words):
         for raw in [embn[pid] @ e] + [rank(H[k][pos], pid) for k in range(len(TAPS))]:
             lo, hi = float(raw.min()), float(raw.max())
             rows.append([round((float(v) - lo) / max(1e-6, hi - lo), 3) for v in raw])
+        frm = [c in A for c in keep]
         grp, ng = areas(pid)
         spots = []
         for o in words:
@@ -309,10 +443,11 @@ def trace(text, words):
             if oh:
                 spots.append((oh[-1], o, 1))
         out.append({"w": w, "pool": keep,
-                    "from": [c in A for c in keep],     # dictionary company
+                    "from": frm,                       # dictionary company
                     "grp": grp, "ng": ng,
-                    "pull": pull(ids, pos, pid, keep, spots, H[-1][pos]),
+                    "pull": pull(w, ids, pos, pid, keep, spots, H[-1][pos], frm),
                     "at": rows})
+    scale(out)
     return out
 
 

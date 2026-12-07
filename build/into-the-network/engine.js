@@ -439,6 +439,9 @@ let GAP=118;
    same sequence fills whichever it is given. */
 let RX=400, RY=150, RZ=190;
 let CAM2=620, CAM3=900, ENDR=640, CARETF=.18;
+/* how hard one word has to push another before the push gets a sentence
+   printed on it, as a share of the strongest push in the same question */
+const LBL=.40;
 window.caretFrac=()=>CARETF;
 const ORBIT=.16;            /* how far the box turns while it is read */
 let COLS=1;                 /* question words per row in steps one and two */
@@ -623,7 +626,7 @@ function buildCloud(){
     const last=e.at[e.at.length-1];
     e.pool.map((w,j)=>j).filter(j=>!e.from[j])
       .sort((a,b)=>last[b]-last[a]).slice(0,7).forEach(j=>must.push(e.pool[j]));
-    const pl=(e.pull||[]).filter(q=>q[3]>=.5&&q[1]>=.3).sort((a,b)=>b[3]-a[3])[0];
+    const pl=(e.pull||[]).filter(q=>q[4]&&q[1]>=LBL).sort((a,b)=>b[1]-a[1])[0];
     if(pl) must.push(pl[2]);
   });
   must.forEach(take);
@@ -1390,20 +1393,31 @@ async function sequence(){
          just the strongest. "cold" in the fridge question is pushed by five
          of the six words before it, and showing one of them made the step
          look like a chain when it is a pile-up. */
-      /* and the word doing the pushing has to carry meaning too. A
-         determiner moves the words after it, measurably, because it sits
-         between them and the start of the sentence: "a" came out as the
-         thing focusing "prime" on "healthy", and "does" as the thing
-         focusing "fridge" on "grocer". Both are real numbers and neither is
-         about meaning. Ruling the closed class out as sources costs almost
-         nothing and reads better everywhere: "prime" goes to "What" and
-         "primitive", "fridge" keeps "grocer" and gets "How" for it. */
-      P.infl=(e.pull||[]).filter(q=>q[3]>=.2&&q[1]>=.1&&!DULL.test(q[0]))
-        .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3]}))
+      /* WHICH PAIRS MAY CARRY A LABEL IS SETTLED IN THE RECORDING NOW.
+
+         It used to be settled here, by a regular expression of closed-class
+         words that this file kept, and it could only ever be half a fix.
+         The page can refuse to PRINT a determiner's label; it cannot undo
+         what that determiner did to the numbers. Each word's scores were
+         scaled against the strongest of its own, and for "fridge" the
+         strongest was "a" -- swapping the determiner changes the frame the
+         word sits in, which moves its company about without any meaning
+         having been transferred -- so "keep", "things" and "cold", the three
+         words in the sentence that say what a fridge is actually doing, all
+         came out 0.00 underneath it and were thrown away by the floor.
+
+         The recording now scales each question against its own strongest
+         meaning-to-meaning pull and marks every row with whether it is one,
+         which is the flag read here. A grammar word's line is still drawn,
+         because it is still attended to; it just does not get a sentence
+         printed on it. And the words it was burying come back: the fridge
+         question went from three labels to six. */
+      P.infl=(e.pull||[]).filter(q=>q[4]&&q[1]>=LBL)
+        .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3], s:q[1]}))
         .filter(o=>o.i>=0&&o.i!==i)
-        .sort((a,b)=>b.d-a.d).slice(0,3);
-      const pl=(e.pull||[]).filter(q=>q[3]>=.4&&q[1]>=.3&&!DULL.test(q[0]))
-                           .sort((a,b)=>b[3]-a[3])[0];
+        .sort((a,b)=>b.s-a.s).slice(0,4);
+      const pl=(e.pull||[]).filter(q=>q[4]&&q[1]>=LBL)
+                           .sort((a,b)=>b[1]-a[1])[0];
       if(pl){
         const si=QW.indexOf(pl[0]);
         const bj=byW.has(pl[2].toLowerCase())?byW.get(pl[2].toLowerCase()):-1;
@@ -1690,30 +1704,31 @@ async function sequence(){
            little further along its own line than the last, which separates
            them before the test has to; anything still overlapping something
            already drawn is dropped rather than stacked. */
-        /* THE FLOOR IS ON HOW HARD THE SOURCE PUSHED, and it belongs high.
-           Dropped to .3 to let a second bridge word through, it let the
-           bottom of the measurement through with it, and the bottom of this
-           measurement is noise: "What" was named as the thing making "bread"
-           mean "coffee", at .30, which is a real number and not a real
-           claim. The drop is normalised per word, so every word carries a
-           1.00 and everything else is a fraction of its own strongest; past
-           about half, what is left is the tail.
+        /* THE FLOOR IS ON HOW HARD THE SOURCE PUSHED.
 
-           At .55 the ones that survive are the ones worth a sentence, and
-           there are still plenty of beats with two or three of them: "you"
-           is pushed to "water" by three different words, "number" to
-           "percentage" by two, "blue" to "orange" by two. The weaker ones
-           keep their lines. They are drawn, just not named.
+           It sat at .55 because below that the measurement was mostly noise:
+           "What" was named as the thing making "bread" mean "coffee" at .30,
+           which is a real number and not a real claim. But the noise was not
+           coming from weak measurements. It was coming from the scale. Every
+           word's scores were divided by the strongest of its own, so a word
+           that nothing in the sentence decides still carried a 1.00, and a
+           word whose grammar neighbours moved it further than its meaning
+           neighbours did had the real ones crushed to nothing underneath.
+           A high floor was the only defence against a scale that lied, and
+           it threw away true labels along with false ones.
 
-           Which was true while they were being stacked. They are not any
-           more: there is a real overlap test below, and two sources pushing
-           one word are at two different places in the frame on two different
-           lines, so their plates do not land on each other. Hiding the second
-           was hiding the most interesting case in the data. On "why is the
-           sky blue", both "sky" and "Why" push "blue" toward "orange", and
-           two lines arriving labelled the same thing is two words agreeing,
-           which is a stronger claim than either of them alone. */
-        if(o.d<.55||plates.length>=3) return;
+           The recording now scales each question once, against its own
+           strongest meaning-to-meaning pull, so a weak influence reads weak
+           instead of being promoted to full strength for being the best of
+           a bad lot. With the numbers meaning one thing across the sentence
+           the floor can come down to .40 and what arrives is signal:
+           seventeen labels across the five questions where there were
+           nineteen, of which half were things like "prime" suggests
+           "percentage".
+
+           Four to a frame rather than three, because the fridge question now
+           has six and three of them were never being seen. */
+        if(o.s<LBL||plates.length>=4) return;
         /* spread further along the line for each one after the first, so two
            plates on two short nearly parallel lines have somewhere to be
            other than on top of each other */
