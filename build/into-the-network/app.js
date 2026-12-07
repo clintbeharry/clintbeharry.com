@@ -963,6 +963,9 @@ function buildTok(step){
    token is in the document, because where the rows land depends on how wide
    their own text is, and that is only known once laid out. */
 const NS = "http://www.w3.org/2000/svg";
+/* one id per gradient, because a gradient is referenced by name and several
+   of these are alive at once while the line is being written */
+let WGID = 0;
 function wires(tok, fan, field, wi){
   const tb = tok.getBoundingClientRect();
   const rows = [...fan.children];
@@ -1017,28 +1020,55 @@ function wires(tok, fan, field, wi){
   if(wl){
     const x1 = +wl.getAttribute("x1"), y1 = +wl.getAttribute("y1");
     const x2 = +wl.getAttribute("x2"), y2 = +wl.getAttribute("y2");
-    const len = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
-    const seg = Math.max(10, Math.min(30, len * .3));
+    /* THE SAME LIGHT THE VOLUME USES. It was a hard-edged dash sliding down
+       the line, which is a different thing: the volume sends a soft point of
+       light along the line, made of a gradient that is transparent at both
+       ends and white where the light is, and it goes the whole way. A dash
+       reads as an object moving over the line; a gradient reads as the line
+       lighting up, which is what this is for. Built the same way here, in
+       SVG rather than canvas, with the bright stop walked from one end to
+       the other. */
+    const gid = "wg" + (++WGID);
+    const grad = document.createElementNS(NS, "linearGradient");
+    grad.setAttribute("id", gid);
+    grad.setAttribute("gradientUnits", "userSpaceOnUse");
+    grad.setAttribute("x1", x1); grad.setAttribute("y1", y1);
+    grad.setAttribute("x2", x2); grad.setAttribute("y2", y2);
+    const mk = (off, col) => {
+      const st = document.createElementNS(NS, "stop");
+      st.setAttribute("offset", off); st.setAttribute("stop-color", col);
+      grad.appendChild(st); return st;
+    };
+    mk(0, "rgba(255,255,255,0)");
+    const hot = mk(0, "rgba(255,255,255,1)");
+    mk(1, "rgba(255,255,255,0)");
+    const defs = document.createElementNS(NS, "defs");
+    defs.appendChild(grad); svg.appendChild(defs);
+
     const pl = document.createElementNS(NS, "line");
     pl.setAttribute("class", "pulse");
     pl.setAttribute("x1", x1); pl.setAttribute("y1", y1);
     pl.setAttribute("x2", x2); pl.setAttribute("y2", y2);
-    pl.setAttribute("stroke", "#ffffff");
-    pl.setAttribute("stroke-width", "1.9");
+    pl.setAttribute("stroke", "url(#" + gid + ")");
+    pl.setAttribute("stroke-width", "2.2");
     pl.setAttribute("stroke-linecap", "round");
-    pl.setAttribute("stroke-dasharray", seg + " " + (len + seg));
-    pl.setAttribute("stroke-dashoffset", len + seg);
     pl.setAttribute("opacity", "0");
     svg.appendChild(pl);
-    /* driven from script rather than from a class, because the numbers are
-       this line's own length and a stylesheet cannot know them */
+    /* walked by hand, because the offset of a gradient stop is an SVG
+       attribute and not a property any of the animation machinery will
+       interpolate */
     svg.__pulse = () => {
+      const T = 440, t0 = performance.now();
       pl.setAttribute("opacity", "1");
-      pl.animate(
-        [{ strokeDashoffset: len + seg, opacity: .25 },
-         { opacity: 1, offset: .22 },
-         { strokeDashoffset: -seg, opacity: .9 }],
-        { duration: 360, easing: "cubic-bezier(.35,0,.4,1)", fill: "forwards" });
+      const step = () => {
+        if(!pl.isConnected) return;
+        const u = Math.min(1, (performance.now() - t0) / T);
+        hot.setAttribute("offset", (0.02 + u * 0.96).toFixed(3));
+        /* and it goes out as it arrives, so the line is not left lit */
+        pl.setAttribute("opacity", (u < .82 ? 1 : (1 - u) / .18).toFixed(3));
+        if(u < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     };
   }
   tok.appendChild(svg);
