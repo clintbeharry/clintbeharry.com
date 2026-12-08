@@ -397,7 +397,21 @@ export async function generate(text, maxNew = MAX_NEW, onStep, onSeeds){
 const ASSOC_SHOW = 13;   /* neighbours kept per word, matching the captures */
 const ASSOC_POOL = 64;   /* read this many before discarding non-words */
 const ASSOC_WORDS = 12;  /* question words the sequence can seat on its line */
-const REPLY_STEPS = 6;   /* words step five animates; the rest is printed */
+/* EVERY WORD OF THE REPLY, not the first six.
+
+   Six is what episode one animated, because episode one printed the rest as
+   plain text underneath it. This page animates the whole answer and prints
+   nothing, so the slice stopped being a budget and became a truncation: a
+   live reply arrived cut off at six words whatever the model had said, which
+   looks exactly like a model that stopped early and is not one. "Why do cats
+   purr?" generates thirty-three tokens here and showed six.
+
+   It went unseen because the recorded answers do not come through this
+   function. They are twenty-one to thirty-eight words long and come from the
+   capture script, so the only replies this ever shortened were the ones
+   nobody had recorded. A backstop, not a target: MAX_NEW caps the
+   generation itself. */
+const REPLY_STEPS = 400;
 
 /* Real words only. The candidate list is full of punctuation, fragments and
    casing variants, none of which say anything as a neighbour. */

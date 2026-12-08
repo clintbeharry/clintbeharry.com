@@ -9,7 +9,12 @@ Build into-the-network/index.html from its sources.
 The page is one file on purpose: the sequence, the page around it and the
 recorded questions are inlined, so a visitor fetches one document and three.js.
 Only live.js stays separate, because it is imported on demand and most
-visitors never need it.
+visitors never need it. It is COPIED by this script even so. It used not to
+be, on the reasoning that a file which is not inlined does not need building,
+and the published copy quietly fell a version behind: a fix to the source had
+no way of reaching the site, and the one it was holding back cut every live
+reply to six words for as long as the live path has existed. A source file
+nothing copies is a source file nothing uses.
 
 Run this after build/capture-seeds.py adds a question.
 """
@@ -17,7 +22,9 @@ import io, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC  = os.path.join(HERE, "into-the-network")
-OUT  = os.path.join(HERE, "..", "into-the-network", "index.html")
+DEST = os.path.join(HERE, "..", "into-the-network")
+OUT  = os.path.join(DEST, "index.html")
+COPY = ["live.js"]          # imported by the page at run time, not inlined
 THREE = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
 
 PARTS = {
@@ -70,3 +77,7 @@ if __name__ == "__main__":
     html = build(THREE)
     io.open(OUT, "w", encoding="utf-8").write(html)
     print("wrote %s  (%.0fKB)" % (os.path.normpath(OUT), len(html.encode()) / 1024))
+    for name in COPY:
+        t = os.path.join(DEST, name)
+        io.open(t, "w", encoding="utf-8").write(read(name))
+        print("copied %s" % os.path.normpath(t))
