@@ -247,7 +247,14 @@ function buildHues(lay, qIdx){
 /* and the short way round from clay, so a word crossing from one to the
    other does not take the long way through the whole wheel */
 const nearClay=h=>{ while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360; return h; };
+/* Where every word ended up on the glass this frame, so that a pointer can
+   be told which one it is over. Only gathered while the run is held: it
+   costs a text measurement per word, and there is nothing to point at while
+   the thing is moving. */
+const HOT=[];
 function labels(){
+  const hold=!!(window.canOrbit&&window.canOrbit());
+  HOT.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
   const list=[];
@@ -319,7 +326,22 @@ function labels(){
       : it.n.warm!==undefined
         ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
         : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
+    /* A WORD SWITCHED OUT OF THE SENTENCE takes its company with it.
+       The recording carries the whole pool re-ranked for every word it
+       removed, so this is not an effect: a word that was only in this cloud
+       because of the word now switched off fades out of it, and one the
+       switched-off word was keeping down comes up in clay. Nothing moves.
+       Position here is the embedding's geometry and the ablation did not
+       change that; what it changed is which of these words belong. */
+    if(OFF && it.n.abl){
+      if(it.n.abl<0) ctx.globalAlpha*=cl(1+it.n.abl*2.1,.07,1);
+      else if(it.n.abl>.18) ctx.fillStyle=CLAYC;
+    }
     ctx.fillText(it.n.w,it.x,it.y);
+    if(hold&&it.n.w&&!it.n.ghost){
+      const tw=ctx.measureText(it.n.w).width;
+      HOT.push({n:it.n,w:it.n.w,x:it.x,y:it.y,hw:tw/2+6,hh:fs*.62+6});
+    }
   }
   ctx.filter="none";
   ctx.globalAlpha=1;
@@ -2149,6 +2171,83 @@ window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
    step counter has moved on to four. Tied to three alone it was available
    only at the moment before the cloud had been drawn. */
 window.canOrbit=()=>paused&&live&&(curStep===3||curStep===4);
+
+/* ---- WHAT A WORD IS, asked of the recording rather than of the picture ----
+
+   Everything the panel can say about a word is already in G.ctx, keyed by
+   the word itself, so none of this needs the cloud to carry it: a word is
+   looked up, not tagged. For one of the question's own words that means who
+   moves it and how far. For anything else it means where it stood in each
+   pool it belongs to before the sentence was read and where it stands after,
+   which is the step's claim stated as two numbers about one word. */
+const rankIn=(row,j)=>{ let r=1; for(let k=0;k<row.length;k++) if(row[k]>row[j]) r++; return r; };
+window.wordInfo=w=>{
+  if(!G||!G.ctx||!G.ctx.words||!w) return null;
+  const lw=w.toLowerCase(), C=G.ctx.words;
+  const me=C.filter(e=>e.w.toLowerCase()===lw)[0];
+  const out={w:w, focus:null, pools:[]};
+  if(me){
+    /* the same floor the labels use. Below it the measurement is real and
+       the sentence it would make is not: a row reading "keep puts computer
+       here" at a strength of nought is a claim with nothing behind it, and
+       four of those under a word is worse than saying nothing. */
+    out.focus=(me.pull||[]).filter(q=>q[4]&&q[1]>=LBL).sort((a,b)=>b[1]-a[1])
+      .map(q=>({from:q[0], str:q[1], via:q[2]}));
+  }
+  for(const e of C){
+    let j=-1;
+    for(let k=0;k<e.pool.length;k++) if(e.pool[k].toLowerCase()===lw){ j=k; break; }
+    if(j<0) continue;
+    const a=e.at[0], z=e.at[e.at.length-1];
+    out.pools.push({focus:e.w, n:e.pool.length, own:!!e.from[j],
+                    before:rankIn(a,j), after:rankIn(z,j)});
+  }
+  out.pools.sort((a,b)=>(a.after-a.before)-(b.after-b.before));
+  return (out.focus||out.pools.length)?out:null;
+};
+/* the word under a point on the stage, nearest first: the list is drawn far
+   to near, so the last match is the one on top */
+window.pickWord=(px,py)=>{
+  for(let i=HOT.length-1;i>=0;i--){
+    const h=HOT[i];
+    if(Math.abs(px-h.x)<=h.hw&&Math.abs(py-h.y)<=h.hh)
+      return {w:h.w, q:!!(h.n.rec&&h.n.rec.role===0)};
+  }
+  return null;
+};
+window.qWords=()=>(G&&G.ctx&&G.ctx.words)?G.ctx.words.map(e=>e.w):[];
+
+/* ---- A WORD TAKEN OUT OF THE SENTENCE ----
+
+   The capture measured this for every pair: replace a word with a neutral
+   token, run the sentence again, and rank every other word's pool against
+   what it was. All of it is in the recording, so switching a word off here
+   is not a simulation of the experiment, it is the experiment's own numbers
+   put back on the screen the moment somebody asks for them. */
+let OFF=null;
+window.ablate=w=>{
+  OFF=w||null;
+  for(const n of NODES) n.abl=0;
+  if(!OFF||!G||!G.ctx||!G.ctx.words) return OFF;
+  const lo=OFF.toLowerCase();
+  const delta=new Map();
+  for(const e of G.ctx.words){
+    const row=(e.pull||[]).filter(q=>q[0].toLowerCase()===lo&&q.length>5&&q[5])[0];
+    if(!row) continue;
+    const z=e.at[e.at.length-1], alt=row[5];
+    for(let j=0;j<e.pool.length&&j<alt.length;j++){
+      const k=e.pool[j].toLowerCase(), d=alt[j]-z[j];
+      if(!delta.has(k)||Math.abs(d)>Math.abs(delta.get(k))) delta.set(k,d);
+    }
+  }
+  for(const n of NODES){
+    if(!n.w) continue;
+    const d=delta.get(n.w.toLowerCase());
+    n.abl=(d===undefined)?0:d;
+  }
+  return OFF;
+};
+window.ablatedBy=()=>OFF;
 window.orbit=(dx,dy)=>{
   ORBED=true;
   ORBA-=dx*ORBYAW;

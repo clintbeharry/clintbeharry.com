@@ -344,6 +344,42 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    above and below the glass, and because it outlasts the doors what you saw
    was a reflection drifting over a pane that had already shut. A reflection
    belongs to the surface it is on, so the surface is what holds it. */
+/* ---- WHAT A WORD IS DOING IN THERE ----
+   Plain text and numbers on a dark card. A thing claiming to show somebody a
+   measurement ought to be legible as one, so this is a small table and not a
+   tooltip: the word, what it is doing or what is being done to it, and the
+   figures it is doing it with. */
+.peek{position:absolute;z-index:6;max-width:270px;min-width:190px;
+  padding:11px 13px 12px;border-radius:9px;
+  background:color-mix(in oklab,#101010 88%,transparent);
+  border:1px solid color-mix(in oklab,#fff 11%,transparent);
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--ink);
+  animation:peekin .16s ease both}
+@keyframes peekin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.peek h6{margin:0 0 7px;font:600 13px/1.2 var(--sans);letter-spacing:-.01em;
+  color:var(--clay)}
+.peek p{margin:0;display:grid;gap:5px}
+.peek i{font-style:normal;color:var(--dim)}
+.peek u{text-decoration:none;display:block;margin-top:2px}
+.peek u.n{display:inline;color:var(--ink);font-variant-numeric:tabular-nums}
+.peek u.n.up{color:var(--clay)}
+.peek b{display:block;height:3px;border-radius:2px;background:var(--clay);
+  width:calc(var(--v) * 100%);opacity:.85}
+.peek p.note,.peek p.none{display:block;margin-top:8px;color:var(--dim);
+  font-size:10px;line-height:1.5}
+.peek .kill{margin-top:10px;width:100%;padding:6px 8px;border-radius:6px;
+  font:400 10.5px/1 var(--mono);letter-spacing:.01em;cursor:pointer;
+  color:var(--clay);background:none;
+  border:1px solid color-mix(in oklab,var(--clay) 40%,transparent)}
+.peek .kill:hover{background:color-mix(in oklab,var(--clay) 12%,transparent)}
+.peek .kill.on{background:color-mix(in oklab,var(--clay) 22%,transparent);
+  color:#f0d9cf}
+/* and the one line that says the picture will take a hand */
+.turnhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+  z-index:5;pointer-events:none;font:400 10px/1 var(--mono);letter-spacing:.07em;
+  color:var(--dim);opacity:0;transition:opacity .35s ease}
+.turnhint.on{opacity:.62}
 /* the stage offers itself for turning only while it can be turned */
 .stage.grabbable{cursor:grab}
 .stage.turning{cursor:grabbing}

@@ -622,6 +622,107 @@ window.transportUI = (at, n) => {
   pauseUI();
   if(window.transportUI) window.transportUI(0, window.stepCount ? window.stepCount() : 5, false);
 })();
+/* ---- WHAT A WORD IS DOING IN THERE ----
+
+   The step says that the sentence decides what a word means. Held still, it
+   can be asked to prove that about any one word on the glass, because the
+   recording already knows: a pool word carries where it stood in a word's
+   company before the sentence was read and where it stands after, and one of
+   the question's own words carries which other words move it and how far.
+
+   And the question's words can be switched off. The capture measured this
+   for every pair -- replace a word with a neutral token, run the sentence
+   again, rank every pool against what it was -- so a word switched off here
+   is not an effect, it is that measurement put back on the glass. The words
+   that were only in the cloud because of it fade out of it; the ones it was
+   holding down come up in clay. Nothing moves, because position is the
+   embedding's geometry and the ablation did not touch that. What it changed
+   is which of these words belong.
+
+   The panel is plain text and numbers. A thing claiming to show you a
+   measurement should be legible as one. */
+function peek(){
+  const st = $("stage");
+  if(!st) return;
+  let box = null, hint = null, held = "";
+  const kill = () => { if(box){ box.remove(); box = null; } };
+  const can = () => !!(window.canOrbit && window.canOrbit());
+
+  const line = (a, b2) => '<i>' + a + '</i><u>' + b2 + '</u>';
+  const bar = v => '<b style="--v:' + Math.max(.04, v).toFixed(3) + '"></b>';
+
+  function show(w, px, py){
+    const info = window.wordInfo && window.wordInfo(w);
+    kill();
+    if(!info) return;
+    box = document.createElement("div");
+    box.className = "peek";
+    const off = window.ablatedBy && window.ablatedBy();
+    let h = '<h6>' + w + '</h6>';
+    if(info.focus){
+      h += info.focus.length
+        ? '<p>' + info.focus.map(f =>
+            line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
+                 bar(f.str))).join('') + '</p>'
+        : '<p class="none">Nothing else in the sentence moves this one much.</p>';
+      const on = off && off.toLowerCase() === w.toLowerCase();
+      h += '<button class="kill' + (on ? ' on" ' : '" ') + 'data-w="' + w + '">'
+         + (on ? 'put it back' : 'take it out of the sentence') + '</button>';
+    }else{
+      h += '<p>' + info.pools.slice(0, 4).map(q =>
+        line('in \u201c' + q.focus + '\u201d\u2019s company',
+             '<u class="n">' + q.before + '</u>\u2009\u2192\u2009'
+             + '<u class="n' + (q.after < q.before ? ' up' : '') + '">'
+             + q.after + '</u> of ' + q.n)).join('') + '</p>'
+        + '<p class="note">where it stood on the word alone, and where it '
+        + 'stands once the sentence has been read</p>';
+    }
+    box.innerHTML = h;
+    st.appendChild(box);
+    const b2 = box.getBoundingClientRect(), sb = st.getBoundingClientRect();
+    box.style.left = Math.round(Math.min(Math.max(8, px - b2.width / 2),
+                                         sb.width - b2.width - 8)) + "px";
+    box.style.top  = Math.round(py + 16 + b2.height > sb.height
+                                ? py - b2.height - 14 : py + 16) + "px";
+    const k = box.querySelector(".kill");
+    if(k) k.onclick = ev => {
+      ev.stopPropagation();
+      const now = (window.ablatedBy && window.ablatedBy());
+      const same = now && now.toLowerCase() === w.toLowerCase();
+      if(window.ablate) window.ablate(same ? null : w);
+      show(w, px, py);
+    };
+  }
+
+  st.addEventListener("click", e => {
+    if(!can()) return;
+    const sb = st.getBoundingClientRect();
+    const px = e.clientX - sb.left, py = e.clientY - sb.top;
+    const hit = window.pickWord && window.pickWord(px, py);
+    if(!hit){ held = ""; kill(); return; }
+    held = hit.w;
+    show(hit.w, px, py);
+  });
+
+  /* the hint, and the tidying up: nothing survives the run moving on */
+  const tick = () => {
+    const ok = can();
+    if(!ok){
+      if(held || box){ held = ""; kill(); }
+      if(window.ablatedBy && window.ablatedBy() && window.ablate) window.ablate(null);
+    }
+    if(!hint){
+      hint = document.createElement("div");
+      hint.className = "turnhint";
+      hint.textContent = "drag to turn \u00b7 tap a word";
+      st.appendChild(hint);
+    }
+    hint.classList.toggle("on", ok && !box);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 /* ---- THE VOLUME, TURNED BY HAND ----
 
    Held at the attention step, the stage takes a drag and gives the camera to
@@ -642,6 +743,11 @@ window.transportUI = (at, n) => {
   const can = () => !!(window.canOrbit && window.canOrbit());
   st.addEventListener("pointerdown", e => {
     if(!can()) return;
+    /* not on the panel. Capturing the pointer to the stage sends the click
+       that follows to the stage as well, whatever it went down on, so a
+       press on the panel's own button was being delivered somewhere else
+       entirely and the button did nothing. */
+    if(e.target.closest && e.target.closest(".peek")) return;
     drag = { x:e.clientX, y:e.clientY, id:e.pointerId, moved:0 };
     st.setPointerCapture(e.pointerId);
     st.classList.add("turning");
@@ -664,6 +770,7 @@ window.transportUI = (at, n) => {
   /* the stage says it can be turned, but only while it can be */
   const watch = () => { st.classList.toggle("grabbable", can()); requestAnimationFrame(watch); };
   requestAnimationFrame(watch);
+  peek();
 })();
 
 /* Space holds, the arrow keys step: what every player in the world does,

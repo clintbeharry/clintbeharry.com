@@ -344,6 +344,42 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    above and below the glass, and because it outlasts the doors what you saw
    was a reflection drifting over a pane that had already shut. A reflection
    belongs to the surface it is on, so the surface is what holds it. */
+/* ---- WHAT A WORD IS DOING IN THERE ----
+   Plain text and numbers on a dark card. A thing claiming to show somebody a
+   measurement ought to be legible as one, so this is a small table and not a
+   tooltip: the word, what it is doing or what is being done to it, and the
+   figures it is doing it with. */
+.peek{position:absolute;z-index:6;max-width:270px;min-width:190px;
+  padding:11px 13px 12px;border-radius:9px;
+  background:color-mix(in oklab,#101010 88%,transparent);
+  border:1px solid color-mix(in oklab,#fff 11%,transparent);
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--ink);
+  animation:peekin .16s ease both}
+@keyframes peekin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.peek h6{margin:0 0 7px;font:600 13px/1.2 var(--sans);letter-spacing:-.01em;
+  color:var(--clay)}
+.peek p{margin:0;display:grid;gap:5px}
+.peek i{font-style:normal;color:var(--dim)}
+.peek u{text-decoration:none;display:block;margin-top:2px}
+.peek u.n{display:inline;color:var(--ink);font-variant-numeric:tabular-nums}
+.peek u.n.up{color:var(--clay)}
+.peek b{display:block;height:3px;border-radius:2px;background:var(--clay);
+  width:calc(var(--v) * 100%);opacity:.85}
+.peek p.note,.peek p.none{display:block;margin-top:8px;color:var(--dim);
+  font-size:10px;line-height:1.5}
+.peek .kill{margin-top:10px;width:100%;padding:6px 8px;border-radius:6px;
+  font:400 10.5px/1 var(--mono);letter-spacing:.01em;cursor:pointer;
+  color:var(--clay);background:none;
+  border:1px solid color-mix(in oklab,var(--clay) 40%,transparent)}
+.peek .kill:hover{background:color-mix(in oklab,var(--clay) 12%,transparent)}
+.peek .kill.on{background:color-mix(in oklab,var(--clay) 22%,transparent);
+  color:#f0d9cf}
+/* and the one line that says the picture will take a hand */
+.turnhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+  z-index:5;pointer-events:none;font:400 10px/1 var(--mono);letter-spacing:.07em;
+  color:var(--dim);opacity:0;transition:opacity .35s ease}
+.turnhint.on{opacity:.62}
 /* the stage offers itself for turning only while it can be turned */
 .stage.grabbable{cursor:grab}
 .stage.turning{cursor:grabbing}
@@ -1209,7 +1245,14 @@ function buildHues(lay, qIdx){
 /* and the short way round from clay, so a word crossing from one to the
    other does not take the long way through the whole wheel */
 const nearClay=h=>{ while(h-CLAY_H>180) h-=360; while(CLAY_H-h>180) h+=360; return h; };
+/* Where every word ended up on the glass this frame, so that a pointer can
+   be told which one it is over. Only gathered while the run is held: it
+   costs a text measurement per word, and there is nothing to point at while
+   the thing is moving. */
+const HOT=[];
 function labels(){
+  const hold=!!(window.canOrbit&&window.canOrbit());
+  HOT.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
   const list=[];
@@ -1281,7 +1324,22 @@ function labels(){
       : it.n.warm!==undefined
         ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
         : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
+    /* A WORD SWITCHED OUT OF THE SENTENCE takes its company with it.
+       The recording carries the whole pool re-ranked for every word it
+       removed, so this is not an effect: a word that was only in this cloud
+       because of the word now switched off fades out of it, and one the
+       switched-off word was keeping down comes up in clay. Nothing moves.
+       Position here is the embedding's geometry and the ablation did not
+       change that; what it changed is which of these words belong. */
+    if(OFF && it.n.abl){
+      if(it.n.abl<0) ctx.globalAlpha*=cl(1+it.n.abl*2.1,.07,1);
+      else if(it.n.abl>.18) ctx.fillStyle=CLAYC;
+    }
     ctx.fillText(it.n.w,it.x,it.y);
+    if(hold&&it.n.w&&!it.n.ghost){
+      const tw=ctx.measureText(it.n.w).width;
+      HOT.push({n:it.n,w:it.n.w,x:it.x,y:it.y,hw:tw/2+6,hh:fs*.62+6});
+    }
   }
   ctx.filter="none";
   ctx.globalAlpha=1;
@@ -3111,6 +3169,83 @@ window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
    step counter has moved on to four. Tied to three alone it was available
    only at the moment before the cloud had been drawn. */
 window.canOrbit=()=>paused&&live&&(curStep===3||curStep===4);
+
+/* ---- WHAT A WORD IS, asked of the recording rather than of the picture ----
+
+   Everything the panel can say about a word is already in G.ctx, keyed by
+   the word itself, so none of this needs the cloud to carry it: a word is
+   looked up, not tagged. For one of the question's own words that means who
+   moves it and how far. For anything else it means where it stood in each
+   pool it belongs to before the sentence was read and where it stands after,
+   which is the step's claim stated as two numbers about one word. */
+const rankIn=(row,j)=>{ let r=1; for(let k=0;k<row.length;k++) if(row[k]>row[j]) r++; return r; };
+window.wordInfo=w=>{
+  if(!G||!G.ctx||!G.ctx.words||!w) return null;
+  const lw=w.toLowerCase(), C=G.ctx.words;
+  const me=C.filter(e=>e.w.toLowerCase()===lw)[0];
+  const out={w:w, focus:null, pools:[]};
+  if(me){
+    /* the same floor the labels use. Below it the measurement is real and
+       the sentence it would make is not: a row reading "keep puts computer
+       here" at a strength of nought is a claim with nothing behind it, and
+       four of those under a word is worse than saying nothing. */
+    out.focus=(me.pull||[]).filter(q=>q[4]&&q[1]>=LBL).sort((a,b)=>b[1]-a[1])
+      .map(q=>({from:q[0], str:q[1], via:q[2]}));
+  }
+  for(const e of C){
+    let j=-1;
+    for(let k=0;k<e.pool.length;k++) if(e.pool[k].toLowerCase()===lw){ j=k; break; }
+    if(j<0) continue;
+    const a=e.at[0], z=e.at[e.at.length-1];
+    out.pools.push({focus:e.w, n:e.pool.length, own:!!e.from[j],
+                    before:rankIn(a,j), after:rankIn(z,j)});
+  }
+  out.pools.sort((a,b)=>(a.after-a.before)-(b.after-b.before));
+  return (out.focus||out.pools.length)?out:null;
+};
+/* the word under a point on the stage, nearest first: the list is drawn far
+   to near, so the last match is the one on top */
+window.pickWord=(px,py)=>{
+  for(let i=HOT.length-1;i>=0;i--){
+    const h=HOT[i];
+    if(Math.abs(px-h.x)<=h.hw&&Math.abs(py-h.y)<=h.hh)
+      return {w:h.w, q:!!(h.n.rec&&h.n.rec.role===0)};
+  }
+  return null;
+};
+window.qWords=()=>(G&&G.ctx&&G.ctx.words)?G.ctx.words.map(e=>e.w):[];
+
+/* ---- A WORD TAKEN OUT OF THE SENTENCE ----
+
+   The capture measured this for every pair: replace a word with a neutral
+   token, run the sentence again, and rank every other word's pool against
+   what it was. All of it is in the recording, so switching a word off here
+   is not a simulation of the experiment, it is the experiment's own numbers
+   put back on the screen the moment somebody asks for them. */
+let OFF=null;
+window.ablate=w=>{
+  OFF=w||null;
+  for(const n of NODES) n.abl=0;
+  if(!OFF||!G||!G.ctx||!G.ctx.words) return OFF;
+  const lo=OFF.toLowerCase();
+  const delta=new Map();
+  for(const e of G.ctx.words){
+    const row=(e.pull||[]).filter(q=>q[0].toLowerCase()===lo&&q.length>5&&q[5])[0];
+    if(!row) continue;
+    const z=e.at[e.at.length-1], alt=row[5];
+    for(let j=0;j<e.pool.length&&j<alt.length;j++){
+      const k=e.pool[j].toLowerCase(), d=alt[j]-z[j];
+      if(!delta.has(k)||Math.abs(d)>Math.abs(delta.get(k))) delta.set(k,d);
+    }
+  }
+  for(const n of NODES){
+    if(!n.w) continue;
+    const d=delta.get(n.w.toLowerCase());
+    n.abl=(d===undefined)?0:d;
+  }
+  return OFF;
+};
+window.ablatedBy=()=>OFF;
 window.orbit=(dx,dy)=>{
   ORBED=true;
   ORBA-=dx*ORBYAW;
@@ -3868,6 +4003,107 @@ window.transportUI = (at, n) => {
   pauseUI();
   if(window.transportUI) window.transportUI(0, window.stepCount ? window.stepCount() : 5, false);
 })();
+/* ---- WHAT A WORD IS DOING IN THERE ----
+
+   The step says that the sentence decides what a word means. Held still, it
+   can be asked to prove that about any one word on the glass, because the
+   recording already knows: a pool word carries where it stood in a word's
+   company before the sentence was read and where it stands after, and one of
+   the question's own words carries which other words move it and how far.
+
+   And the question's words can be switched off. The capture measured this
+   for every pair -- replace a word with a neutral token, run the sentence
+   again, rank every pool against what it was -- so a word switched off here
+   is not an effect, it is that measurement put back on the glass. The words
+   that were only in the cloud because of it fade out of it; the ones it was
+   holding down come up in clay. Nothing moves, because position is the
+   embedding's geometry and the ablation did not touch that. What it changed
+   is which of these words belong.
+
+   The panel is plain text and numbers. A thing claiming to show you a
+   measurement should be legible as one. */
+function peek(){
+  const st = $("stage");
+  if(!st) return;
+  let box = null, hint = null, held = "";
+  const kill = () => { if(box){ box.remove(); box = null; } };
+  const can = () => !!(window.canOrbit && window.canOrbit());
+
+  const line = (a, b2) => '<i>' + a + '</i><u>' + b2 + '</u>';
+  const bar = v => '<b style="--v:' + Math.max(.04, v).toFixed(3) + '"></b>';
+
+  function show(w, px, py){
+    const info = window.wordInfo && window.wordInfo(w);
+    kill();
+    if(!info) return;
+    box = document.createElement("div");
+    box.className = "peek";
+    const off = window.ablatedBy && window.ablatedBy();
+    let h = '<h6>' + w + '</h6>';
+    if(info.focus){
+      h += info.focus.length
+        ? '<p>' + info.focus.map(f =>
+            line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
+                 bar(f.str))).join('') + '</p>'
+        : '<p class="none">Nothing else in the sentence moves this one much.</p>';
+      const on = off && off.toLowerCase() === w.toLowerCase();
+      h += '<button class="kill' + (on ? ' on" ' : '" ') + 'data-w="' + w + '">'
+         + (on ? 'put it back' : 'take it out of the sentence') + '</button>';
+    }else{
+      h += '<p>' + info.pools.slice(0, 4).map(q =>
+        line('in \u201c' + q.focus + '\u201d\u2019s company',
+             '<u class="n">' + q.before + '</u>\u2009\u2192\u2009'
+             + '<u class="n' + (q.after < q.before ? ' up' : '') + '">'
+             + q.after + '</u> of ' + q.n)).join('') + '</p>'
+        + '<p class="note">where it stood on the word alone, and where it '
+        + 'stands once the sentence has been read</p>';
+    }
+    box.innerHTML = h;
+    st.appendChild(box);
+    const b2 = box.getBoundingClientRect(), sb = st.getBoundingClientRect();
+    box.style.left = Math.round(Math.min(Math.max(8, px - b2.width / 2),
+                                         sb.width - b2.width - 8)) + "px";
+    box.style.top  = Math.round(py + 16 + b2.height > sb.height
+                                ? py - b2.height - 14 : py + 16) + "px";
+    const k = box.querySelector(".kill");
+    if(k) k.onclick = ev => {
+      ev.stopPropagation();
+      const now = (window.ablatedBy && window.ablatedBy());
+      const same = now && now.toLowerCase() === w.toLowerCase();
+      if(window.ablate) window.ablate(same ? null : w);
+      show(w, px, py);
+    };
+  }
+
+  st.addEventListener("click", e => {
+    if(!can()) return;
+    const sb = st.getBoundingClientRect();
+    const px = e.clientX - sb.left, py = e.clientY - sb.top;
+    const hit = window.pickWord && window.pickWord(px, py);
+    if(!hit){ held = ""; kill(); return; }
+    held = hit.w;
+    show(hit.w, px, py);
+  });
+
+  /* the hint, and the tidying up: nothing survives the run moving on */
+  const tick = () => {
+    const ok = can();
+    if(!ok){
+      if(held || box){ held = ""; kill(); }
+      if(window.ablatedBy && window.ablatedBy() && window.ablate) window.ablate(null);
+    }
+    if(!hint){
+      hint = document.createElement("div");
+      hint.className = "turnhint";
+      hint.textContent = "drag to turn \u00b7 tap a word";
+      st.appendChild(hint);
+    }
+    hint.classList.toggle("on", ok && !box);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 /* ---- THE VOLUME, TURNED BY HAND ----
 
    Held at the attention step, the stage takes a drag and gives the camera to
@@ -3888,6 +4124,11 @@ window.transportUI = (at, n) => {
   const can = () => !!(window.canOrbit && window.canOrbit());
   st.addEventListener("pointerdown", e => {
     if(!can()) return;
+    /* not on the panel. Capturing the pointer to the stage sends the click
+       that follows to the stage as well, whatever it went down on, so a
+       press on the panel's own button was being delivered somewhere else
+       entirely and the button did nothing. */
+    if(e.target.closest && e.target.closest(".peek")) return;
     drag = { x:e.clientX, y:e.clientY, id:e.pointerId, moved:0 };
     st.setPointerCapture(e.pointerId);
     st.classList.add("turning");
@@ -3910,6 +4151,7 @@ window.transportUI = (at, n) => {
   /* the stage says it can be turned, but only while it can be */
   const watch = () => { st.classList.toggle("grabbable", can()); requestAnimationFrame(watch); };
   requestAnimationFrame(watch);
+  peek();
 })();
 
 /* Space holds, the arrow keys step: what every player in the world does,
