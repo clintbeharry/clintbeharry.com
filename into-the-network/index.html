@@ -3410,7 +3410,13 @@ async function ask(text){
       const m = await provider(msg => { if(my === token) note.textContent = "Getting the model, " + msg + "."; });
       if(my !== token) return;
       note.textContent = "Reading your question.";
-      const { q, ctx } = await m.associate(text);
+      /* This takes a few seconds for a question nobody has recorded: the
+         company each word keeps is measured by putting twenty candidates in
+         its place and running the sentence for each one, and there is no
+         shortcut to that. So it says how far along it is. */
+      const { q, ctx } = await m.associate(text, pct => {
+        if(my === token) note.textContent = "Reading your question, " + pct + "%.";
+      });
       if(my !== token) return;
       const steps = await m.generate(text, undefined, (st, all) => {
         if(my === token) note.textContent = "Writing the answer, " + all.length + " words so far.";

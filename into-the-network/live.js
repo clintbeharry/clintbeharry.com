@@ -416,6 +416,19 @@ const REPLY_STEPS = 400;
 /* Real words only. The candidate list is full of punctuation, fragments and
    casing variants, none of which say anything as a neighbour. */
 const isWord = w => /^[A-Za-z][A-Za-z'-]{1,}$/.test(w);
+/* Blocked at both ends of an influence label: there is no meaning here to
+   give or to receive. */
+const GRAMMAR = new Set(("is are was were am be been being a an the do does did "
+  + "done of to in on at by and or but for with as from that this these those "
+  + "has have had can could would should will shall may might must not no nor "
+  + "there here if then than so about into over under").split(" "));
+/* Blocked as the thing being pushed, only. A wh-word or a pronoun has no
+   meaning of its own for the sentence to settle; as a source it stays, since
+   "What" is the whole reason "happens" means changes rather than occasions. */
+const EMPTY = new Set(("what why how who whom where when which whether you your "
+  + "yours it its they them their we us our i me my he she him her").split(" "));
+const carries = w => !GRAMMAR.has(w.toLowerCase());
+const takes = w => carries(w) && !EMPTY.has(w.toLowerCase());
 /* The person's own words are held to a looser rule: "a" and "I" are poor
    neighbours but they are still words somebody typed, and a question that
    arrives on screen as "What is prime number" is just wrong. */
@@ -445,7 +458,11 @@ function wordsOf(tok, ids, span){
     if(!isTyped(m[0])) continue;
     const end = m.index + m[0].length - 1;
     const p = piece.find(p => end >= p.a && end < p.b);
-    if(p) out.push({ w: m[0], at: p.i });
+    /* the first token too: a word that is more than one token cannot have a
+       single token substituted for it without shortening the sentence, so
+       the pool builder needs to know which words those are */
+    const p0 = piece.find(p => m.index >= p.a && m.index < p.b);
+    if(p) out.push({ w: m[0], at: p.i, s: p0 ? p0.i : p.i });
   }
   return out;
 }
@@ -483,7 +500,7 @@ function pca2(F){
 }
 
 /* The neighbourhoods, from one forward pass over the prompt. */
-export async function associate(text){
+export async function associate(text, onPct){
   if(!state.ready) throw new Error("the model is not loaded");
   const { tok, model, T } = state;
   const i64 = a => new T.Tensor("int64", BigInt64Array.from(a, v => BigInt(v)), [1, a.length]);
@@ -529,7 +546,6 @@ export async function associate(text){
   /* one feature vector per candidate: its logit in every one of those rows */
   const uni = [...new Set(per.flatMap(p => p.map(c => c.id)))];
   const F = uni.map(id => rows.map(r => r[id]));
-  for(const k in out) try{ out[k].dispose(); }catch{}
 
   const P = pca2(F);
   const at = new Map(uni.map((id, i) => [id, P[i]]));
@@ -557,65 +573,276 @@ export async function associate(text){
     })};
   }).filter(x => x.assoc.length);
 
-  /* ---- the company a word keeps ----
-     Offline this is the word's nearest neighbours in the embedding table
-     re-ranked at nine depths, because the graph can be reopened and the
-     residual stream tapped. A browser gets the graph transformers.js fetched
-     and only the logits back, so the same question is asked the way step two
-     already asks it here: the company a word keeps is the company it expects
-     after it. Run the word alone, run it in the sentence, and the pool is
-     what each of them brings. Two frames rather than nine, the ends of the
-     journey rather than the journey, and the step says which it is. */
-  const near = (lg, n) => {
-    const { idx, val } = topK(lg, ASSOC_POOL);
-    const out = [];
-    for(let i = 0; i < ASSOC_POOL && out.length < n; i++){
-      if(idx[i] < 0) continue;
-      const w = tok.decode([idx[i]], { skip_special_tokens:false }).trim();
-      if(!isWord(w) || out.some(c => c.w.toLowerCase() === w.toLowerCase())) continue;
-      out.push({ w, l: val[i] });
-    }
-    return out;
-  };
+  /* ---- THE COMPANY A WORD KEEPS ----
+
+     Offline this is the word's nearest neighbours in the embedding table plus
+     the words that could stand in its place in THIS sentence, that one pool
+     ranked at nine depths, because the graph can be reopened and the residual
+     stream tapped. A browser gets the graph transformers.js fetched and only
+     the logits back, so nine depths are out of reach and this does two: the
+     word alone, and the word in the sentence. The ends of the journey rather
+     than the journey, and the step says which it is.
+
+     WHAT THE POOL IS, THOUGH, IS NOT A LIMITATION, AND IT WAS WRONG.
+
+     It used to be the top of the next-token distribution: the words the model
+     expects to come AFTER this one. That is a different question from what
+     the word could BE, and the answer to it is grammar. "fridge" kept company
+     with work, keep, stay, store, use, manage, know -- verbs that follow a
+     fridge. "cold" kept company with without, for, when, and, inside, after.
+     The cloud was showing continuations and calling them meaning, which is
+     why the words it drew in looked arbitrary: they were arbitrary, as
+     meaning. They were a perfectly good list of what comes next.
+
+     So the pool is built the way the capture builds it, by substitution. Put
+     each candidate in the slot, run the whole sentence, and score the slot's
+     own token together with everything after it: the words on the right of
+     the slot count as much as the words on the left, and a candidate has to
+     satisfy both. "How does a ___ keep things cold?" has to see "cold".
+     That turns the pool into refrigerator, computer, plant, car, company for
+     "fridge", and food, items, ice, contents, groceries for "things", which
+     is a pool a shift can mean something in.
+
+     And then the two frames separate on their own. "keep" ranks that pool
+     maintain, prevent, remove, manage when the word is read alone, and
+     store, door, work, freeze once the sentence is there. Which is the
+     recorded answer, arrived at from logits only.
+
+     The cost is one pass per candidate, and the passes all have the same
+     length, so they batch: several sentences go through together regardless
+     of which word they belong to. Tried once; a runtime that will not take a
+     batch dimension drops to one at a time and the step still finishes.
+
+     Single-token words only. Substituting one token for a word that is three
+     of them would shorten the sentence and slide every later position left,
+     and the measurement would be about the hole rather than the meaning. The
+     capture has the same restriction for the same reason. */
+  /* a pool's standing in one distribution, on nought to one, so the two
+     frames can be compared and the step can show a word rising */
   const norm = xs => {
     const mn = Math.min(...xs), mx = Math.max(...xs);
     return xs.map(v => +((mx === mn ? .5 : (v - mn) / (mx - mn))).toFixed(3));
   };
-  const ctxWords = [];
+  const SUB_FULL = 20;   /* candidates tried for a word that carries meaning */
+  const SUB_THIN = 8;    /* and for one that carries grammar */
+  const SUB_POOL = 24;   /* kept, after scoring */
+  const SUB_ALONE = 6;   /* how many of them count as the word's own company */
+  const BATCH = 4;      /* a [B,S,49152] block of logits is read back whole */
+  /* It is a hundred passes for a six-word question and the visitor is
+     watching a caption, so the caption counts them. */
+  let ran = 0, total = 1;
+  const tick = () => { if(onPct) try{
+    onPct(Math.min(99, Math.round(++ran * 100 / total))); }catch{} };
+
+  const i64b = rows => new T.Tensor("int64",
+    BigInt64Array.from(rows.flat(), v => BigInt(v)), [rows.length, rows[0].length]);
+
+  /* every sequence the same length, so (b, pos) indexes straight into one
+     [B, S, V] block of logits */
+  async function pass(seqs){
+    const S = seqs[0].length;
+    const o = await model.forward({
+      input_ids: i64b(seqs),
+      attention_mask: i64b(seqs.map(s => s.map(() => 1))),
+      position_ids: i64b(seqs.map(s => s.map((_, i) => i))),
+    });
+    const V = o.logits.dims[2], d = o.logits.data;
+    return {
+      row: (b, pos) => { const q = (b * S + pos) * V;
+                         return d.subarray ? d.subarray(q, q + V) : d.slice(q, q + V); },
+      free(){ for(const k in o) try{ o[k].dispose(); }catch{} },
+    };
+  }
+
+  let wide = BATCH;
+  async function sweep(seqs, each){
+    for(let i = 0; i < seqs.length; ){
+      const chunk = seqs.slice(i, i + wide);
+      let r;
+      try{ r = await pass(chunk); }
+      catch(e){
+        /* no batch dimension in this graph, or no room for one */
+        if(wide > 1){ wide = 1; continue; }
+        throw e;
+      }
+      for(let b = 0; b < chunk.length; b++){ each(i + b, p => r.row(b, p)); tick(); }
+      r.free();
+      i += chunk.length;
+    }
+  }
+
+  /* log P(the slot's token, and everything after it | everything before) */
+  const fit = (rowAt, seq, at) => {
+    let tot = 0;
+    for(let t = at - 1; t < seq.length - 1; t++){
+      const lg = rowAt(t);
+      let mx = -Infinity;
+      for(let k = 0; k < lg.length; k++) if(lg[k] > mx) mx = lg[k];
+      let sum = 0;
+      for(let k = 0; k < lg.length; k++) sum += Math.exp(lg[k] - mx);
+      tot += lg[seq[t + 1]] - mx - Math.log(sum);
+    }
+    return tot / Math.max(1, seq.length - at);
+  };
+
+  /* what could stand in each slot, and the sentence to test it in */
+  const plan = [], jobs = [];
   for(const w of words){
+    /* one entry per distinct word, because everything downstream is keyed by
+       the word itself: a question with "the" in it twice would otherwise have
+       two pools claiming the same name and one set of influences shared
+       between them */
+    if(plan.some(e => e.w.toLowerCase() === w.w.toLowerCase())) continue;
+    /* and single-token words only. Substituting one token for a word that is
+       three of them shortens the sentence and slides every later position
+       left, and the measurement would be about the hole rather than the
+       meaning. The capture has the same restriction for the same reason, so
+       a word like "purr" is not traced in either. */
+    if(w.s !== w.at) continue;
+    const want = carries(w.w) ? SUB_FULL : SUB_THIN;
+    if(w.at < 1) continue;
+    const { idx } = topK(row(w.at - 1), ASSOC_POOL * 4);
+    const cands = [];
+    for(let i = 0; i < idx.length && cands.length < want; i++){
+      if(idx[i] < 0) continue;
+      const c = tok.decode([idx[i]], { skip_special_tokens:false }).trim();
+      if(!isWord(c) || c.toLowerCase() === w.w.toLowerCase()) continue;
+      if(cands.some(x => x.w.toLowerCase() === c.toLowerCase())) continue;
+      cands.push({ w: c, id: idx[i] });
+    }
+    if(cands.length < 6) continue;
+    const e = { w: w.w, at: w.at, cands, score: new Array(cands.length).fill(-Infinity) };
+    plan.push(e);
+    cands.forEach((c, k) => {
+      const seq = ids.slice(); seq[w.at] = c.id;
+      jobs.push({ e, k, seq });
+    });
+  }
+
+  total = jobs.length + plan.length + words.length;
+  if(jobs.length) await sweep(jobs.map(j => j.seq), (i, rowAt) => {
+    const j = jobs[i];
+    j.e.score[j.k] = fit(rowAt, j.seq, j.e.at);
+  });
+
+  const ctxWords = [];
+  for(const e of plan){
+    const order = e.cands.map((_, k) => k)
+      .filter(k => isFinite(e.score[k]))
+      .sort((a, b) => e.score[b] - e.score[a])
+      .slice(0, SUB_POOL);
+    if(order.length < 6) continue;
+    const pool = order.map(k => e.cands[k]);
+    let alone = null;
     try{
-      const one = await tok(w.w, { add_special_tokens:false });
+      const one = await tok(e.w, { add_special_tokens:false });
       const oi = Array.from(one.input_ids.data, Number);
       if(!oi.length) continue;
-      const o2 = await model.forward({
-        input_ids: i64(oi),
-        attention_mask: i64(new Array(oi.length).fill(1)),
-        position_ids: i64(oi.map((_, i) => i)),
-      });
-      const V2 = o2.logits.dims[2], d2 = o2.logits.data, off = (oi.length - 1) * V2;
-      const alone = d2.subarray ? d2.subarray(off, off + V2) : d2.slice(off, off + V2);
-      const here = row(w.at);
-      const A = near(alone, 7), B = near(here, 7)
-        .filter(c => !A.some(x => x.w.toLowerCase() === c.w.toLowerCase()));
-      const pool = A.concat(B);
-      if(pool.length >= 5){
-        /* the same pool scored in both, so a word drawing closer drew closer
-           rather than simply appearing */
-        const score = lg => norm(pool.map(c => {
-          const k = topK(lg, ASSOC_POOL);
-          for(let i = 0; i < ASSOC_POOL; i++)
-            if(k.idx[i] >= 0 &&
-               tok.decode([k.idx[i]], { skip_special_tokens:false }).trim()
-                 .toLowerCase() === c.w.toLowerCase()) return k.val[i];
-          return -30;
-        }));
-        ctxWords.push({ w: w.w, pool: pool.map(c => c.w),
-                        from: pool.map((_, i) => i < A.length),
-                        at: [score(alone), score(here)] });
-      }
-      for(const k in o2) try{ o2[k].dispose(); }catch{}
-    }catch{ /* a word the tokenizer will not take alone is simply skipped */ }
+      const r = await pass([oi]);
+      const lg = r.row(0, oi.length - 1);
+      alone = pool.map(c => lg[c.id]);
+      r.free(); tick();
+    }catch{ continue; }
+    const here = row(e.at);
+    const f1 = pool.map(c => here[c.id]);
+    /* the word's OWN company is whatever stands highest when the sentence has
+       not spoken; everything else is what the sentence brought, which is what
+       the step animates arriving */
+    const mine = new Set(pool.map((_, j) => j)
+      .sort((a, b) => alone[b] - alone[a]).slice(0, SUB_ALONE));
+    ctxWords.push({ w: e.w, at: e.at, pool: pool.map(c => c.w),
+                    from: pool.map((_, j) => mine.has(j)),
+                    _ids: pool.map(c => c.id),
+                    _at: [norm(alone), norm(f1)] });
   }
+
+  /* ---- AND WHICH OTHER WORD IS DOING THIS ONE'S DISAMBIGUATING ----
+
+     Take a word of the sentence out, rank every pool again, and the candidate
+     that falls furthest is the one that word was holding there. Nothing here
+     needs the residual stream: it is the same ranking the cloud is drawn
+     from, and it answers to the sentence the same way.
+
+     The word is REPLACED, not removed, with a neutral token, so every
+     position stays where it was and what is left to measure is the word
+     rather than the hole.
+
+     One pass does the whole column. Covering "fridge" and running the
+     sentence once gives the re-ranked row for every OTHER word at the same
+     time, so this costs one pass per word of the question rather than one per
+     pair.
+
+     The capture restricts the bridge to the half of its pool the sentence
+     brought, because its other half comes from the embedding table and a
+     word that sits near this one in every sentence ever written is not
+     something THIS sentence can be credited with. That restriction has no
+     meaning here: every word in this pool was scored by substitution into
+     this sentence, so all of it is the sentence's. Applying it anyway was a
+     cut by rank rather than by provenance, and it cost real answers -- "rise"
+     keeps "fluffy" in the half that ranks high alone, so the one label
+     everybody would recognise was the one being thrown away. Unrestricted,
+     the same measurement gives "makes" suggests "great" for bread, which is
+     the recorded answer to the word.
+
+     The other rule does hold. Grammar words may push but not be pushed: "a"
+     moves "fridge" measurably, by changing the frame rather than the
+     meaning, and a wh-word or a pronoun has no meaning of its own for the
+     sentence to settle. Their lines are still drawn. They just do not get a
+     sentence printed on them. */
+  if(ctxWords.length > 1){
+    const neu = Array.from((await tok(" it", { add_special_tokens:false })).input_ids.data, Number);
+    const nid = neu[neu.length - 1];
+    const z = xs => {
+      const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+      const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) * (b - m), 0) / xs.length) || 1e-6;
+      return xs.map(v => (v - m) / sd);
+    };
+    const base = new Map(ctxWords.map(e => {
+      const lg = row(e.at);
+      return [e.w, z(e._ids.map(id => lg[id]))];
+    }));
+    const rows = new Map(ctxWords.map(e => [e.w, []]));
+    const others = words.filter(o => o.s === o.at && base.has(o.w));
+    const seqs = others.map(o => { const s = ids.slice(); s[o.at] = nid; return s; });
+    if(seqs.length) await sweep(seqs, (i, rowAt) => {
+      const o = others[i];
+      for(const e of ctxWords){
+        if(e.w === o.w) continue;
+        const b = base.get(e.w), lg = rowAt(e.at);
+        const v = z(e._ids.map(id => lg[id]));
+        let dot = 0;
+        for(let k = 0; k < b.length; k++) dot += b[k] * v[k];
+        let best = -Infinity, bi = -1;
+        for(let k = 0; k < b.length; k++){
+          const d = b[k] - v[k];
+          if(d > best){ best = d; bi = k; }
+        }
+        if(bi < 0) continue;
+        rows.get(e.w).push([o.w, Math.max(0, 1 - dot / b.length),
+                            e.pool[bi], Math.max(0, best)]);
+      }
+    });
+    /* one scale for the whole question, set by its strongest meaning-to-
+       meaning pull, so a weak influence reads weak instead of being promoted
+       to full strength for being the best of a bad lot */
+    const all = [];
+    for(const e of ctxWords){
+      const me = takes(e.w);
+      e.pull = rows.get(e.w).map(r => [r[0], r[1], r[2], r[3],
+                                       (me && carries(r[0])) ? 1 : 0]);
+      all.push(...e.pull);
+    }
+    const lead = all.filter(r => r[4]);
+    const pick = lead.length ? lead : all;
+    const mx = Math.max(1e-6, ...pick.map(r => r[1]));
+    const dx = Math.max(1e-6, ...pick.map(r => r[3]));
+    for(const r of all){
+      r[1] = +Math.min(1, r[1] / mx).toFixed(3);
+      r[3] = +Math.min(1, r[3] / dx).toFixed(3);
+    }
+  }
+  for(const e of ctxWords){ e.at = e._at; delete e._at; delete e._ids; }
+  for(const k in out) try{ out[k].dispose(); }catch{}
 
   return { q, truncated,
            ctx: ctxWords.length ? { taps:[0,31], live:true, words:ctxWords } : null };
