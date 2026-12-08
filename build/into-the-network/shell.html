@@ -680,9 +680,61 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    model reached a long way for; under the text it marks where the sentence
    stopped being the model's and started being yours, and its length says how
    much of the answer that is. Nesting is a second rule under the first. */
-.reply.done .tok.mine::after{content:"";position:absolute;
-  left:-.3ch;right:-.3ch;bottom:calc(-3px - var(--depth,0) * 3px);
-  height:1px;background:var(--clay);opacity:.55}
+/* ONE LINE UNDER THE WHOLE BRANCH, not one per word.
+
+   It was a rule drawn on each token, bled three hundredths of a character
+   past both edges so that it would meet the next one across the space
+   between them. Which it did, and then some: every join carried two rules at
+   fifty-five percent on top of each other, so the line pulsed darker at
+   every gap and read as something frayed rather than as one mark. The spaces
+   between the words are text nodes, not tokens, so there was no way to cover
+   them exactly either.
+
+   A text decoration is the thing that is actually wanted. The browser draws
+   it as one continuous line under a run of inline content, spaces included,
+   breaks it correctly where the run wraps across lines, and cannot overlap
+   itself because there is only ever one of it. */
+.reply.done .mine{text-decoration:underline;text-decoration-color:var(--clay);
+  text-decoration-thickness:1px;text-underline-offset:3px}
+.reply.done .mine .tok{text-decoration:inherit}
+/* THE WAY BACK, where it can be seen.
+
+   Going back was already possible -- the model's own word is still a row in
+   that word's field, so clicking it returns -- but it was only possible to
+   somebody who had worked that out, and nobody tries a second branch if
+   leaving the first one looks like a dead end. The point of the thing is
+   several branches, quickly. */
+/* HOW MUCH ROOM IS LEFT, and only once it matters.
+
+   The field stops at a hundred characters because past that the measurement
+   behind a custom question takes minutes rather than seconds. A field that
+   silently stops accepting letters is a broken field, so from three quarters
+   of the way along it starts counting down, and at the limit it says so in
+   the colour everything else in here uses to mean the model. */
+.left{position:absolute;right:46px;bottom:14px;pointer-events:none;
+  font:400 10px/1 var(--mono);letter-spacing:.04em;color:var(--dim);
+  opacity:0;transition:opacity .2s ease}
+.left.on{opacity:.75}
+.left.full{color:var(--clay);opacity:1}
+.composer .line{position:relative}
+/* what is on the disk, and the way to take it off */
+.asks li.stored{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:9px 2px 2px;border-top:1px solid var(--hair);margin-top:6px}
+.asks li.stored em{font:400 10.5px/1.45 var(--mono);color:var(--dim);
+  font-style:normal;letter-spacing:.01em}
+.asks li.stored button{flex:0 0 auto;font:400 10.5px/1 var(--mono);
+  color:var(--clay);background:none;border:0;padding:4px 0;cursor:pointer;
+  text-decoration:underline;text-decoration-color:transparent;
+  transition:text-decoration-color .18s ease}
+.asks li.stored button:hover{text-decoration-color:var(--clay)}
+.asks li.stored button:disabled{color:var(--dim);cursor:default}
+.undo{display:inline-flex;align-items:center;gap:7px;margin:11px 0 0;
+  font-family:var(--mono);font-size:11px;letter-spacing:.01em;
+  color:var(--clay);background:none;border:0;padding:0;cursor:pointer}
+.undo span{text-decoration:underline;text-decoration-color:transparent;
+  transition:text-decoration-color .18s ease}
+.undo:hover span{text-decoration-color:var(--clay)}
+.undo svg{width:11px;height:11px;fill:currentColor;flex:0 0 auto}
 /* a row the recording can actually follow, and the one that leads back */
 .reply.done.inspect .tok.at .fan i.go,
 .reply.done.inspect .tok.at .fan i.back{cursor:pointer}
@@ -865,7 +917,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   <div class="composer">
     <div class="line">
       <input id="msg" type="text" autocomplete="off" spellcheck="false"
-             placeholder="Ask anything">
+             maxlength="100" placeholder="Ask anything">
+      <b class="left" id="left" aria-hidden="true"></b>
       <button id="send" title="Ask" disabled aria-label="Ask">
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M8 13V3.5M8 3.5 3.5 8M8 3.5 12.5 8" stroke="currentColor"

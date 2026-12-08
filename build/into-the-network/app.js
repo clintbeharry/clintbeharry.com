@@ -18,6 +18,77 @@ const SUGGEST = [
 ];
 
 const MB = 270;   /* q4f16: 4-bit weights, fp16 embedding table */
+/* HOW LONG IS THE QUESTION ALLOWED TO BE.
+
+   Not a guess. Every word of it that carries meaning costs twenty forward
+   passes to find what could stand in its place, every word that carries
+   grammar costs eight, and each of those passes runs the whole sentence, so
+   the bill grows with the question twice over. The five recorded questions
+   are four to seven words. At sixteen it is something like a hundred and
+   sixty passes and a fifteen second wait, which is as long as a progress
+   count can hold anybody. An essay pasted in would not break it; it would
+   sit there for several minutes looking broken, which is worse.
+
+   A hundred characters, enforced on the field itself, so the limit is felt
+   as the field declining to take more rather than as a refusal after the
+   fact. */
+const MAXQ = 100;
+
+/* WHERE THE WEIGHTS GO, AND WHETHER THEY ARE ALREADY THERE.
+
+   transformers.js keeps them in the Cache Storage of this origin, which is
+   not the downloads folder and not anywhere the visitor can see without
+   opening devtools. Two consequences worth handling rather than explaining.
+
+   The page did not look. It asked permission once per page load and kept the
+   answer in a variable, so a refresh asked again -- identical wording,
+   identical two hundred and seventy megabytes, no hint that the file it was
+   about to ask for is already sitting on the disk. Anybody would conclude it
+   downloads every time. It does not; it never did. Now the cache is read
+   before the question is asked, and if the weights are there the question
+   does not need asking.
+
+   And since it is a quarter of a gigabyte in a place nobody thinks to look,
+   the page says where it is and offers to remove it. */
+const WCACHE = /SmolLM2-360M-Instruct/i;
+let cached = null;      /* null: not looked yet */
+
+async function weights(){
+  const out = [];
+  try{
+    if(!self.caches) return out;
+    for(const name of await caches.keys()){
+      const c = await caches.open(name);
+      for(const req of await c.keys())
+        if(WCACHE.test(req.url)) out.push({ name, req });
+    }
+  }catch{ /* storage walled off: treated as not there, which is safe */ }
+  return out;
+}
+
+async function weighIn(){
+  const hits = await weights();
+  /* the big one is the only one that matters: the tokenizer and the configs
+     are kilobytes and prove nothing about whether the model is ready */
+  const big = hits.filter(h => /\.onnx(_data)?(\?|$)/i.test(h.req.url));
+  cached = big.length > 0;
+  let bytes = 0;
+  if(cached) for(const h of hits){
+    try{
+      const r = await (await caches.open(h.name)).match(h.req);
+      const n = +(r && r.headers.get("content-length"));
+      if(n > 0) bytes += n;
+    }catch{}
+  }
+  return { cached, bytes };
+}
+
+async function dropWeights(){
+  for(const h of await weights()){
+    try{ await (await caches.open(h.name)).delete(h.req); }catch{}
+  }
+  cached = false;
+}
 
 const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 const RECORDED = (window.SEEDS || []).filter(g => g && g.q && g.reply);
@@ -132,13 +203,17 @@ function gate(t, text, quiet){
   return new Promise(resolve => {
     const g = document.createElement("div");
     g.className = "gate";
-    g.innerHTML =
-      "<p>The five questions here are recorded. Anything else runs the model "
-      + "itself, in this tab: <b>" + MB + " MB</b>, once, then your browser keeps "
-      + "it. Nothing you type leaves the page.</p><div class='row'></div>";
+    g.innerHTML = cached
+      ? "<p>The model is already in this browser's storage for this site, from "
+        + "a previous visit. Nothing to download and nothing to send: it runs "
+        + "in this tab.</p><div class='row'></div>"
+      : "<p>The five questions here are recorded. Anything else runs the model "
+        + "itself, in this tab: <b>" + MB + " MB</b>, kept in this browser's "
+        + "storage for this site afterwards, so it is fetched once. Nothing you "
+        + "type leaves the page.</p><div class='row'></div>";
     const row = g.querySelector(".row");
     const go = document.createElement("button");
-    go.className = "go"; go.textContent = "Get the model";
+    go.className = "go"; go.textContent = cached ? "Use it" : "Get the model";
     const no = document.createElement("button");
     no.textContent = "Not now";
     row.append(go, no);
@@ -300,21 +375,33 @@ async function ask(text){
       bt.classList.add("working");
       who(bt, "thinking");
     }
-    const note = say(bt, "Getting the model.", "answer");
+    /* IN THE CAPTION, NOT IN THE ANSWER.
+
+       Getting the model and reading the question were being written where the
+       answer goes, at the size the answer is written, which made the
+       preparation look like a different piece of software from the sequence
+       it is preparing for. Every other thing this page has to say about what
+       it is doing it says in one line of mono next to three pulsing dots.
+       This is the same kind of remark and it belongs in the same place. The
+       steering greys out while it runs, because there is nothing to steer
+       yet. */
+    const steer = [$("prev"), $("pause"), $("next")];
+    steer.forEach(b => { if(b) b.disabled = true; });
+    let note = null;
     try{
-      const m = await provider(msg => { if(my === token) note.textContent = "Getting the model, " + msg + "."; });
+      const m = await provider(msg => { if(my === token) who(bt, "getting the model, " + msg); });
       if(my !== token) return;
-      note.textContent = "Reading your question.";
+      who(bt, "reading your question");
       /* This takes a few seconds for a question nobody has recorded: the
          company each word keeps is measured by putting twenty candidates in
          its place and running the sentence for each one, and there is no
          shortcut to that. So it says how far along it is. */
       const { q, ctx } = await m.associate(text, pct => {
-        if(my === token) note.textContent = "Reading your question, " + pct + "%.";
+        if(my === token) who(bt, "reading your question, " + pct + "%");
       });
       if(my !== token) return;
       const steps = await m.generate(text, undefined, (st, all) => {
-        if(my === token) note.textContent = "Writing the answer, " + all.length + " words so far.";
+        if(my === token) who(bt, "writing the answer, " + all.length + " words so far");
       });
       if(my !== token) return;
       if(!steps.length) throw new Error("the model stopped before saying anything");
@@ -324,14 +411,19 @@ async function ask(text){
       if(my !== token) return;
       bt.classList.remove("working");
       who(bt, "could not answer");
+      /* a failure is not a progress note: it has to stay on the page and be
+         read, so it goes where the answer would have gone */
+      note = say(bt, "", "answer");
       const blocked = /dynamically imported|fetch|network/i.test(e.message);
       note.textContent = blocked
         ? "The model's weights could not be fetched from here. The suggested "
           + "questions below are already answered and need no download."
         : e.message + ".";
       return;
+    }finally{
+      steer.forEach(b => { if(b) b.disabled = false; });
     }
-    note.remove();
+    if(note) note.remove();
   }
 
   if(my !== token) return;
@@ -439,9 +531,19 @@ function rerun(stepTo, turnEl){
   const w = bt.querySelector(".who");
   if(w){
     const tr = $("tr"), h = $("hud");
-    if(tr) claim(tr, w);
     let row = w.querySelector(".wrow");
     if(!row){ row = document.createElement("span"); row.className = "wrow"; w.appendChild(row); }
+    /* INTO THE ROW, which is where the turn put it.
+
+       claim() leaves a copy behind with its ids stripped, so a turn that has
+       handed the transport on still SHOWS one. Asked for it back into the
+       column rather than into the row it was living in, it did the only thing
+       it could: left a copy in the row and moved the original one level up.
+       Both are inside the same caption and the caption is a column, so
+       stepping back out of a finished answer stacked two sets of controls on
+       top of each other. Same host, and claim() returns without touching
+       anything. */
+    if(tr) claim(tr, row);
     if(h){ claim(h, row); h.textContent = ""; }
   }
   if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
@@ -1645,7 +1747,22 @@ function inspector(p){
      which is where the recording stops and the model would have to start. */
   const branchAt = (k, row) => {
     const d = BRANCH[p.__q];
-    if(!d || p.__forks.length) return null;
+    if(!d) return null;
+    /* ANYWHERE STILL ON THE MODEL'S OWN PATH, even while a branch is taken.
+
+       Taking one used to close the paragraph: the recording only knows what
+       the model said next at each point of ITS answer, so once you are off
+       that answer there is nothing recorded to go to, and the simplest way
+       to say so was to refuse every row. But the words BEFORE the fork were
+       never left: they are still the model's, still at their original index,
+       and the recording still knows what else it nearly said at each of
+       them. Refusing those too meant one branch per visit and a trip back
+       through the way you came to try a second, which is the opposite of
+       what this is for. A fork earlier in the sentence simply replaces the
+       one that was taken, since everything after it was going to be
+       rewritten anyway. */
+    const fork = p.__forks.length ? p.__forks[0].at : Infinity;
+    if(k >= fork) return null;
     const rows = d.at[String(k)];
     if(!rows) return null;
     const w = row.firstChild.nodeValue.trim();
@@ -1682,8 +1799,12 @@ function inspector(p){
   const mark = () => {
     const d = BRANCH[p.__q];
     if(!d) return;
+    /* the same rule branchAt uses, or the rows would be takeable without
+       looking takeable: the dot beside a row is how anybody knows there is
+       anywhere to go, and the stylesheet hangs the pointer off it too */
+    const fork = p.__forks.length ? p.__forks[0].at : Infinity;
     toks.forEach((t, k) => {
-      const can = !p.__forks.length && d.at[String(k)];
+      const can = k < fork && d.at[String(k)];
       rowsOf(t).forEach(r => {
         const w = r.firstChild.nodeValue.trim();
         r.classList.toggle("go", !!(can && can.some(x => x.w === w)));
@@ -1729,6 +1850,12 @@ async function takeFork(p, k, br){
   const from = toks[k];
   if(!from) return;
   p.classList.remove("inspect", "ready");
+  /* flat first. cutAfter walks back from the paragraph's last child until it
+     reaches the word being cut from, and once a previous branch has been
+     wrapped for its underline that word is inside the wrapper rather than a
+     child of the paragraph: the walk would never find it and would empty the
+     paragraph instead. */
+  underline(p, null);
   cutAfter(p, from);
   p.__forks = [{ at:k, w:br.w }];
   const caret = el("span", "caret");
@@ -1738,12 +1865,58 @@ async function takeFork(p, k, br){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  [...p.querySelectorAll(".tok")].forEach((t, i) => {
-    t.classList.toggle("mine", i >= k);
-    t.style.setProperty("--depth", p.__forks.length - 1);
-  });
+  underline(p, k);
+  revert(p, k);
   inspector(p);
   scroll();
+}
+
+/* THE WAY BACK, SAID OUT LOUD.
+
+   The model's own word is still a row in the forked word's field, so going
+   back was always the same gesture as going: click it. Which is neat, and
+   invisible. Nobody tries a second branch if leaving the first one looks
+   like a dead end, and several branches quickly is the whole point -- so the
+   way back is a control on the page, under the sentence it undoes, naming
+   the word it returns to. */
+function revert(p, from){
+  const host = p.parentNode;
+  if(!host) return;
+  const was = host.querySelector(".undo");
+  if(was) was.remove();
+  if(from == null) return;
+  const back = (p.__base && p.__base[from]) ? p.__base[from].tok.trim() : null;
+  if(!back) return;
+  const b = document.createElement("button");
+  b.className = "undo";
+  b.innerHTML = '<svg viewBox="0 0 13 13" aria-hidden="true">'
+    + '<path d="M6.9 3.1a4.3 4.3 0 1 1-4.1 5.5l1.5-.4A2.8 2.8 0 1 0 6.9 4.6'
+    + 'H8.3L6.2 6.7V2.1l2.1 1Z"/></svg>'
+    + '<span>back to \u201c' + back + '\u201d</span>';
+  b.onclick = () => { unFork(p, from); };
+  host.insertBefore(b, p.nextSibling);
+}
+
+/* ONE ELEMENT AROUND THE BRANCH, so one line can be drawn under it.
+
+   Everything from the forked word to the end of the paragraph goes inside a
+   single wrapper and the wrapper carries the underline, which means the
+   browser draws it: continuous under the words and the spaces between them,
+   broken correctly where the sentence wraps, and incapable of overlapping
+   itself. Drawn per word it met itself at every gap and doubled there. */
+function underline(p, from){
+  const old = p.querySelector(".mine");
+  if(old){
+    while(old.firstChild) old.parentNode.insertBefore(old.firstChild, old);
+    old.remove();
+  }
+  if(from == null) return;
+  const toks = [...p.querySelectorAll(".tok")];
+  const first = toks[from];
+  if(!first) return;
+  const wrap = el("span", "mine");
+  p.insertBefore(wrap, first);
+  while(wrap.nextSibling) wrap.appendChild(wrap.nextSibling);
 }
 
 /* And back. The model's own word is still a row in that word's field, so
@@ -1755,6 +1928,7 @@ async function unFork(p, k){
   const from = toks[k];
   if(!from || !rest.length) return;
   p.classList.remove("inspect", "ready");
+  underline(p, null);
   cutAfter(p, from);
   p.__forks = [];
   const caret = el("span", "caret");
@@ -1764,7 +1938,8 @@ async function unFork(p, k){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  [...p.querySelectorAll(".tok")].forEach(t => t.classList.remove("mine"));
+  underline(p, null);
+  revert(p, null);
   inspector(p);
   scroll();
 }
@@ -1830,9 +2005,41 @@ function chips(){
   $("ownsize").textContent = MB + " MB";
   setGate();
   $("own").onclick = () => {
-    if(okToLoad){ closeSheet(); $("msg").focus(); return; }
+    if(okToLoad || cached){ closeSheet(); $("msg").focus(); return; }
     offer();
   };
+  /* and the sheet is told what is already on the disk, once the disk has
+     been asked. It is a quarter of a gigabyte in a place nobody would think
+     to look for it, so saying where it is is the least of it: there is also
+     a way to take it back out, which is the part that makes the first part
+     worth saying. */
+  weighIn().then(({ cached: have, bytes }) => {
+    if(!have) return;
+    $("ownsize").textContent = "ready";
+    setGate();
+    const li = document.createElement("li");
+    li.className = "stored";
+    const mb = bytes ? Math.round(bytes / 1048576) : MB;
+    const say_ = () => { li.innerHTML =
+      "<em>" + mb + " MB in this browser's storage for this site. "
+      + "Nowhere else, and nothing was sent anywhere.</em>"; };
+    say_();
+    const b = document.createElement("button");
+    b.textContent = "Remove it";
+    let armed = false;
+    b.onclick = async () => {
+      if(!armed){ armed = true; b.textContent = "Remove " + mb + " MB?"; return; }
+      b.disabled = true; b.textContent = "Removing";
+      await dropWeights();
+      LIVE = null; loading = null; okToLoad = false;
+      $("ownsize").textContent = MB + " MB";
+      setGate();
+      li.innerHTML = "<em>Removed. Asking anything of your own will fetch it "
+        + "again.</em>";
+    };
+    li.appendChild(b);
+    $("chips").parentNode.insertBefore(li, $("own").nextSibling);
+  });
 }
 
 /* The one decision the page puts to anybody, asked where it comes up rather
@@ -1849,7 +2056,7 @@ async function offer(){
   }
 }
 function submit(){
-  const v = $("msg").value.trim();
+  const v = $("msg").value.trim().slice(0, MAXQ);
   if(!v) return;
   $("msg").value = ""; $("send").disabled = true;
   closeSheet(); $("msg").blur();
@@ -1902,7 +2109,20 @@ addEventListener("pointerdown", e => {
 }, true);
 
 $("msg").addEventListener("keydown", e => { if(e.key === "Enter") submit(); });
-$("msg").addEventListener("input", () => { $("send").disabled = !$("msg").value.trim(); });
+$("msg").addEventListener("input", () => {
+  const m = $("msg"), n = m.value.length;
+  $("send").disabled = !m.value.trim();
+  /* the countdown appears three quarters of the way along, so that the point
+     at which the field stops taking letters is something you watched coming
+     rather than something that happened to you */
+  const l = $("left");
+  if(l){
+    const room = MAXQ - n;
+    l.textContent = room;
+    l.classList.toggle("on", n > MAXQ * .72);
+    l.classList.toggle("full", room <= 0);
+  }
+});
 $("send").onclick = submit;
 
 /* ---------------------------------------------------------------------------
