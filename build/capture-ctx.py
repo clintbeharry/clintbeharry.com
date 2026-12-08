@@ -329,7 +329,7 @@ def pull(word, ids, pos, pid, pool, other, H_last_full, frm=None):
     subs = [x for x in subs if x]
     out = []
     for (cpos, cw, clen) in other:
-        ds, drops = [], []
+        ds, drops, vs = [], [], []
         for sub in subs:
             alt = ids[:cpos] + sub * clen + ids[cpos + clen:]
             if len(alt) != len(ids):
@@ -340,9 +340,23 @@ def pull(word, ids, pos, pid, pool, other, H_last_full, frm=None):
             v = (v - v.mean()) / max(float(v.std()), 1e-6)
             ds.append(1.0 - float(base @ v) / max(1, len(pid)))
             drops.append(base - v)
+            vs.append(v)
         if not ds:
             continue
         drop = np.mean(drops, 0)
+        # AND THE WHOLE RANKING WITHOUT THIS WORD, not only its biggest
+        # faller. The page can then take a word out of the sentence and show
+        # the cloud re-forming, which is this measurement run in front of
+        # somebody rather than summarised for them: "things" falls back
+        # toward stuff, anything, everything the moment "fridge" is switched
+        # off. It is the experiment, not a picture of the experiment.
+        #
+        # Scaled to nought and one the way the depth rows are, so the page
+        # can cross-fade between a row it is already drawing and this one
+        # without a second convention for what the numbers mean.
+        alt = np.mean(vs, 0)
+        lo, hi = float(alt.min()), float(alt.max())
+        off = [round((float(v) - lo) / max(1e-6, hi - lo), 3) for v in alt]
         # AND THE BRIDGE IS A WORD THE SENTENCE PUT THERE.
         #
         # The bridge was the biggest faller anywhere in the pool, dictionary
@@ -363,7 +377,7 @@ def pull(word, ids, pos, pid, pool, other, H_last_full, frm=None):
         if not cand:
             continue
         j = max(cand, key=lambda i: float(drop[i]))
-        out.append([cw, max(0.0, float(np.mean(ds))), pool[j], float(drop[j])])
+        out.append([cw, max(0.0, float(np.mean(ds))), pool[j], float(drop[j]), off])
     # RAW, and scaled once for the whole question afterwards.
     #
     # Each word's scores used to be divided by the strongest of its own, which
@@ -380,8 +394,8 @@ def pull(word, ids, pos, pid, pool, other, H_last_full, frm=None):
     # becomes the 1.00 and everything else is a share of it, so the numbers
     # mean the same thing across the sentence and a weak influence reads weak.
     me = takes(word)
-    return [[w, v, b, max(0.0, dr), 1 if (me and carries(w)) else 0]
-            for w, v, b, dr in out]
+    return [[w, v, b, max(0.0, dr), 1 if (me and carries(w)) else 0, off]
+            for w, v, b, dr, off in out]
 
 
 def scale(entries):

@@ -72,6 +72,29 @@ lines.frustumCulled=false; scene.add(lines);
 /* ------------------------------------------------------------------ model */
 let NODES=[], EDGES=[], HITS=[], LATE=null;
 let CAMR=565, CAMY=0, CAMA=0, CAMB=0, LOOK=new THREE.Vector3(0,0,0);
+/* ---- THE CAMERA, WHEN SOMEBODY ELSE WANTS IT ----
+
+   The volume is a volume. It is drawn in three dimensions, out of positions
+   measured in nine, and the sequence looks at it from one slow sweep because
+   a sequence has to choose. Held still, there is no reason for it to keep
+   choosing: the one thing anybody does when shown a three dimensional thing
+   is try to turn it, and the thing they learn by turning it is that the two
+   words sitting on top of each other were never near each other at all.
+
+   Taken by hand, the sweep stops. A camera that is being dragged and also
+   drifting on its own is a camera fighting its owner, and the drift is only
+   there to say the picture is alive while nobody is holding it. Given back
+   on the next run; kept across a pause, since a view somebody chose is not
+   something to undo for them. */
+let ORBA=0, ORBP=0, ORBED=false;
+/* Gentle. The first setting turned the volume ninety-six degrees for a drag
+   across a third of the stage, which is a trackball, and a trackball is
+   wrong here: the layout is a slab rather than a ball, so a quarter turn
+   puts you edge-on to it and the thing you were reading is gone. A drag the
+   width of the stage is about seventy degrees, which is enough to take two
+   words that were sitting on top of each other and show they were never
+   near, and not enough to lose the cloud. */
+const ORBYAW=.0032, ORBPIT=.0026, ORBPMAX=.85;
 let BOXR=[400,150,190];
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 const cl=(v,a,b)=>Math.max(a===undefined?0:a,Math.min(b===undefined?1:b,v));
@@ -380,17 +403,32 @@ let run=0, paused=false, drifting=true, GT=0;
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
 let seekTo=-1, curStep=0, stepsN=5, restarting=false, live=false, pendingSeek=0;
-/* PRESENTER MODE. One step, then stop, and wait to be told to go on.
+/* ONE MEANING FOR FORWARD, which is what removed the mode.
 
-   The sequence is paced for somebody reading it on their own. Talking over
-   it is a different job: a step that takes eleven seconds to run might take
-   forty to explain, and the one thing that cannot happen while you are
-   explaining it is the picture moving on without you. So the run stops at
-   every step boundary and the space bar, which already means hold, means
-   carry on. It survives a replay -- unlike the pause flag, which is cleared
-   at the top of every run so a replay never starts frozen -- because
-   somebody who has armed it is about to record several takes. */
-let present=false;
+   There were two ways to move a step. Next fast-forwarded: it set a seek,
+   every wait finished in a frame, and the run stopped at the step it was
+   aimed at -- a skip. Presenter mode, armed with a key, made the run stop at
+   every boundary of its own accord, so the step before the stop had PLAYED
+   -- a step. Two behaviours, two mechanisms, one of them a hidden mode with
+   a key nobody would guess and a badge to remind you it was on.
+
+   They are the same intention: take me to the end of this step and stop
+   there. What differs is only where you are standing when you ask.
+
+   Standing at a boundary, there is a step ahead that has not run, so running
+   it is the only honest reading of forward: the step plays and stops at its
+   end. Standing in the middle of one, it is already running and you are
+   asking to be done with it, which is the skip. So forward sets a halt at
+   the end of the current step and, if something is in flight, hurries what
+   is left of it. Pressed again before it lands it goes one further, which is
+   how skipping several steps still works.
+
+   Presenter mode is then not a mode: it is the forward key, which is what
+   somebody narrating would have reached for anyway. And every stop it leaves
+   you at is a stop at a boundary, which is where the step is explorable. */
+let haltAt=0;       /* the mark that should stop the run, 0 for none */
+let atMark=false;   /* standing at a boundary rather than inside a step */
+let stepped=false;  /* forward or back was used during this run */
 /* The mark belongs to the run that made it. A dead run crossing a boundary
    on its way out used to move the step counter and, worse, clear the seek
    the LIVE run was still travelling toward. */
@@ -399,14 +437,15 @@ function mark(me,i,label){
   curStep=i;
   $("step").textContent=label;
   if(seekTo>=0 && i>=seekTo){
-    seekTo=-1;
+    seekTo=-1; haltAt=0;
     /* landed: stop here, because somebody stepping wants to look at where
        they landed rather than be carried off it */
-    paused=true; if(window.pauseUI) window.pauseUI();
-  } else if(present && i>1 && seekTo<0){
-    /* the step before this one has finished and this one has not begun,
-       which is the only place a narrator can be left standing */
-    paused=true; if(window.pauseUI) window.pauseUI();
+    paused=true; atMark=true; if(window.pauseUI) window.pauseUI();
+  } else if(haltAt>0 && i>=haltAt && seekTo<0){
+    /* the step before this one has played and this one has not begun, which
+       is the only place somebody who asked for one step can be left */
+    haltAt=0;
+    paused=true; atMark=true; if(window.pauseUI) window.pauseUI();
   }
   if(window.transportUI) window.transportUI(i, stepsN);
 }
@@ -437,8 +476,11 @@ function frame(now){
       n.p.z+=Math.sin(now*n.sp*0.83+n.ph[2])*n.am*1.4*n.dr;
     }
   }
-  const a=Math.sin(now*.00017)*CAMA;
-  cam.position.set(Math.sin(a)*CAMR,CAMY+Math.sin(now*.00011)*CAMB,Math.cos(a)*CAMR);
+  const a=(ORBED?0:Math.sin(now*.00017)*CAMA)+ORBA;
+  const ph=ORBP, cp=Math.cos(ph);
+  cam.position.set(Math.sin(a)*CAMR*cp,
+                   CAMY+(ORBED?0:Math.sin(now*.00011)*CAMB)+Math.sin(ph)*CAMR,
+                   Math.cos(a)*CAMR*cp);
   cam.lookAt(LOOK);
   sync(); renderer.render(scene,cam); labels();
 }
@@ -861,7 +903,7 @@ async function play(data){
   if(data) G=data;
   if(!G) return;
   /* a seek arranged from outside, before this run has started a single step */
-  if(pendingSeek){ seekTo=pendingSeek; pendingSeek=0; }
+  if(pendingSeek){ seekTo=pendingSeek; pendingSeek=0; stepped=true; }
   live=true;
   try{
   for(;;){
@@ -874,7 +916,7 @@ async function play(data){
       restarting=false;
     }
   }
-  } finally { live=false; seekTo=-1; restarting=false;
+  } finally { live=false; seekTo=-1; haltAt=0; restarting=false;
               if(window.transportUI) window.transportUI(curStep,stepsN); }
 }
 async function sequence(){
@@ -883,7 +925,14 @@ async function sequence(){
   const me=++run;
   /* a run that is seeking starts unpaused whatever the button last said; it
      will stop itself the moment it reaches the step it was sent to */
-  paused=false; if(window.pauseUI) window.pauseUI();
+  paused=false; atMark=false; if(window.pauseUI) window.pauseUI();
+  /* and whether anybody has stepped is about THIS run: a fresh one plays
+     through to the close, a rewound one is already being steered and keeps
+     the last stop before the glass shuts */
+  if(!restarting && seekTo<0 && !haltAt) stepped=false;
+  /* a fresh run gets the camera back; a rewind keeps whatever view the
+     person had turned it to, because they are still looking at it */
+  if(!restarting) window.orbitHome();
   NODES.length=0; EDGES.length=0; HITS.length=0; LATE=null;
   lineMat.blending=THREE.AdditiveBlending; lineMat.needsUpdate=true;
   /* MEASURE THE STAGE FIRST.
@@ -2092,10 +2141,25 @@ window.dropCaret=()=>{ LATE=null; };
 window.stopRun=()=>{ run++; LATE=null; NODES.length=0; EDGES.length=0; HITS.length=0;
   ctx.clearRect(0,0,ov.width,ov.height); renderer.render(scene,cam); };
 window.isPaused=()=>paused;
-window.setPaused=v=>{paused=v;};
-window.setPresent=v=>{present=!!v;
-  document.documentElement.dataset.present=present?"1":"0";};
-window.isPresent=()=>present;
+window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
+/* the volume may be turned by hand while the run is held, and only then: a
+   drag during the sequence would be fighting the thing it is trying to show */
+/* Steps three and four, which is for as long as there is a volume to turn:
+   the stop anybody explores from is the END of step three, and by then the
+   step counter has moved on to four. Tied to three alone it was available
+   only at the moment before the cloud had been drawn. */
+window.canOrbit=()=>paused&&live&&(curStep===3||curStep===4);
+window.orbit=(dx,dy)=>{
+  ORBED=true;
+  ORBA-=dx*ORBYAW;
+  ORBP=cl2(ORBP+dy*ORBPIT,-ORBPMAX,ORBPMAX);
+};
+window.orbitHome=()=>{ ORBA=0; ORBP=0; ORBED=false; };
+const cl2=(v,a,b)=>v<a?a:(v>b?b:v);
+/* whether forward and back have been used, which is how the page knows to
+   stop once more before the doors close: by then the engine's sequence is
+   over and there are no marks left to stop at */
+window.stepped=()=>stepped;
 /* Forward skips to the next mark by running the rest of this step in one
    frame. Back starts the run again and does the same until the mark before
    the one we were on. Either way the sequence arrives paused, because
@@ -2108,8 +2172,34 @@ window.isLive=()=>live;
    serve on its own: stepping back out of the written answer, where the
    sequence has already finished and handed over to the page. */
 window.setPendingSeek=n=>{ pendingSeek=n; };
+/* FORWARD: to the end of this step, and stop there.
+   At a boundary that means playing the step that has not run yet. Inside one
+   it means finishing what is in flight, which is the skip. */
+window.advance=()=>{
+  if(!G) return false;
+  stepped=true;
+  if(!live){
+    /* the sequence is over and the page is holding before the close: there is
+       nothing to run, only something to let go of */
+    if(paused){ paused=false; atMark=false; if(window.pauseUI) window.pauseUI(); return true; }
+    return false;
+  }
+  if(atMark && paused && curStep<stepsN){
+    haltAt=curStep+1; paused=false; atMark=false;
+    if(window.pauseUI) window.pauseUI();
+    return true;
+  }
+  if(atMark && paused && curStep>=stepsN){
+    /* the last step: let it play, and the page stops once more of its own
+       accord before the glass shuts */
+    paused=false; atMark=false; if(window.pauseUI) window.pauseUI();
+    return true;
+  }
+  return window.seekStep(1);
+};
 window.seekStep=d=>{
   if(!G || !live) return false;
+  stepped=true;
   /* Counting from the step being travelled TO, not the one last marked, so
      that two quick presses move two steps instead of twice to the same one.
      This is the whole of the rapid-clicking fix: a press during a seek
@@ -2117,7 +2207,7 @@ window.seekStep=d=>{
   const from=seekTo>=0?seekTo:curStep;
   const want=Math.max(1,Math.min(stepsN,from+d));
   if(want===from) return false;
-  seekTo=want;
+  seekTo=want; haltAt=0; atMark=false;
   paused=false; if(window.pauseUI) window.pauseUI();
   /* Forward is free: every wait from here finishes in a frame until the
      sequence reaches the mark. Back cannot run time in reverse, so it aborts

@@ -488,7 +488,7 @@ async function runInto(bt, G, qi, my){
      stops at step boundaries, and by here there are none left: the writing
      is the last step, so without this the doors would shut on the last
      syllable of whatever was being said over it. */
-  if(window.isPresent && window.isPresent()){
+  if(window.stepped && window.stepped()){
     if(window.setPaused) window.setPaused(true);
     pauseUI();
     await pause(16);
@@ -581,7 +581,12 @@ window.pauseUI = pauseUI;
 window.transportUI = (at, n) => {
   const p = $("prev"), x = $("next");
   if(p) p.disabled = at <= 1;
-  if(x) x.disabled = at >= n;
+  /* Forward is never dead. On the last step it still means something -- play
+     it, and the page stops once more before the glass shuts -- and after the
+     sequence has finished it means let go of that stop. Dimmed at the last
+     step, it refused the one press somebody narrating the writing would
+     make. */
+  if(x) x.disabled = false;
 };
 (function(){
   const b = $("pause"), p = $("prev"), x = $("next");
@@ -596,42 +601,80 @@ window.transportUI = (at, n) => {
      does it, by asking the question again with the step to stop on already
      set. The answer on screen is cleared, which is the honest thing: it has
      not been written yet at step five. */
-  const seek = d => () => {
-    if(window.seekStep && window.seekStep(d)) return;
-    /* Nothing in flight to rewind: the engine's sequence has finished and
-       the page is writing, or has written. Run the same turn again, stopping
-       one step back from wherever it got to. */
-    if(d < 0) rerun(Math.max(1, (window.stepAt ? window.stepAt() : 2) - 1));
+  /* FORWARD plays the step that has not run yet and stops at its end, or
+     finishes the one in flight if there is one. Both of those used to exist:
+     the first only inside a mode armed with a hidden key, the second as the
+     button. One meaning now, and the mode is gone. */
+  if(x) x.onclick = () => {
+    if(window.advance && window.advance()) return;
+    if(window.setPaused){ window.setPaused(false); pauseUI(); }
   };
-  if(p) p.onclick = seek(-1);
-  if(x) x.onclick = seek(1);
+  /* BACK cannot run time in reverse, so it rewinds and replays at speed to
+     the step before, and stops there ready to be played. Out of the written
+     answer the engine has nothing in flight at all, so the page asks the
+     question again with the step to stop on already set. The answer on
+     screen is cleared, which is the honest thing: at step five it has not
+     been written yet. */
+  if(p) p.onclick = () => {
+    if(window.seekStep && window.seekStep(-1)) return;
+    rerun(Math.max(1, (window.stepAt ? window.stepAt() : 2) - 1));
+  };
   pauseUI();
   if(window.transportUI) window.transportUI(0, window.stepCount ? window.stepCount() : 5, false);
 })();
+/* ---- THE VOLUME, TURNED BY HAND ----
+
+   Held at the attention step, the stage takes a drag and gives the camera to
+   whoever is dragging it. Only there, and only held: during the sequence the
+   camera is making a point, and taking it away mid-sentence would be
+   wrestling the thing for control of the thing. Held, it has finished making
+   the point and the next question anybody has is the one a picture of a
+   three dimensional object always raises, which is what it looks like from
+   round the side. Two words that sat on top of each other turn out to have
+   been nowhere near each other, which is the lesson of the step restated by
+   the person rather than at them.
+
+   A pointer event, so a finger does it too. */
+(function(){
+  const st = $("stage");
+  if(!st) return;
+  let drag = null;
+  const can = () => !!(window.canOrbit && window.canOrbit());
+  st.addEventListener("pointerdown", e => {
+    if(!can()) return;
+    drag = { x:e.clientX, y:e.clientY, id:e.pointerId, moved:0 };
+    st.setPointerCapture(e.pointerId);
+    st.classList.add("turning");
+  });
+  st.addEventListener("pointermove", e => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    if(window.orbit) window.orbit(dx, dy);
+  });
+  const up = e => {
+    if(!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+    try{ st.releasePointerCapture(drag.id); }catch{}
+    drag = null;
+    st.classList.remove("turning");
+  };
+  st.addEventListener("pointerup", up);
+  st.addEventListener("pointercancel", up);
+  /* the stage says it can be turned, but only while it can be */
+  const watch = () => { st.classList.toggle("grabbable", can()); requestAnimationFrame(watch); };
+  requestAnimationFrame(watch);
+})();
+
 /* Space holds, the arrow keys step: what every player in the world does,
    except while somebody is typing their own question into the composer. */
 addEventListener("keydown", e => {
   if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-  /* P arms presenter mode, which is the same transport with one rule added:
-     every step boundary is a stop. Armed, the space bar stops meaning hold
-     and starts meaning next, because in that mode there is nothing to hold.
-     It is a key rather than a control because it is for the person running
-     the thing, not for the person being shown it, and a control on the page
-     would have to be explained to everybody who is not. */
-  if(e.code === "KeyP" && !e.metaKey && !e.ctrlKey && !e.altKey){
-    e.preventDefault();
-    const on = !(window.isPresent && window.isPresent());
-    if(window.setPresent) window.setPresent(on);
-    /* armed mid-step it takes effect at the next boundary; disarmed while
-       standing at one, the run has to be let go or it waits for ever */
-    if(!on && window.setPaused){ window.setPaused(false); pauseUI(); }
-    return;
-  }
   const b = $("pause");
   if(!b || !b.offsetParent) return;
   if(e.code === "Space"){ e.preventDefault(); b.onclick(); return; }
   if(e.code === "ArrowLeft" && !$("prev").disabled){ e.preventDefault(); $("prev").onclick(); }
-  if(e.code === "ArrowRight" && !$("next").disabled){ e.preventDefault(); $("next").onclick(); }
+  if(e.code === "ArrowRight"){ e.preventDefault(); $("next").onclick(); }
 });
 
 /* The sequence folded the whole network into a blinking cursor. The cursor
