@@ -46,13 +46,14 @@ function turn(role){
     t.appendChild(w);
     /* The transport is one element handed from turn to turn, the way the
        caption is: there is only ever one sequence running, so there is only
-       ever one thing to steer. It goes on top now, on a line of its own;
-       the mark and the caption share the line under it. */
-    const tr = $("tr");
-    if(tr) claim(tr, w);
+       ever one thing to steer. Steering, mark and caption share one line:
+       stacked, the row was fifty-four pixels of machinery standing between
+       the question and the answer. */
     const row = document.createElement("span");
     row.className = "wrow";
     w.appendChild(row);
+    const tr = $("tr");
+    if(tr) claim(tr, row);
     const mark = document.createElement("span");
     mark.className = "think";
     mark.innerHTML = "<b></b><b></b><b></b>";
@@ -366,25 +367,6 @@ async function runInto(bt, G, qi, my){
   const st = $("stage");
   st.style.height = ""; st.style.opacity = "";
   claim(st, bt);
-  /* AND THE STATUS LINE GOES UNDER THE GLASS, not over it.
-
-     The transport, the caption and the thinking mark sit in one row that
-     reserves fifty-four pixels on a desktop and seventy on a phone, because
-     the caption rewraps mid-sequence and the opening in the page must not
-     move when it does. Above the glass, that row is fifty-four pixels of
-     machinery between the question and the answer -- and the answer is
-     written at the top of the glass, so when the glass goes, the row is the
-     whole of the gap. It cannot simply be dropped at the end either: taking
-     fifty-four pixels out from ABOVE a finished answer moves the answer,
-     which is the one thing the close is built to prevent.
-     
-     Below it, none of that is a problem. The caption is a caption now, under
-     the thing it is describing, with the transport under the frame the way
-     every player in the world puts it, and when it has nothing left to say
-     it goes without disturbing a pixel of what is above it. The answer ends
-     up directly under the question, which is where a chat puts it. */
-  const wrow = bt.querySelector(".who");
-  if(wrow) bt.appendChild(wrow);
   /* twice: once now, and once after layout has taken the stage's height */
   showTurn(bt);
   requestAnimationFrame(() => showTurn(bt));
@@ -403,6 +385,16 @@ async function runInto(bt, G, qi, my){
      thread. Writing it underneath a shut tray was the sequence ending twice:
      once when the machinery went away and again when the words arrived. */
   await writeReply(bt, G, my, at, qi);
+  if(my !== token) return;
+  /* The close is the last beat and it gets a stop of its own. The engine
+     stops at step boundaries, and by here there are none left: the writing
+     is the last step, so without this the doors would shut on the last
+     syllable of whatever was being said over it. */
+  if(window.isPresent && window.isPresent()){
+    if(window.setPaused) window.setPaused(true);
+    pauseUI();
+    await pause(16);
+  }
   if(my !== token) return;
   await collapse($("stage"), bt);
   if(my !== token) return;
@@ -512,6 +504,21 @@ window.transportUI = (at, n) => {
    except while somebody is typing their own question into the composer. */
 addEventListener("keydown", e => {
   if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  /* P arms presenter mode, which is the same transport with one rule added:
+     every step boundary is a stop. Armed, the space bar stops meaning hold
+     and starts meaning next, because in that mode there is nothing to hold.
+     It is a key rather than a control because it is for the person running
+     the thing, not for the person being shown it, and a control on the page
+     would have to be explained to everybody who is not. */
+  if(e.code === "KeyP" && !e.metaKey && !e.ctrlKey && !e.altKey){
+    e.preventDefault();
+    const on = !(window.isPresent && window.isPresent());
+    if(window.setPresent) window.setPresent(on);
+    /* armed mid-step it takes effect at the next boundary; disarmed while
+       standing at one, the run has to be let go or it waits for ever */
+    if(!on && window.setPaused){ window.setPaused(false); pauseUI(); }
+    return;
+  }
   const b = $("pause");
   if(!b || !b.offsetParent) return;
   if(e.code === "Space"){ e.preventDefault(); b.onclick(); return; }
@@ -1183,6 +1190,8 @@ async function writeReply(bot, G, my, at, qi){
      in: the message was being re-laid out underneath a panel coming down
      over it, and the seam was aiming at a line that was still moving. */
   await new Promise(r => setTimeout(r, 380));
+  fitGlass(p);
+  await new Promise(r => setTimeout(r, 460));
   /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
 
      The glass grows downward to hold a long answer and the thread follows
@@ -1260,8 +1269,44 @@ function growGlass(p){
      half second, which is the thing being fixed. Triggering a line and a
      half early, and taking enough to clear several more, means the room is
      already there by the time the words need it. */
-  const over = p.getBoundingClientRect().bottom - (sb.bottom - 150);
-  if(over > 0) st.style.height = Math.ceil(sb.height + over + 90) + "px";
+  const over = p.getBoundingClientRect().bottom - (sb.bottom - 96);
+  if(over > 0) st.style.height = Math.ceil(sb.height + over + 34) + "px";
+}
+
+/* AND GIVES IT BACK WHEN THE WRITING IS DONE.
+
+   The panel only ever grew. It takes room a line early so the words are
+   never behind a door that is still moving, and every growth leaves a
+   margin under the last line for the same reason, so by the end of a long
+   answer on a phone there was a third of a screen of empty glass below the
+   writing -- and then the paragraph relaxed out of its wide-set shape, four
+   lines where there had been seventeen, and the empty part doubled.
+
+   Letting it shrink back was refused once, on the grounds that a panel
+   changing size after the writing stops is a second animation nobody asked
+   for. That was right about a panel that had grown by a line or two and
+   wrong about this: what is left is not a margin, it is a hole, and the
+   doors then have to travel the length of it to close over nothing. It
+   comes back to the answer it is holding, on the same easing it grew with,
+   while the band is still settling. */
+function fitGlass(p){
+  const st = $("stage");
+  /* Not conditional on its having grown. The band came down far enough
+     that a phone answer now fits the resting height without the panel ever
+     taking more, which meant the one case with the biggest hole in it --
+     four relaxed lines in five hundred and twenty pixels -- was the one
+     case this did not run for. */
+  if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
+  const sb = st.getBoundingClientRect();
+  /* BELOW ITS RESTING HEIGHT TOO, not just below whatever it grew to.
+     The resting height is sized for the volume in steps two and three, which
+     needs the room; a four-line answer does not, and on a phone that is a
+     four hundred pixel hole under the last line for the doors to travel the
+     length of. The floor is enough glass left for the close to read as a
+     close. */
+  const want = Math.max(190, Math.ceil(
+    p.getBoundingClientRect().bottom - sb.top + 96));
+  if(want < sb.height - 10) st.style.height = want + "px";
 }
 
 /* The words themselves, one at a time, into whatever paragraph and from

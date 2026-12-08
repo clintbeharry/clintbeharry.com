@@ -380,6 +380,17 @@ let run=0, paused=false, drifting=true, GT=0;
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
 let seekTo=-1, curStep=0, stepsN=5, restarting=false, live=false, pendingSeek=0;
+/* PRESENTER MODE. One step, then stop, and wait to be told to go on.
+
+   The sequence is paced for somebody reading it on their own. Talking over
+   it is a different job: a step that takes eleven seconds to run might take
+   forty to explain, and the one thing that cannot happen while you are
+   explaining it is the picture moving on without you. So the run stops at
+   every step boundary and the space bar, which already means hold, means
+   carry on. It survives a replay -- unlike the pause flag, which is cleared
+   at the top of every run so a replay never starts frozen -- because
+   somebody who has armed it is about to record several takes. */
+let present=false;
 /* The mark belongs to the run that made it. A dead run crossing a boundary
    on its way out used to move the step counter and, worse, clear the seek
    the LIVE run was still travelling toward. */
@@ -391,6 +402,10 @@ function mark(me,i,label){
     seekTo=-1;
     /* landed: stop here, because somebody stepping wants to look at where
        they landed rather than be carried off it */
+    paused=true; if(window.pauseUI) window.pauseUI();
+  } else if(present && i>1 && seekTo<0){
+    /* the step before this one has finished and this one has not begun,
+       which is the only place a narrator can be left standing */
     paused=true; if(window.pauseUI) window.pauseUI();
   }
   if(window.transportUI) window.transportUI(i, stepsN);
@@ -1012,7 +1027,12 @@ async function sequence(){
     /* High up the glass. The seam follows this line, and so does the gap the
        answer keeps when the tray goes, so every pixel further down is a
        pixel of empty space left above the answer in the finished thread. */
-    const FY=.86;
+    /* HOW FAR DOWN THE GLASS THE ANSWER IS WRITTEN. It is also, exactly,
+       how far the finished answer ends up below the question: the gap the
+       close preserves is the gap the writing was given. At .86 that was
+       forty-two pixels of empty glass above the first line, kept forever.
+       Enough to keep the first line off the top edge, and no more. */
+    const FY=.91;
     CARET=V3(-hW*(colW/VW), hH*FY, 0);
     /* and the same line, as a fraction of the way down the glass, for the
        page to split the doors on. They were meeting in the middle while the
@@ -2073,6 +2093,9 @@ window.stopRun=()=>{ run++; LATE=null; NODES.length=0; EDGES.length=0; HITS.leng
   ctx.clearRect(0,0,ov.width,ov.height); renderer.render(scene,cam); };
 window.isPaused=()=>paused;
 window.setPaused=v=>{paused=v;};
+window.setPresent=v=>{present=!!v;
+  document.documentElement.dataset.present=present?"1":"0";};
+window.isPresent=()=>present;
 /* Forward skips to the next mark by running the rest of this step in one
    frame. Back starts the run again and does the same until the mark before
    the one we were on. Either way the sequence arrives paused, because

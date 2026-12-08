@@ -51,6 +51,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
 /* the asker on the right in a bubble, the model on the left at full width */
 .turn{margin:0 0 26px}
+/* A QUESTION AND ITS ANSWER ARE ONE EXCHANGE, so the answer is not held off
+   at the distance one exchange is held off from the next. Twenty-six pixels
+   between turns, ten inside one. */
+.turn.user + .turn.bot{margin-top:-16px}
 .turn.user{display:flex;justify-content:flex-end}
 .said{background:var(--raised);border-radius:16px;padding:9px 15px;max-width:76%;
   line-height:1.5;white-space:pre-wrap;word-break:break-word}
@@ -71,16 +75,34 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    given, and the row had a control, a status light and a sentence all
    competing for the same baseline. Steering on top; what the machine is
    doing underneath. */
+/* ON ONE LINE. The steering, the mark and the caption were stacked, which
+   reserved fifty-four pixels on a desktop and seventy on a phone, and all of
+   it sits between the question and the glass -- and the answer is written at
+   the top of the glass, so that stack was most of the distance between what
+   was asked and what came back. Side by side they are one line of eleven and
+   a half point mono, and the room kept for the caption rewrapping is one
+   extra line rather than a whole second row. */
 .turn.bot .who{display:flex;flex-direction:column;align-items:flex-start;
-  gap:3px;margin:0 0 4px;
-  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:54px}
-.turn.bot .who{margin:7px 0 0}
-.turn.bot .wrow{display:flex;align-items:flex-start;gap:10px;width:100%}
-@media (max-width:760px){ .turn.bot .who{min-height:70px} }
+  gap:3px;margin:0 0 6px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:18px}
+.turn.bot .wrow{display:flex;align-items:center;gap:12px;width:100%}
+.turn.bot .wrow #tr{flex:0 0 auto}
+/* Armed, the transport says so. A narrator needs to know at a glance that
+   the next space bar will advance rather than hold, and nobody else ever
+   sees this because nobody else presses P. */
+:root[data-present="1"] .turn.bot .wrow #tr::after{content:"STEP";
+  font:600 9px/1 var(--mono);letter-spacing:.09em;color:var(--clay);
+  border:1px solid color-mix(in oklab,var(--clay) 55%,transparent);
+  border-radius:3px;padding:2px 4px;margin-left:8px;opacity:.85}
+@media (max-width:760px){
+  .turn.bot .who{min-height:34px}
+  .turn.bot .wrow{align-items:flex-start}
+  .turn.bot .wrow #tr,.turn.bot .wrow .think{margin-top:2px}
+}
 
 /* The thinking mark. Three dots is what every chat uses to say it is working,
    and it belongs to none of them. Deliberately not anyone's logo. */
-.think{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto;margin-top:4px;
+.think{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto;
   transition:opacity .55s ease}
 /* The mark keeps the beat three times over, at 900ms, which is the beat
    divided by three. Lit in order, left to right, 120ms apart.
@@ -107,12 +129,6 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
-/* And when it has nothing left to report it goes entirely. It sits UNDER the
-   glass now, so the fifty-four pixels it was reserving come off the bottom of
-   the turn rather than out from above the answer: nothing over it moves, and
-   the answer is left sitting directly under the question the way a chat
-   leaves it. */
-.turn.bot.spoken .who{display:none}
 
 /* ---- the transport ----
    The sequence is twenty-five seconds of things worth looking at and used to
