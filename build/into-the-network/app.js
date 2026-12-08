@@ -1862,8 +1862,19 @@ function setGate(){
   m.readOnly = shut;
   /* short enough to survive a phone: the sheet opening above it says what
      adding the model costs, which is the half that needs the room */
+  /* AND IT ASKS FOR THE KIND OF QUESTION THE PIECE CAN SHOW.
+     Not a restriction, a hint. A 360M model answers "what is the capital of
+     France" in six words and ends its turn, correctly, and six words is a
+     thin thing to have built all this scaffolding around. It cannot be
+     argued out of that either: told to answer in two or three sentences it
+     gives the same six words, and forced past its own stop token it starts
+     confabulating -- "Paris is not a capital, but it is a city often
+     referred to as the capital" -- which would be manufacturing length and
+     would make a liar of the claim that nothing here is illustrated. What
+     can be changed is what gets asked. Why and how questions have somewhere
+     to go. */
   m.placeholder = shut ? "Pick a question, or add the model"
-                       : "Ask anything. The model loads when you send.";
+                       : "Ask why or how something works";
   bar.classList.toggle("gated", shut);
 }
 
