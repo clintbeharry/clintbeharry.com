@@ -2082,8 +2082,6 @@ function revert(p, from){
   const was = host.querySelector(".undo");
   if(was) was.remove();
   if(from == null) return;
-  const back = (p.__base && p.__base[from]) ? p.__base[from].tok.trim() : null;
-  if(!back) return;
   const b = document.createElement("button");
   b.className = "undo";
   /* UNDER THE WORD IT UNDOES. At the left margin it named a word that could
@@ -2112,17 +2110,25 @@ function revert(p, from){
     if(tk){
       const hb = host.getBoundingClientRect(), tb = tk.getBoundingClientRect();
       const x = Math.max(0, Math.min(Math.round(tb.left - hb.left),
-                                     Math.round(hb.width - 190)));
+                                     Math.round(hb.width - 66)));
       if(x === last){ still++; } else { still = 0; last = x; }
       b.style.marginLeft = x + "px";
     }
     if(still < 6 && performance.now() < until) requestAnimationFrame(place);
   };
   requestAnimationFrame(place);
-  b.innerHTML = '<svg viewBox="0 0 13 13" aria-hidden="true">'
-    + '<path d="M6.9 3.1a4.3 4.3 0 1 1-4.1 5.5l1.5-.4A2.8 2.8 0 1 0 6.9 4.6'
-    + 'H8.3L6.2 6.7V2.1l2.1 1Z"/></svg>'
-    + '<span>back to \u201c' + back + '\u201d</span>';
+  /* THE RETURN ARROW, TURNED A QUARTER. The enter key's mark goes down and
+     then left; turned clockwise it goes left and then up, which is the
+     shape of this: back along the sentence, then out of the branch. It no
+     longer names the word either -- it sits under the word, which says
+     which one it means better than repeating it does, and a button whose
+     label changes length was also a button that moved. */
+  b.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true">'
+    + '<path d="M12.2 10.6H5.9a1.9 1.9 0 0 1-1.9-1.9V5.2" fill="none" '
+    + 'stroke="currentColor" stroke-width="1.35" stroke-linecap="round" '
+    + 'stroke-linejoin="round"/>'
+    + '<path d="M4 1.7 6.9 5.3H1.1Z" fill="currentColor" stroke="none"/></svg>'
+    + '<span>back</span>';
   b.onclick = () => { unFork(p, from); };
   host.insertBefore(b, p.nextSibling);
 }

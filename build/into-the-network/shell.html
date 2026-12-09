@@ -758,7 +758,31 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    join. */
 .reply.done .mine,.reply.done .mine .tok{text-decoration:underline;
   text-decoration-color:var(--clay);text-decoration-thickness:1px;
-  text-underline-offset:3px}
+  text-underline-offset:3px;transition:text-decoration-color .2s ease}
+/* AND IT STANDS ASIDE WHILE A WORD IS BEING READ.
+
+   The line is drawn by two kinds of box: the wrapper draws it under the
+   spaces between tokens, each token draws it under itself. At rest they
+   abut exactly and it is one line. Under the magnifier they cannot: the
+   hovered token is scaled about its own centre, which lifts its baseline
+   off the line everything else sits on and widens it past its own box, so
+   its underline ends up at a different height AND lapped over the one
+   beside it. Two lines at two heights with their ends crossing, which is
+   what makes it look like a smear of translucent orange rather than a
+   mark.
+
+   Nothing drawn per box can survive that, because the boxes are being
+   scaled independently and that is the whole point of the magnifier.
+   Matching their baselines would still leave the horizontal lap; stopping
+   the scaling would cost the branch its magnifier.
+
+   So the underline is not drawn while the magnifier is up. It says which
+   part of the sentence stopped being the model's, which is a thing to know
+   about the sentence as a whole; reading one word closely is a different
+   question and the answer to it is already on screen. It fades rather than
+   cuts, and it is back the moment the pointer leaves. */
+.reply.done.inspect .mine,.reply.done.inspect .mine .tok{
+  text-decoration-color:transparent}
 /* AND THE WORD GOES BACK TO BEING INLINE while it is in a branch, which is
    what lets the token's own decoration reach it.
 
@@ -816,7 +840,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .undo span{text-decoration:underline;text-decoration-color:transparent;
   transition:text-decoration-color .18s ease}
 .undo:hover span{text-decoration-color:var(--clay)}
-.undo svg{width:11px;height:11px;fill:currentColor;flex:0 0 auto}
+.undo svg{width:12px;height:12px;fill:currentColor;flex:0 0 auto;
+  margin-bottom:1px}
 /* a row the recording can actually follow, and the one that leads back */
 .reply.done.inspect .tok.at .fan i.go,
 .reply.done.inspect .tok.at .fan i.back{cursor:pointer}
