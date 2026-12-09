@@ -2313,9 +2313,27 @@ function actions(t){
   if(t.querySelector(".acts")) return;
   const a = document.createElement("div");
   a.className = "acts";
+  /* THE SAME TWO CONTROLS, NOT TWO NEW ONES.
+
+     These were pills: a border, a fill on hover, a word inside, the pair of
+     them sitting under the answer at the weight of a call to action. They
+     are neither. They do what the steering above was doing a second earlier
+     -- back a step, run it again -- and drawing them as something else said
+     the opposite, that these are decisions to make about the answer rather
+     than the same two moves still being available. The eye went to them
+     before it went to the sentence they were under.
+
+     So they are the steering, still. Same class, same round target, same
+     glyph at the same size, same hairline-less quiet until the pointer is on
+     one. The words go: they were only ever naming glyphs that had just
+     spent a whole sequence unlabelled, and they go into the label the
+     pointer and a screen reader get instead. */
   const mk = (key, label) => {
     const b = document.createElement("button");
-    b.dataset.a = key; b.textContent = label;
+    b.dataset.a = key;
+    b.className = "trb";
+    b.title = label;
+    b.setAttribute("aria-label", label);
     a.appendChild(b); return b;
   };
   /* The transport steered the sequence, which by now has finished and gone.
@@ -2333,12 +2351,12 @@ function actions(t){
     '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M10.2 2.5 4.6 6.5l5.6 4Z"/>'
     + '<rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>'
-    + '</svg><span>Step back</span>';
+    + '</svg>';
   mk("replay", "Replay").innerHTML =
     '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M6.5 1.7a4.8 4.8 0 1 0 4.6 6.1l-1.6-.4A3.15 3.15 0 1 1 6.5 3.3'
     + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
-    + '</svg><span>Replay</span>';
+    + '</svg>';
   a.querySelector('[data-a="back"]').onclick = () => {
     const n = window.stepCount ? window.stepCount() : 5;
     rerun(Math.max(1, n - 1), t);
@@ -2383,16 +2401,23 @@ function chips(){
      to look for it, so saying where it is is the least of it: there is also
      a way to take it back out, which is the part that makes the first part
      worth saying. */
+  /* the two marks the row can wear: what it costs to get, and what it is
+     for once you have it */
+  const mark = $("own").querySelector("svg");
+  const ARROW = mark ? mark.innerHTML : "";
+  const BEAM = '<path d="M8 3.3v9.4M5.7 3.3h4.6M5.7 12.7h4.6" '
+    + 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
   weighIn().then(({ cached: have, bytes }) => {
     if(!have) return;
     $("ownsize").textContent = "ready";
+    if(mark){ mark.innerHTML = BEAM; $("own").classList.add("have"); }
     setGate();
     const li = document.createElement("li");
     li.className = "stored";
     const mb = bytes ? Math.round(bytes / 1048576) : MB;
     const say_ = () => { li.innerHTML =
-      "<em>" + mb + " MB in this browser's storage for this site. "
-      + "Nowhere else, and nothing was sent anywhere.</em>"; };
+      "<em>" + mb + " MB in this browser, for this site alone. "
+      + "Nothing was sent anywhere.</em>"; };
     say_();
     const b = document.createElement("button");
     b.textContent = "Remove it";
@@ -2403,6 +2428,8 @@ function chips(){
       await dropWeights();
       LIVE = null; loading = null; okToLoad = false;
       $("ownsize").textContent = MB + " MB";
+      /* and it costs something again, so it says so again */
+      if(mark){ mark.innerHTML = ARROW; $("own").classList.remove("have"); }
       setGate();
       li.innerHTML = "<em>Removed. Asking anything of your own will fetch it "
         + "again.</em>";
@@ -2440,7 +2467,15 @@ function submit(){
    reaching for it still opens the list and the keyboard arrives at the moment
    typing starts meaning something. */
 function setGate(){
-  const shut = !okToLoad && !LIVE;
+  /* ALREADY ON THE DISK COUNTS AS OPEN. The gate is there to stop somebody
+     typing a question that would silently spend 270 MB of their bandwidth.
+     Once the weights are in this browser there is no bandwidth left to
+     spend, so the gate has nothing to guard: it was still shutting the field
+     and still offering to "add the model" next to a row saying ready, which
+     is the same nonsense as the download arrow that used to sit beside it.
+     The row's own handler has always treated cached as open; this is the
+     rest of the page catching up with it. */
+  const shut = !okToLoad && !LIVE && !cached;
   const m = $("msg");
   m.readOnly = shut;
   /* short enough to survive a phone: the sheet opening above it says what

@@ -835,16 +835,37 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .left.full{color:var(--clay);opacity:1}
 .composer .line{position:relative}
 /* what is on the disk, and the way to take it off */
-.asks li.stored{display:flex;align-items:center;justify-content:space-between;
-  gap:12px;padding:9px 2px 2px;border-top:1px solid var(--hair);margin-top:6px}
-.asks li.stored em{font:400 10.5px/1.45 var(--mono);color:var(--dim);
+/* A FOOTNOTE TO THE ROW ABOVE IT, which is what it is.
+
+   It had a rule across the panel, its own row, the text hard against the
+   left edge and the way to undo it thrown to the far right in the accent
+   colour. Every one of those is a way of saying "this matters", and between
+   them they made the quietest thing in the sheet the loudest: a quarter of a
+   gigabyte is worth disclosing, it is not worth announcing. It also started
+   further left than any other text in the panel, so it read as a new section
+   rather than as a note about the line it belongs to.
+
+   Now it sits in the text column that line's own words start in, a size
+   down, in the dimmest ink, with the undo at the end of the sentence instead
+   of across from it, and no rule above. It takes the accent only under the
+   pointer, which is where a thing that erases 372 MB should ask to be sure
+   of itself. */
+/* Scoped to the sheet, not to the list: this goes in after the row it is
+   about, which is the button BELOW the list, so it lands in the sheet's own
+   wrapper and never was inside .asks at all. Keyed on .asks li it therefore
+   matched nothing, and what everybody has been reading is a bare list item
+   in a div -- inherited body type at 14px, full-strength ink, and a list
+   item's own left edge, which is what put it out on its own. The rule
+   existed the whole time and never once applied. */
+.sheet .stored{display:block;list-style:none;padding:1px 11px 5px 39px}
+.sheet .stored em{font:400 10px/1.55 var(--mono);color:var(--dimmer);
   font-style:normal;letter-spacing:.01em}
-.asks li.stored button{flex:0 0 auto;font:400 10.5px/1 var(--mono);
-  color:var(--clay);background:none;border:0;padding:4px 0;cursor:pointer;
+.sheet .stored button{font:400 10px/1.55 var(--mono);margin-left:5px;
+  color:var(--dimmer);background:none;border:0;padding:0;cursor:pointer;
   text-decoration:underline;text-decoration-color:transparent;
-  transition:text-decoration-color .18s ease}
-.asks li.stored button:hover{text-decoration-color:var(--clay)}
-.asks li.stored button:disabled{color:var(--dim);cursor:default}
+  transition:color .18s ease,text-decoration-color .18s ease}
+.sheet .stored button:hover{color:var(--clay);text-decoration-color:var(--clay)}
+.sheet .stored button:disabled{color:var(--dimmer);cursor:default}
 .undo{display:inline-flex;align-items:center;gap:7px;margin:11px 0 0;
   font-family:var(--mono);font-size:11px;letter-spacing:.01em;
   color:var(--clay);background:none;border:0;padding:0;cursor:pointer}
@@ -921,18 +942,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
    The gap is now deeper than the field reaches, so the buttons are always
    somewhere the pointer can get to without crossing anything that reacts. */
-.acts{display:flex;gap:6px;margin:46px 0 0}
-.acts button{appearance:none;-webkit-appearance:none;cursor:pointer;
-  display:inline-flex;align-items:center;gap:7px;height:27px;
-  padding:0 12px 0 9px;border-radius:14px;
-  border:1px solid var(--clay-line);background:none;color:var(--clay);
-  font:inherit;font-size:12px;opacity:.68;
-  transition:opacity .18s ease,background-color .18s ease,border-color .18s ease}
-.acts button:hover:not(:disabled){opacity:1;background:var(--clay-wash);
-  border-color:var(--clay)}
-.acts button:disabled{opacity:.3;cursor:default}
-.acts button svg{display:block;width:12px;height:12px;fill:currentColor;
-  flex:0 0 auto}
+/* and the row they sit in is the row the steering sat in: the same one pixel
+   between them, and the same six pixels of overhang pulled back so the glyph
+   inside the round target starts where the sentence above it starts */
+.acts{display:flex;align-items:center;gap:1px;margin:42px 0 0 -6px}
 
 /* the one thing the page does ask, before spending someone's bandwidth */
 .gate{border:1px solid var(--panel-line);border-radius:12px;padding:14px 16px;
@@ -975,6 +988,13 @@ footer{flex:0 0 auto;padding:6px 20px 20px;background:var(--page)}
 .own{margin-top:5px;padding-top:11px;border-top:1px solid var(--panel-line);
   border-radius:0 0 9px 9px;align-items:center}
 .own svg{width:14px;height:14px;flex:0 0 auto;color:var(--clay)}
+/* AND THE ARROW GOES WHEN THERE IS NOTHING LEFT TO FETCH. A download arrow
+   on the row you use after the download is finished is just wrong: it points
+   at work already done, in the colour this page keeps for things that cost
+   something, next to the word "ready". What the row means from then on is
+   that the field below is yours to type in, so it carries the mark for
+   that -- an I-beam, in the ink everything else quiet is set in. */
+.own.have svg{color:var(--dimmer)}
 .own span{color:var(--ink)}
 .composer{background:var(--raised);border-radius:16px;padding:8px;
   border:1px solid var(--rule-2)}
@@ -5846,9 +5866,27 @@ function actions(t){
   if(t.querySelector(".acts")) return;
   const a = document.createElement("div");
   a.className = "acts";
+  /* THE SAME TWO CONTROLS, NOT TWO NEW ONES.
+
+     These were pills: a border, a fill on hover, a word inside, the pair of
+     them sitting under the answer at the weight of a call to action. They
+     are neither. They do what the steering above was doing a second earlier
+     -- back a step, run it again -- and drawing them as something else said
+     the opposite, that these are decisions to make about the answer rather
+     than the same two moves still being available. The eye went to them
+     before it went to the sentence they were under.
+
+     So they are the steering, still. Same class, same round target, same
+     glyph at the same size, same hairline-less quiet until the pointer is on
+     one. The words go: they were only ever naming glyphs that had just
+     spent a whole sequence unlabelled, and they go into the label the
+     pointer and a screen reader get instead. */
   const mk = (key, label) => {
     const b = document.createElement("button");
-    b.dataset.a = key; b.textContent = label;
+    b.dataset.a = key;
+    b.className = "trb";
+    b.title = label;
+    b.setAttribute("aria-label", label);
     a.appendChild(b); return b;
   };
   /* The transport steered the sequence, which by now has finished and gone.
@@ -5866,12 +5904,12 @@ function actions(t){
     '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M10.2 2.5 4.6 6.5l5.6 4Z"/>'
     + '<rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>'
-    + '</svg><span>Step back</span>';
+    + '</svg>';
   mk("replay", "Replay").innerHTML =
     '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M6.5 1.7a4.8 4.8 0 1 0 4.6 6.1l-1.6-.4A3.15 3.15 0 1 1 6.5 3.3'
     + 'c.85 0 1.63.34 2.2.88L7.1 5.8h4.2V1.6L9.86 3.04A4.78 4.78 0 0 0 6.5 1.7Z"/>'
-    + '</svg><span>Replay</span>';
+    + '</svg>';
   a.querySelector('[data-a="back"]').onclick = () => {
     const n = window.stepCount ? window.stepCount() : 5;
     rerun(Math.max(1, n - 1), t);
@@ -5916,16 +5954,23 @@ function chips(){
      to look for it, so saying where it is is the least of it: there is also
      a way to take it back out, which is the part that makes the first part
      worth saying. */
+  /* the two marks the row can wear: what it costs to get, and what it is
+     for once you have it */
+  const mark = $("own").querySelector("svg");
+  const ARROW = mark ? mark.innerHTML : "";
+  const BEAM = '<path d="M8 3.3v9.4M5.7 3.3h4.6M5.7 12.7h4.6" '
+    + 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
   weighIn().then(({ cached: have, bytes }) => {
     if(!have) return;
     $("ownsize").textContent = "ready";
+    if(mark){ mark.innerHTML = BEAM; $("own").classList.add("have"); }
     setGate();
     const li = document.createElement("li");
     li.className = "stored";
     const mb = bytes ? Math.round(bytes / 1048576) : MB;
     const say_ = () => { li.innerHTML =
-      "<em>" + mb + " MB in this browser's storage for this site. "
-      + "Nowhere else, and nothing was sent anywhere.</em>"; };
+      "<em>" + mb + " MB in this browser, for this site alone. "
+      + "Nothing was sent anywhere.</em>"; };
     say_();
     const b = document.createElement("button");
     b.textContent = "Remove it";
@@ -5936,6 +5981,8 @@ function chips(){
       await dropWeights();
       LIVE = null; loading = null; okToLoad = false;
       $("ownsize").textContent = MB + " MB";
+      /* and it costs something again, so it says so again */
+      if(mark){ mark.innerHTML = ARROW; $("own").classList.remove("have"); }
       setGate();
       li.innerHTML = "<em>Removed. Asking anything of your own will fetch it "
         + "again.</em>";
@@ -5973,7 +6020,15 @@ function submit(){
    reaching for it still opens the list and the keyboard arrives at the moment
    typing starts meaning something. */
 function setGate(){
-  const shut = !okToLoad && !LIVE;
+  /* ALREADY ON THE DISK COUNTS AS OPEN. The gate is there to stop somebody
+     typing a question that would silently spend 270 MB of their bandwidth.
+     Once the weights are in this browser there is no bandwidth left to
+     spend, so the gate has nothing to guard: it was still shutting the field
+     and still offering to "add the model" next to a row saying ready, which
+     is the same nonsense as the download arrow that used to sit beside it.
+     The row's own handler has always treated cached as open; this is the
+     rest of the page catching up with it. */
+  const shut = !okToLoad && !LIVE && !cached;
   const m = $("msg");
   m.readOnly = shut;
   /* short enough to survive a phone: the sheet opening above it says what
