@@ -756,9 +756,26 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    it from the wrapper, each word draws its own, and because neither bleeds
    past its own box they meet exactly rather than doubling where they
    join. */
-.reply.done .mine,.reply.done .mine .word{text-decoration:underline;
+.reply.done .mine,.reply.done .mine .tok{text-decoration:underline;
   text-decoration-color:var(--clay);text-decoration-thickness:1px;
   text-underline-offset:3px}
+/* AND THE WORD GOES BACK TO BEING INLINE while it is in a branch, which is
+   what lets the token's own decoration reach it.
+
+   Underlining the word instead of the token worked until a word was
+   hovered. Hovering opens room around the words either side -- that is the
+   field asking for space -- and the room is PADDING ON THE TOKEN, inside
+   the token's box and outside the word's. The word's underline covers the
+   word, the wrapper's covers the spaces between tokens, and the padding
+   between the two was covered by neither, so the line broke into pieces
+   wherever the sentence was being read closely, which is the only time
+   anybody was looking at it.
+
+   The token can paint across its own padding. It could not paint across
+   the word, because the word is an inline-block and a decoration does not
+   enter one. It does not need to be: its display was never doing anything
+   here that inline does not do. */
+.reply.done .mine .word{display:inline}
 /* and not on the field hanging under each word, which is inside the token
    and has nothing to do with the branch */
 .reply.done .mine .fan,.reply.done .mine .fan i{text-decoration:none}

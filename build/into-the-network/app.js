@@ -1838,10 +1838,27 @@ function inspector(p){
     apply(pinned < 0 ? i : pinned);
   };
 
+  /* A POINTER IN THE OPEN PANEL IS REACHING FOR A ROW IN IT.
+
+     The panel hangs below the word, outside every token's box, so moving
+     down into it put the pointer over nothing the hit test recognises: the
+     word was dropped, the panel it was reaching for shut, and the reach
+     failed. Whether it failed depended on whether the word had been clicked
+     first, since a pinned word survives, which is why it came and went.
+
+     The same rule a finger has had all along, now that a mouse has it too.
+     And the same for leaving the paragraph: the panel can hang past the
+     bottom of the last line, so stepping onto it there is leaving p without
+     leaving the thing p is showing. */
   p.addEventListener("pointermove", e => {
-    if(e.pointerType !== "touch") hover(e.clientX, e.clientY);
+    if(e.pointerType === "touch") return;
+    if(at >= 0 && onPanel(e.clientX, e.clientY)) return;
+    hover(e.clientX, e.clientY);
   });
-  p.addEventListener("pointerleave", () => apply(pinned));
+  p.addEventListener("pointerleave", e => {
+    if(at >= 0 && e && onPanel(e.clientX, e.clientY)) return;
+    apply(pinned);
+  });
   p.addEventListener("click", e => pin(e.clientX, e.clientY));
 
   /* On a finger there is no hover, so the drag IS the gesture: the bulge
@@ -2142,6 +2159,10 @@ async function unFork(p, k){
   if(!from || !rest.length) return;
   p.classList.remove("inspect", "ready");
   underline(p, null);
+  /* and the way back goes before the rewriting starts, not after it. Going
+     back is the one case where it is certainly wrong to still be there: it
+     names the fork it is in the middle of undoing. */
+  revert(p, null);
   cutAfter(p, from);
   p.__forks = [];
   const caret = el("span", "caret");
@@ -2217,14 +2238,7 @@ function chips(){
        in the bar with the cursor after it, waiting to be sent. The field is
        read-only until the model is here, so this is also the only way text
        gets into it for most visitors, and the return key does the rest. */
-    b.onclick = () => {
-      closeSheet();
-      const m = $("msg");
-      m.value = text;
-      m.dispatchEvent(new Event("input"));
-      m.focus();
-      try{ m.setSelectionRange(text.length, text.length); }catch{}
-    };
+    b.onclick = () => { closeSheet(); typeIn(text); };
     li.appendChild(b); $("chips").appendChild(li);
   });
   $("ownsize").textContent = MB + " MB";
@@ -2324,7 +2338,41 @@ const openChips = v => bar.classList.toggle("open", v);
 const closeSheet = () => { openChips(false); chipHold = false; };
 let chipHold = false;
 $("sheet").addEventListener("pointerdown", () => { chipHold = true; });
-$("msg").addEventListener("focus", () => openChips(true));
+/* ---- A QUESTION, TYPED IN ----
+
+   Picking one used to fill the field in a single frame, which is a form
+   being populated. The thing this page is pretending to be is a chat, and
+   in a chat the question arrives a letter at a time because somebody is
+   putting it there. It costs a second and reads as an intention rather
+   than as a state.
+
+   Unevenly, because evenly is a teleprinter: a few milliseconds of jitter
+   per letter and a beat before the first one. A second press interrupts
+   the first, so holding down the list and picking twice does not end up
+   typing two questions into each other. */
+let typer = 0, selfType = false;
+function typeIn(text){
+  const m = $("msg"), mine = ++typer;
+  selfType = true;
+  m.focus();
+  selfType = false;
+  m.value = "";
+  m.dispatchEvent(new Event("input"));
+  const step = () => {
+    if(mine !== typer || !m.isConnected) return;
+    m.value = text.slice(0, m.value.length + 1);
+    m.dispatchEvent(new Event("input"));
+    try{ m.setSelectionRange(m.value.length, m.value.length); }catch{}
+    if(m.value.length < text.length) setTimeout(step, 16 + Math.random() * 30);
+  };
+  setTimeout(step, 110);
+}
+
+/* and the list goes when one is picked, instead of coming straight back.
+   Focusing the field is what opens the list, so the act of putting the
+   question into the field was reopening the list it had just been picked
+   from, and it took a click somewhere else to get rid of it. */
+$("msg").addEventListener("focus", () => { if(!selfType) openChips(true); });
 $("msg").addEventListener("blur", () => setTimeout(() => {
   if(!chipHold) openChips(false);
   chipHold = false;
