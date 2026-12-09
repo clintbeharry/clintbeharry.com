@@ -587,6 +587,26 @@ window.transportUI = (at, n) => {
      step, it refused the one press somebody narrating the writing would
      make. */
   if(x) x.disabled = false;
+  /* THE TRAY'S HEIGHT BELONGS TO THE PARAGRAPH, AND ONLY WHILE IT IS THERE.
+
+     Every other step is drawn at the resting height. Only the writing takes
+     a height of its own, because only the writing has something in the tray
+     whose size nobody knew in advance. That height is an inline style, which
+     beats the variable the resting height comes from and survives anything
+     that does not explicitly clear it -- and stepping back does not go out
+     through the door that clears it. Going forward to the writing and then
+     back therefore left step four, and three, and two, each drawn into
+     whatever the writing had happened to need.
+
+     So it is let go here instead, at every boundary the engine crosses, the
+     fast ones during a seek included: if there is no paragraph in the glass,
+     there is nothing justifying a height, and the tray goes back to resting.
+     A boundary crossed mid-writing finds the paragraph and leaves it alone. */
+  const st = $("stage");
+  if(st && st.style.height){
+    const ip = document.querySelector(".reply.inglass");
+    if(!ip || !ip.isConnected) st.style.height = "";
+  }
 };
 (function(){
   const b = $("pause"), p = $("prev"), x = $("next");
@@ -1601,6 +1621,7 @@ function glassRoom(st){
 function growGlass(p){
   const st = $("stage");
   if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
+  if(!p.isConnected) return;   /* see the note on transportUI */
   const sb = st.getBoundingClientRect();
   /* It grows BEFORE the writing gets there, not when it arrives. The panel
      eases into a new height over about half a second, so a growth triggered
@@ -1651,6 +1672,18 @@ function fitGlass(p){
      four relaxed lines in five hundred and twenty pixels -- was the one
      case this did not run for. */
   if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
+  /* AND NOT FOR A PARAGRAPH THAT HAS BEEN TAKEN AWAY.
+
+     This runs on a timer, a third of a second after the writing is called
+     finished, which is long enough for somebody to have pressed back in the
+     meantime. The paragraph is torn out by the restart but it keeps its
+     classes on the way out, so every test above still passed and the only
+     thing that had changed was that measuring it returned nothing. A height
+     was then set from that nothing -- the floor, 190px -- and because an
+     inline height outlives the step that set it, every step after that one
+     was drawn into a tray a fifth of the size it asks for. Which is the
+     shrink that would not go away. */
+  if(!p.isConnected) return;
   const sb = st.getBoundingClientRect();
   /* AND THE WRITING COMES BACK DOWN TO ITS FIRST LINE.
 
