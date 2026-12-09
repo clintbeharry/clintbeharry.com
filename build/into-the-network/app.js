@@ -777,13 +777,27 @@ function peek(){
   peek();
 })();
 
-/* Space holds, the arrow keys step: what every player in the world does,
-   except while somebody is typing their own question into the composer. */
+/* SPACE IS THE PRESENTER KEY: one beat, then stop.
+
+   It used to hold and let go, which is what a player does, and which is
+   wrong for the one thing this gets used for. Narrating it means talking
+   over a step, pressing once, and talking over the next: the press has to
+   mean "go on" and it has to land you at a stop, every time, without
+   anybody judging when to press again to catch the boundary. Hold-and-let-go
+   cannot do that -- let go and it runs to the end -- so the stepping was on
+   the arrow key and the key under everybody's thumb did the other thing.
+
+   So space is forward. From a boundary it plays the next step and stops at
+   its end. Mid-step it finishes what is in flight and stops there, which is
+   the same stop a beat earlier. Pressed while it is running away with
+   itself it therefore also stops it, on a boundary rather than wherever the
+   thumb landed, so nothing is lost by it no longer meaning pause. The
+   button still holds and lets go for anybody who wants to watch it run. */
 addEventListener("keydown", e => {
   if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   const b = $("pause");
   if(!b || !b.offsetParent) return;
-  if(e.code === "Space"){ e.preventDefault(); b.onclick(); return; }
+  if(e.code === "Space"){ e.preventDefault(); $("next").onclick(); return; }
   if(e.code === "ArrowLeft" && !$("prev").disabled){ e.preventDefault(); $("prev").onclick(); }
   if(e.code === "ArrowRight"){ e.preventDefault(); $("next").onclick(); }
 });
@@ -801,8 +815,20 @@ function bleed(){
   const tall = innerWidth < 700;
   const r = document.documentElement.style;
   r.setProperty("--bleed", t.clientWidth + "px");
-  r.setProperty("--trayh",
-    Math.round(inner.clientWidth * (tall ? 1.3 : .60)) + "px");
+  /* THE RESTING HEIGHT IS CAPPED BY THE WINDOW, not only set by the column.
+
+     A phone has height, so the tray takes a tall slot on one; that rule
+     read the width and nothing else, which is fine until the window is both
+     narrow and short, where one and a third times the column is taller than
+     the whole thread. Then the sequence opens already overflowing and the
+     question is gone before a word is written. */
+  const st = $("stage");
+  r.setProperty("--trayh", Math.round(Math.min(
+    inner.clientWidth * (tall ? 1.3 : .60), glassRoom(null))) + "px");
+  /* and a height taken DURING a run is an inline style, which outlives the
+     variable: resized mid-sequence, the old height would simply stay */
+  if(st && st.style.height && parseFloat(st.style.height) > glassRoom(st))
+    st.style.height = "";
   /* THE READING COLUMN, MEASURED ONCE AND SHARED.
 
      There were two rules for it and they did not agree. The engine aimed the
@@ -1422,6 +1448,9 @@ async function writeReply(bot, G, my, at, qi){
     const colw = Math.round(Math.min(r.width, window.replyColW()));
     p.style.left = Math.round((r.width - colw) / 2) + "px";
     p.style.top = Math.round(at.y - r.top) + "px";
+    /* kept, because the writing may have to slide up out of this to stay in
+       view, and when it is finished it comes back to it */
+    p.__top0 = Math.round(at.y - r.top);
     p.style.width = colw + "px";
     st.appendChild(p);
     /* Measured, not computed: nudge the paragraph so its cursor sits exactly
@@ -1539,6 +1568,36 @@ function reveal(p){
    in, the lower door goes down with it, and it only ever grows: a panel
    that shrank back as the wide-set writing relaxed would be a second
    animation nobody asked for, and the next question resets it. */
+/* HOW TALL THE GLASS IS ALLOWED TO GET.
+
+   The tray took its height from the width of the reading column and grew
+   from there to hold whatever was being written, and neither of those ever
+   looked at how much height the window actually had. On a wide screen that
+   is invisible, because there is always more height than the writing needs.
+   Narrow it to the shape of a phone, or of a vertical video, and both halves
+   go wrong at once: the wide-set paragraph wraps to twice as many lines, the
+   tray grows to hold every one of them -- seven hundred and fifty pixels of
+   it inside a five hundred and sixty-five pixel thread -- and the thread
+   starts scrolling. Then the thread follows the writing down, which carries
+   the question off the top, and the stop it lands on is the bottom of the
+   panel, which is the empty part. You end up watching a blank pane with the
+   writing somewhere above it and no way to see both.
+
+   The glass is a gap in the surface, and a gap cannot be deeper than the
+   surface it is cut in. So it has a ceiling: everything from the top of the
+   question to the bottom of the window, less what is above the tray and a
+   margin under it, measured rather than guessed because what is above it is
+   a line of type that may itself have wrapped. */
+function glassRoom(st){
+  const t = $("thread");
+  if(!t) return Infinity;
+  const tb = t.getBoundingClientRect();
+  const top = st && st.isConnected
+    ? st.getBoundingClientRect().top - tb.top + t.scrollTop
+    : 140;
+  return Math.max(190, Math.round(t.clientHeight - top - 34));
+}
+
 function growGlass(p){
   const st = $("stage");
   if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
@@ -1550,7 +1609,22 @@ function growGlass(p){
      half early, and taking enough to clear several more, means the room is
      already there by the time the words need it. */
   const over = p.getBoundingClientRect().bottom - (sb.bottom - 96);
-  if(over > 0) st.style.height = Math.ceil(sb.height + over + 34) + "px";
+  if(over <= 0) return;
+  const want = Math.ceil(sb.height + over + 34), room = glassRoom(st);
+  if(want <= room){ st.style.height = want + "px"; return; }
+  /* AND WHEN THERE IS NO MORE ROOM, THE WRITING MOVES INSTEAD OF THE GLASS.
+
+     Taking the last of the room and then simply letting the text run past
+     the bottom door would hide the words behind it, which is the fault the
+     growing was there to avoid. So the paragraph slides up by exactly what
+     the growth could not cover. The newest line stays the same distance off
+     the bottom lip it has had all along, the lines before it pass up behind
+     the top one, and the frame around all of it holds still: the question
+     stays where it was, the steering stays where it was, and nothing
+     scrolls. Which is what a window onto something is supposed to do. */
+  if(room > sb.height + 1) st.style.height = room + "px";
+  const short = want - Math.max(room, sb.height);
+  if(short > 0) p.style.top = ((parseFloat(p.style.top) || 0) - short) + "px";
 }
 
 /* AND GIVES IT BACK WHEN THE WRITING IS DONE.
@@ -1578,14 +1652,32 @@ function fitGlass(p){
      case this did not run for. */
   if(!st || !st.isConnected || !p.classList.contains("inglass")) return;
   const sb = st.getBoundingClientRect();
+  /* AND THE WRITING COMES BACK DOWN TO ITS FIRST LINE.
+
+     If the paragraph had to slide up behind the glass to keep the newest
+     line in view, it is sitting with its opening words above the top lip --
+     which was right while it was being written and is wrong the moment it
+     is finished, because a finished answer is read from its first word. It
+     relaxes out of the wide-set shape at the same time, to a third of the
+     height, so by now there is room for all of it. Back to where it was
+     written, or as far down as will fit if even the relaxed shape is too
+     tall for the room. Both moves ride the easing the panel is already on,
+     so the text settling and the glass closing in around it are one
+     movement rather than two. */
+  const room = glassRoom(st), h = p.offsetHeight;
+  let top = p.__top0 || 0;
+  if(top + h + 96 > room) top = Math.max(8, room - 96 - h);
+  if(Math.abs((parseFloat(p.style.top) || 0) - top) > .5) p.style.top = top + "px";
   /* BELOW ITS RESTING HEIGHT TOO, not just below whatever it grew to.
      The resting height is sized for the volume in steps two and three, which
      needs the room; a four-line answer does not, and on a phone that is a
      four hundred pixel hole under the last line for the doors to travel the
      length of. The floor is enough glass left for the close to read as a
      close. */
-  const want = Math.max(190, Math.ceil(
-    p.getBoundingClientRect().bottom - sb.top + 96));
+  /* Worked out from where the paragraph is going rather than measured where
+     it is: it is in the middle of sliding there, and a rectangle read now
+     would be a rectangle from halfway through the move. */
+  const want = Math.min(room, Math.max(190, Math.ceil(top + h + 96)));
   if(want < sb.height - 10) st.style.height = want + "px";
 }
 

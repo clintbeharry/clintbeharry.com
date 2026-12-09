@@ -55,7 +55,7 @@ if not os.path.isdir(M):
 SYSTEM = "You are a helpful assistant."
 TEMP, TOP_P = 0.7, 0.92
 CAND_SHOW = 8          # fewer than the main reply: a branch panel shows five
-MAX_TOK = 40           # hard ceiling on one continuation, in tokens
+MAX_TOK = 90           # hard ceiling on one continuation, in tokens
 
 tok = Tokenizer.from_file(os.path.join(M, "tokenizer.json"))
 EOS = tok.token_to_id("<|im_end|>")
@@ -222,7 +222,7 @@ if __name__ == "__main__":
     seeds_path = _arg("--seeds", "build/into-the-network/seeds.js")
     out_dir = _arg("--out", "into-the-network/branches")
     alts = int(_arg("--alts", "3"))
-    max_words = int(_arg("--words", "10"))
+    max_words = int(_arg("--words", "40"))
     only = _arg("--only", "")
     seed = int(_arg("--seed", "7"))
 

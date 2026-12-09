@@ -88,11 +88,18 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .turn.bot .wrow{display:flex;align-items:center;gap:12px;width:100%}
 .turn.bot .wrow #tr{flex:0 0 auto}
 
-@media (max-width:760px){
-  .turn.bot .who{min-height:34px}
-  .turn.bot .wrow{align-items:flex-start}
-  .turn.bot .wrow #tr,.turn.bot .wrow .think{margin-top:2px}
-}
+/* AND THEY STAY ON ONE CENTRE LINE AT EVERY WIDTH.
+
+   A narrow screen used to top-align them and nudge the steering down two
+   pixels, which was a way of coping with a caption that wrapped: centred
+   against two lines of text, the controls sat halfway down a block that was
+   mostly empty on the right. The cure read worse than the complaint. Three
+   things on one row, none of them aligned with each other, and a row whose
+   height was reserved for a second line whether or not one came.
+
+   Centred, and no reserved line. The captions are written to fit one line,
+   and if one ever does wrap the steering centres against it, which is the
+   normal thing for a row to do. */
 
 /* The thinking mark. Three dots is what every chat uses to say it is working,
    and it belongs to none of them. Deliberately not anyone's logo. */
@@ -564,7 +571,11 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* the answer while it is still inside the tray: pinned to the caret, under
    the frost and the sheen and whatever the doors are throwing */
 .reply.inglass{position:absolute;z-index:0;margin:0;
-  transform:translateY(-.74em)}
+  transform:translateY(-.74em);
+  /* the same easing and the same half second the panel takes, because when
+     the glass has no more room to give the text slides instead, and the two
+     have to read as one movement */
+  transition:top .44s cubic-bezier(.4,0,.2,1)}
 .reply{position:relative;  /* the other sentence hangs off it */
   --row:10px;             /* spacing once the field has settled */
   --gap:4px;              /* and how far under the word it settles */
