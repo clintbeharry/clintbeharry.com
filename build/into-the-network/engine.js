@@ -2105,7 +2105,7 @@ async function sequence(){
   /* Once the stack is a cursor there is nothing left to watch, so the hold
      between the squeeze finishing and the cloud clearing is dead time. The
      fade now starts almost on the beat the squeeze lands. */
-  await clock(2980,(_,t)=>{
+  await clock(2880,(_,t)=>{
     /* THE SQUEEZE WAITS FOR THE STRAGGLERS. It used to begin at 1600 while
        the last words were still travelling in, so for the better part of a
        second the band was tightening around a cursor that some of the cloud
@@ -2190,17 +2190,21 @@ async function sequence(){
      last of the words. The timing was never stated, so it was never the
      same twice.
 
-     Stated now. Half a second of the solid bar the fold just made, so the
-     thing that arrives gets a moment to be looked at. Then off, on, off,
-     on, at the rate the page's own cursor blinks. Then the first word. The
-     whole handover is one sentence with punctuation in it rather than an
-     overlap of three. */
-  await clock(520,(_,el)=>{ LATE=()=>caret(CARET,1,el,false); });
+     Stated now, and then shortened twice. It was half a second of the solid
+     bar and then off, on, off, on: a full second of blinking on top of the
+     half second of holding, and on top of the half second at the tail of
+     the fold where everything has already arrived and is simply sitting
+     there. A second and a half of a rectangle not doing anything, which is
+     a long time to look at a rectangle.
+
+     The fold's own tail comes off first -- it ran a hundred milliseconds
+     past the last word disappearing -- then the hold comes down to a beat
+     rather than a pause, and the blinking to a single dark frame before the
+     writing. Solid, dark, writing. The punctuation is still there; it is
+     a comma now instead of a full stop. */
+  await clock(120,(_,el)=>{ LATE=()=>caret(CARET,1,el,false); });
   if(me!==run) throw ABORT;
-  await clock(1260,(_,el)=>{
-    const lit=[0,1,0,1][Math.min(3,Math.floor(el/315))];
-    LATE=()=>caret(CARET,lit?1:.10,el,false);
-  });
+  await clock(315,(_,el)=>{ LATE=()=>caret(CARET,.10,el,false); });
   if(me!==run) throw ABORT;
 
   /* ---------- and out ----------

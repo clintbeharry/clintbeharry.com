@@ -1376,7 +1376,10 @@ function wires(tok, fan, field, wi){
        attribute and not a property any of the animation machinery will
        interpolate */
     svg.__pulse = () => {
-      const T = 440, t0 = performance.now();
+      /* and the light goes down the line faster than the word arrives, so
+         it reads as the choice being made rather than as a thing to wait
+         through */
+      const T = 300, t0 = performance.now();
       pl.setAttribute("opacity", "1");
       const step = () => {
         if(!pl.isConnected) return;
@@ -1627,7 +1630,11 @@ async function writeWords(p, caret, steps, my, rate){
        words themselves are doing. */
     if(w) w.classList.add("chose");
     if(w && w.__pulse) w.__pulse();
-    await pause(330 * rate);
+    /* The pace of the writing. It was three hundred and thirty, which is
+       about the speed of somebody reading aloud, and the step is not being
+       read aloud: every word already carries its own field and its own
+       light, so the eye has plenty without the clock being slow too. */
+    await pause(235 * rate);
     if(my !== token) return;
 
     /* the one taken travels up and left onto the line; the rest slide left
@@ -2025,6 +2032,10 @@ async function takeFork(p, k, br){
      child of the paragraph: the walk would never find it and would empty the
      paragraph instead. */
   underline(p, null);
+  /* and the old way back goes now, not when the new branch has finished
+     arriving: it names a word that stopped being the fork the moment this
+     one was chosen, and it sat there through the whole rewrite saying so */
+  revert(p, null);
   cutAfter(p, from);
   p.__forks = [{ at:k, w:br.w }];
   const caret = el("span", "caret");
@@ -2035,8 +2046,8 @@ async function takeFork(p, k, br){
   caret.remove();
   p.classList.add("done");
   underline(p, k);
-  revert(p, k);
   inspector(p);
+  revert(p, k);
   scroll();
 }
 
@@ -2058,6 +2069,39 @@ function revert(p, from){
   if(!back) return;
   const b = document.createElement("button");
   b.className = "undo";
+  /* UNDER THE WORD IT UNDOES. At the left margin it named a word that could
+     be anywhere in the paragraph, so it said what it would do without
+     saying where, and where is the one thing somebody needs: which word the
+     sentence stopped being the model's at. Set to that word's own left
+     edge, clamped so a fork near the end of a line is not pushed off the
+     side. */
+  /* FOLLOWED, not measured once.
+
+     The word's left edge is not settled when the branch finishes arriving.
+     The inspector rebuilds every field after the rewrite and the line
+     reflows underneath, so a reading taken then had the word at a hundred
+     and ninety-six and by the time anybody looked it was at four hundred
+     and seventy-five. Two frames later was still wrong, because what the
+     reflow waits on is not frames.
+
+     So it follows the word until the word stops moving: a frame at a time
+     for at most a second and a half, stopping early once the answer has
+     held still for a few frames. The cost is a rectangle measured sixty
+     times for about half a second, once, when somebody takes a branch. */
+  let last = null, still = 0, until = performance.now() + 1500;
+  const place = () => {
+    if(!b.isConnected) return;
+    const tk = p.querySelectorAll(".tok")[from];
+    if(tk){
+      const hb = host.getBoundingClientRect(), tb = tk.getBoundingClientRect();
+      const x = Math.max(0, Math.min(Math.round(tb.left - hb.left),
+                                     Math.round(hb.width - 190)));
+      if(x === last){ still++; } else { still = 0; last = x; }
+      b.style.marginLeft = x + "px";
+    }
+    if(still < 6 && performance.now() < until) requestAnimationFrame(place);
+  };
+  requestAnimationFrame(place);
   b.innerHTML = '<svg viewBox="0 0 13 13" aria-hidden="true">'
     + '<path d="M6.9 3.1a4.3 4.3 0 1 1-4.1 5.5l1.5-.4A2.8 2.8 0 1 0 6.9 4.6'
     + 'H8.3L6.2 6.7V2.1l2.1 1Z"/></svg>'
@@ -2168,7 +2212,19 @@ function chips(){
     b.className = "ask";
     const sp = document.createElement("span"); sp.textContent = text;
     b.appendChild(sp);
-    b.onclick = () => { closeSheet(); $("msg").blur(); ask(text); };
+    /* TYPED IN, NOT SENT. Picking one used to run it, which skipped the
+       only moment that makes the thing read as a chat: a question sitting
+       in the bar with the cursor after it, waiting to be sent. The field is
+       read-only until the model is here, so this is also the only way text
+       gets into it for most visitors, and the return key does the rest. */
+    b.onclick = () => {
+      closeSheet();
+      const m = $("msg");
+      m.value = text;
+      m.dispatchEvent(new Event("input"));
+      m.focus();
+      try{ m.setSelectionRange(text.length, text.length); }catch{}
+    };
     li.appendChild(b); $("chips").appendChild(li);
   });
   $("ownsize").textContent = MB + " MB";

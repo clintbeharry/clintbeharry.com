@@ -737,9 +737,31 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    it as one continuous line under a run of inline content, spaces included,
    breaks it correctly where the run wraps across lines, and cannot overlap
    itself because there is only ever one of it. */
-.reply.done .mine{text-decoration:underline;text-decoration-color:var(--clay);
-  text-decoration-thickness:1px;text-underline-offset:3px}
-.reply.done .mine .tok{text-decoration:inherit}
+/* ON THE WORDS AS WELL AS BETWEEN THEM.
+
+   A text decoration is drawn by the browser through a run of inline
+   content, which is why it was the right answer for this: continuous under
+   the words and the spaces, broken correctly where the sentence wraps, and
+   incapable of overlapping itself. But it does not paint into an atomic
+   inline-level box, and every token here is an inline-block because it has
+   a field hanging under it. So the only things that got underlined were the
+   text nodes BETWEEN the tokens: the spaces, and nothing else. A row of
+   little dashes with the words sitting in the gaps.
+
+   Declared on the WORDS, not the tokens. Going one level down was not
+   enough: the token is an inline-block because of the field, and the word
+   inside it is an inline-block of its own, so a decoration on the token
+   had no in-flow text to paint on and the spaces were still the only thing
+   underlined. The word is where the glyphs actually are. The spaces take
+   it from the wrapper, each word draws its own, and because neither bleeds
+   past its own box they meet exactly rather than doubling where they
+   join. */
+.reply.done .mine,.reply.done .mine .word{text-decoration:underline;
+  text-decoration-color:var(--clay);text-decoration-thickness:1px;
+  text-underline-offset:3px}
+/* and not on the field hanging under each word, which is inside the token
+   and has nothing to do with the branch */
+.reply.done .mine .fan,.reply.done .mine .fan i{text-decoration:none}
 /* THE WAY BACK, where it can be seen.
 
    Going back was already possible -- the model's own word is still a row in
