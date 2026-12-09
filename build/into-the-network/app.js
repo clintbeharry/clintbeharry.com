@@ -661,9 +661,13 @@ function peek(){
     let h = '<h6>' + w + '</h6>';
     if(info.focus){
       h += info.focus.length
+        /* the same confidence the plates are drawn with: a row the
+           measurement does not really support is here and legible and not
+           asking to be believed */
         ? '<p>' + info.focus.map(f =>
-            line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
-                 bar(f.str))).join('') + '</p>'
+            '<span style="opacity:' + (0.34 + 0.66 * Math.pow(f.c === undefined ? 1 : f.c, 1.2)).toFixed(2) + '">'
+            + line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
+                   bar(f.str)) + '</span>').join('') + '</p>'
         : '<p class="none">Nothing else in the sentence moves this one much.</p>';
       const on = off && off.toLowerCase() === w.toLowerCase();
       h += '<button class="kill' + (on ? ' on" ' : '" ') + 'data-w="' + w + '">'

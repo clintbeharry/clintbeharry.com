@@ -1527,7 +1527,58 @@ let RX=400, RY=150, RZ=190;
 let CAM2=620, CAM3=900, ENDR=640, CARETF=.18;
 /* how hard one word has to push another before the push gets a sentence
    printed on it, as a share of the strongest push in the same question */
-const LBL=.40;
+const LBL=.22;
+
+/* ---- HOW FAR A LABEL IS TO BE BELIEVED ----
+
+   A label makes two claims and only one of them is solid. "X influences Z"
+   is measured by how far Z's whole company re-ranks when X is replaced,
+   which is a correlation over thirty words and holds up. "...toward Y" is
+   the single word that fell furthest, and nothing else was ever asked of it:
+   not whether Y could plausibly stand where Z stands, not whether Y is
+   anywhere near the top of Z's company, not whether the sentence is what put
+   it there. So "How" was credited with putting "regulate" in "keep"'s
+   company when "regulate" sits twenty-second of twenty-five and FELL to get
+   there, and with putting "network" beside "fridge" when the model scores a
+   banana as a better fridge than a network.
+
+   Four filters were tried and every one of them killed good labels along
+   with bad: prominence loses "heat" suggests "oil", a margin test cannot
+   separate that same label from the worst in the set, barring wh-words loses
+   "What" suggests "changes", and stand-in rank alone keeps "What" suggests
+   "colour". The direction half of the claim is simply at the resolution
+   limit of this measurement at this model size, and no threshold rescues it.
+
+   So nothing is thrown away and the label carries its own confidence in how
+   strongly it is drawn. Three things are asked of the named word, and the
+   answer to all three is one number:
+
+     how good a stand-in it is   the pool is stored best-scoring first, so
+                                 its place in that order is what the model
+                                 thought of it as a word that could go there
+     how high it stands          near the top of the company the sentence
+                                 leaves behind, or buried in it
+     whether the sentence        a word already there before the sentence was
+     is what put it there        read was not put there by this
+
+   Weighted toward the first, because that is the one that catches the
+   nonsense: a word that could not stand in the slot cannot be what the slot
+   came to mean. A label that passes all three is drawn at full strength and
+   one that fails them is a ghost -- still there, because the line under it
+   is a real measurement and the activity is real, but not asserting
+   anything at a glance. */
+function trust(e, via){
+  if(!e || !e.pool) return .5;
+  const j = e.pool.indexOf(via);
+  if(j < 0) return .3;
+  const L = e.at.length - 1, n = e.pool.length;
+  let nA = 0; for(const f of e.from) if(f) nA++;
+  const tot = Math.max(1, n - nA);
+  const standin = e.from[j] ? 1 : 1 - (j - nA) / tot;
+  const r1 = rankIn(e.at[L], j), prom = 1 - (r1 - 1) / n;
+  const r0 = rankIn(e.at[0], j), rise = cl((r0 - r1) / n * 2 + .5);
+  return Math.pow(cl(standin), .5) * Math.pow(cl(prom), .25) * Math.pow(cl(rise), .25);
+}
 window.caretFrac=()=>CARETF;
 const ORBIT=.16;            /* how far the box turns while it is read */
 let COLS=1;                 /* question words per row in steps one and two */
@@ -2511,9 +2562,9 @@ async function sequence(){
          printed on it. And the words it was burying come back: the fridge
          question went from three labels to six. */
       P.infl=(e.pull||[]).filter(q=>q[4]&&q[1]>=LBL)
-        .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3], s:q[1]}))
+        .map(q=>({i:QW.indexOf(q[0]), via:q[2], d:q[3], s:q[1], c:trust(e,q[2])}))
         .filter(o=>o.i>=0&&o.i!==i)
-        .sort((a,b)=>b.s-a.s).slice(0,4);
+        .sort((a,b)=>b.s-a.s).slice(0,6);
       const pl=(e.pull||[]).filter(q=>q[4]&&q[1]>=LBL)
                            .sort((a,b)=>b[1]-a[1])[0];
       if(pl){
@@ -2824,9 +2875,14 @@ async function sequence(){
            nineteen, of which half were things like "prime" suggests
            "percentage".
 
-           Four to a frame rather than three, because the fridge question now
-           has six and three of them were never being seen. */
-        if(o.s<LBL||plates.length>=4) return;
+           And down again to .22, because the floor is no longer the only
+           thing standing between a reader and a bad label. What a label is
+           worth is in how strongly it is drawn now, so a weak one can be
+           shown weakly instead of being shown or not shown: seventeen
+           labels become twenty-four, the three or four that are beyond
+           argument are the ones you see first, and the ones that are only
+           activity look like activity. Six to a frame rather than four. */
+        if(o.s<LBL||plates.length>=6) return;
         /* spread further along the line for each one after the first, so two
            plates on two short nearly parallel lines have somewhere to be
            other than on top of each other */
@@ -2854,12 +2910,20 @@ async function sequence(){
            the words in the volume keep the colour of where they sit. */
         const lab='“'+QW[o.i]+'” suggests “'+o.via+'”';
         const lw=ctx.measureText(lab).width+12, lh=FS+6;
-        ctx.globalAlpha=Math.min(1,a*2);
+        /* AND HOW STRONGLY IT IS DRAWN IS HOW FAR IT IS TO BE BELIEVED.
+           The plate, its edge and its type all come down together, so a
+           label that the measurement does not really support reads as
+           something happening rather than as something being claimed. The
+           floor is not zero: the line under it IS a real measurement and
+           the activity is real. It just does not get to speak up. */
+        const TR=cl(.16+.84*Math.pow(cl(o.c===undefined?1:o.c),1.35),.16,1);
+        ctx.globalAlpha=Math.min(1,a*2)*TR;
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
         else ctx.rect(-lw/2,-lh/2,lw,lh);
-        ctx.fillStyle="rgba(13,13,15,.93)"; ctx.fill();
-        ctx.strokeStyle="rgba(255,255,255,.34)"; ctx.lineWidth=1; ctx.stroke();
+        ctx.fillStyle="rgba(13,13,15,"+(.93*(.55+.45*TR)).toFixed(2)+")"; ctx.fill();
+        ctx.strokeStyle="rgba(255,255,255,"+(.34*TR).toFixed(2)+")";
+        ctx.lineWidth=1; ctx.stroke();
         ctx.fillStyle="#f2efed"; ctx.fillText(lab,0,0);
         ctx.restore();
       });
@@ -3199,7 +3263,7 @@ window.wordInfo=w=>{
        here" at a strength of nought is a claim with nothing behind it, and
        four of those under a word is worse than saying nothing. */
     out.focus=(me.pull||[]).filter(q=>q[4]&&q[1]>=LBL).sort((a,b)=>b[1]-a[1])
-      .map(q=>({from:q[0], str:q[1], via:q[2]}));
+      .map(q=>({from:q[0], str:q[1], via:q[2], c:trust(me,q[2])}));
   }
   for(const e of C){
     let j=-1;
@@ -4051,9 +4115,13 @@ function peek(){
     let h = '<h6>' + w + '</h6>';
     if(info.focus){
       h += info.focus.length
+        /* the same confidence the plates are drawn with: a row the
+           measurement does not really support is here and legible and not
+           asking to be believed */
         ? '<p>' + info.focus.map(f =>
-            line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
-                 bar(f.str))).join('') + '</p>'
+            '<span style="opacity:' + (0.34 + 0.66 * Math.pow(f.c === undefined ? 1 : f.c, 1.2)).toFixed(2) + '">'
+            + line('\u201c' + f.from + '\u201d puts \u201c' + f.via + '\u201d here',
+                   bar(f.str)) + '</span>').join('') + '</p>'
         : '<p class="none">Nothing else in the sentence moves this one much.</p>';
       const on = off && off.toLowerCase() === w.toLowerCase();
       h += '<button class="kill' + (on ? ' on" ' : '" ') + 'data-w="' + w + '">'
