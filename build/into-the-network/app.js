@@ -527,7 +527,7 @@ function rerun(stepTo, turnEl){
   const qi = bt.dataset.qi === undefined ? -1 : +bt.dataset.qi;
   /* everything the finished state put there comes off again */
   bt.querySelectorAll(".reply, .acts, .branches").forEach(n => n.remove());
-  bt.classList.remove("spoken", "working");
+  bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
   if(w){
     const tr = $("tr"), h = $("hud");
@@ -1443,6 +1443,21 @@ async function writeReply(bot, G, my, at, qi){
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
   p.classList.add("done");
+  /* AND THE CAPTION GOES QUIET BEFORE THE DOORS MOVE, not after them.
+
+     The mark and the caption are both alive: three dots pulsing on a loop
+     and a light sweeping along the line of type. They were only silenced
+     once the close had finished, which left them running right through it,
+     and a pulse peaking while the glass slides shut reads as the loading
+     indicator coming BACK after it had gone -- the one thing the close is
+     supposed to be free of.
+
+     Nothing is left to report the moment the last word lands, so they go
+     then, over the half second the band is already taking to settle, and
+     the glass closes in silence. The steering is deliberately not included:
+     somebody stepping through needs it to press for the close itself, and
+     it goes with everything else once that has happened. */
+  if(bot) bot.classList.add("quiet");
   /* and the band settles before anything else happens. It eases shut over
      half a second, which was exactly the half second the doors were closing
      in: the message was being re-laid out underneath a panel coming down

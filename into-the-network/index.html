@@ -123,6 +123,15 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
+/* Quiet comes first and takes only the two things that are still animating:
+   the mark and the caption. Spoken comes after the close and takes the
+   steering with it, which cannot go early because stepping through needs it
+   to ask for the close. */
+.turn.bot.quiet .think{opacity:0}
+/* and the pulse stops rather than carrying on under a transparent parent:
+   three dots fading in and out sixty times a second where nobody can see
+   them is work being done for no reason */
+.turn.bot.quiet .think b,.turn.bot.spoken .think b{animation:none}
 
 /* ---- the transport ----
    The sequence is twenty-five seconds of things worth looking at and used to
@@ -244,7 +253,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .door.up .cast::after{transition:opacity .34s ease}
 
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
-.turn.bot.spoken #hud{opacity:0}
+.turn.bot.spoken #hud,.turn.bot.quiet #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
 }
@@ -3908,7 +3917,7 @@ function rerun(stepTo, turnEl){
   const qi = bt.dataset.qi === undefined ? -1 : +bt.dataset.qi;
   /* everything the finished state put there comes off again */
   bt.querySelectorAll(".reply, .acts, .branches").forEach(n => n.remove());
-  bt.classList.remove("spoken", "working");
+  bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
   if(w){
     const tr = $("tr"), h = $("hud");
@@ -4824,6 +4833,21 @@ async function writeReply(bot, G, my, at, qi){
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
   p.classList.add("done");
+  /* AND THE CAPTION GOES QUIET BEFORE THE DOORS MOVE, not after them.
+
+     The mark and the caption are both alive: three dots pulsing on a loop
+     and a light sweeping along the line of type. They were only silenced
+     once the close had finished, which left them running right through it,
+     and a pulse peaking while the glass slides shut reads as the loading
+     indicator coming BACK after it had gone -- the one thing the close is
+     supposed to be free of.
+
+     Nothing is left to report the moment the last word lands, so they go
+     then, over the half second the band is already taking to settle, and
+     the glass closes in silence. The steering is deliberately not included:
+     somebody stepping through needs it to press for the close itself, and
+     it goes with everything else once that has happened. */
+  if(bot) bot.classList.add("quiet");
   /* and the band settles before anything else happens. It eases shut over
      half a second, which was exactly the half second the doors were closing
      in: the message was being re-laid out underneath a panel coming down

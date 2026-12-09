@@ -123,6 +123,15 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    appears. Sampling from forty-nine thousand candidates is the model working
    as much as anything before it was, and the page went quiet for it. */
 .turn.bot.spoken .think{opacity:0}
+/* Quiet comes first and takes only the two things that are still animating:
+   the mark and the caption. Spoken comes after the close and takes the
+   steering with it, which cannot go early because stepping through needs it
+   to ask for the close. */
+.turn.bot.quiet .think{opacity:0}
+/* and the pulse stops rather than carrying on under a transparent parent:
+   three dots fading in and out sixty times a second where nobody can see
+   them is work being done for no reason */
+.turn.bot.quiet .think b,.turn.bot.spoken .think b{animation:none}
 
 /* ---- the transport ----
    The sequence is twenty-five seconds of things worth looking at and used to
@@ -244,7 +253,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .door.up .cast::after{transition:opacity .34s ease}
 
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
-.turn.bot.spoken #hud{opacity:0}
+.turn.bot.spoken #hud,.turn.bot.quiet #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
   #hud{animation:none;background:none;color:var(--dimmer)}
 }
