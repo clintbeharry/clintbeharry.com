@@ -1,0 +1,293 @@
+<!-- Five ways to show the step between attention and prediction.
+
+     A scratch page, not part of the piece. Every number on it is read off
+     the same SmolLM2-360M the rest of the work is measured from, and where
+     a measurement has not been taken yet the option says so in those words
+     rather than showing a drawing of one. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Five bridges</title>
+<style>
+:root{
+  --page:#191919; --raised:#242424; --sunk:#141414;
+  --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66; --faint:#ffffff38;
+  --clay:#d97757; --clay-hot:#c6613f;
+  --clay-wash:#d9775721; --clay-line:#d9775747;
+  --hair:#ffffff14;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:400 15px/1.62 var(--sans);
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:54px 90px}
+h1{font:500 25px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
+.sub{color:var(--dim);margin:0 0 30px;max-width:62ch}
+.lede{border-left:2px solid var(--clay-line);padding:2px 0 2px 16px;margin:0 0 42px;
+  color:var(--dim);max-width:66ch}
+.lede b{color:var(--ink);font-weight:500}
+h2{font:500 17px/1.35 var(--sans);margin:0;letter-spacing:-.008em}
+.opt{border-top:1px solid var(--hair);padding:30px 0 6px}
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.n{font:500 10.5px/1 var(--mono);color:var(--clay);letter-spacing:.09em;
+  border:1px solid var(--clay-line);border-radius:3px;padding:4px 6px;flex:0 0 auto}
+.tag{font:400 10px/1 var(--mono);letter-spacing:.05em;padding:4px 7px;border-radius:3px;
+  margin-left:auto;flex:0 0 auto}
+.tag.real{color:#8fcf9f;background:#8fcf9f1a;border:1px solid #8fcf9f33}
+.tag.todo{color:var(--dimmer);background:#ffffff0d;border:1px solid var(--hair)}
+.claim{color:var(--dim);margin:11px 0 0;max-width:66ch}
+.claim em{color:var(--ink);font-style:normal}
+.note{color:var(--dimmer);font-size:13.2px;margin:12px 0 0;max-width:66ch}
+.note b{color:var(--clay);font-weight:400}
+figure{margin:20px 0 4px;background:var(--sunk);border:1px solid var(--hair);
+  border-radius:7px;padding:17px 16px;overflow-x:auto}
+figcaption{font:400 11px/1.5 var(--mono);color:var(--dimmer);margin:13px 0 0}
+
+/* the layer readout */
+.lay{display:grid;grid-template-columns:34px 1fr;gap:2px 11px;align-items:center;
+  font:400 12px/1.5 var(--mono);min-width:460px}
+.lay .ix{color:var(--faint);text-align:right;font-size:10.5px}
+.lay .row{display:flex;gap:7px;align-items:center;flex-wrap:nowrap}
+.w{padding:1px 6px;border-radius:3px;background:#ffffff0d;white-space:nowrap}
+.w.noise{color:var(--faint);background:#ffffff07;font-style:italic}
+.w.real{color:var(--ink);background:var(--clay-wash);border:1px solid var(--clay-line)}
+.w .p{color:var(--dimmer);margin-left:6px;font-size:10.5px}
+.lay .fin .ix{color:var(--clay)}
+.cut{grid-column:1/-1;border-top:1px dashed #ffffff26;margin:8px 0;
+  font:400 10.5px/2.4 var(--mono);color:var(--dimmer);text-align:center}
+
+/* the neighbourhood */
+.nb{display:flex;flex-wrap:wrap;gap:7px;font:400 12.5px/1 var(--mono)}
+.nb span{padding:6px 9px;border-radius:4px;background:#ffffff0d;color:var(--dim)}
+.nb span b{color:var(--ink);font-weight:400}
+.nb span i{color:var(--faint);font-style:normal;margin-left:7px;font-size:10.5px}
+.key{display:inline-block;padding:6px 10px;border-radius:4px;background:var(--clay-wash);
+  border:1px solid var(--clay-line);color:var(--clay);font:500 12.5px/1 var(--mono);
+  margin:0 10px 7px 0}
+
+/* the shortlist */
+.sl{display:grid;gap:9px;min-width:430px}
+.sl .r{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center}
+.sl .d{font:400 10.5px/1 var(--mono);color:var(--faint);text-align:right}
+.sl .bars{display:flex;gap:4px;align-items:stretch;height:21px}
+.sl .b{display:flex;align-items:center;justify-content:center;border-radius:3px;
+  font:400 11px/1 var(--mono);white-space:nowrap;overflow:hidden;min-width:0;
+  background:var(--clay-wash);border:1px solid var(--clay-line);color:var(--ink);
+  padding:0 5px}
+.sl .b.g{background:#ffffff0a;border-color:var(--hair);color:var(--faint)}
+
+/* the sketch frames */
+.sk{display:flex;gap:10px;flex-wrap:wrap;font:400 11.5px/1.5 var(--mono);color:var(--dim)}
+.sk .card{flex:1 1 170px;min-width:150px;border:1px solid var(--hair);border-radius:5px;
+  padding:11px 12px;background:#ffffff07}
+.sk .card b{display:block;color:var(--ink);font-weight:500;margin-bottom:5px;font-size:11px;
+  letter-spacing:.03em;text-transform:uppercase}
+.arrow{color:var(--clay);align-self:center;font-size:15px}
+.pick{border-top:1px solid var(--hair);margin-top:34px;padding-top:24px;
+  color:var(--dim);font-size:14px;max-width:66ch}
+.pick b{color:var(--ink);font-weight:500}
+@media (max-width:620px){
+  .wrap{padding-block:34px 70px}
+  h1{font-size:21px}
+  figure{padding:14px 12px}
+}
+</style>
+
+<div class="wrap">
+<h1>Five bridges</h1>
+<p class="sub">Options for the step between the attention cloud folding into the
+cursor and the first word coming out. Scratch page, not part of the piece.</p>
+
+<p class="lede">The sequence currently cuts from <b>the question's meaning is
+resolved</b> straight to <b>here are the candidates for the next word</b>, and
+the thing most people actually wonder about lives in that cut: where the answer
+comes from. The honest answer is that nothing is looked up. The occurrences are
+gone; they were compressed into the weights, and what can be shown is the answer
+precipitating back out of them. Below, five ways to show that, with the
+measurements that exist so far.</p>
+
+<section class="opt">
+  <div class="head"><span class="n">01</span><h2>What each layer would say if you stopped it there</h2>
+    <span class="tag real">measured</span></div>
+  <p class="claim">The output head is the embedding matrix used backwards, so the
+  matmul that turns the last layer into a word can be applied to <em>any</em>
+  layer. Run it at all 32 and you watch the answer arrive. This is the logit
+  lens, and it is the most direct answer to the question: the knowledge is in
+  the depth, and here is the depth doing its work.</p>
+  <figure><div class="lay" id="lens"></div>
+    <figcaption id="lenscap"></figcaption></figure>
+  <p class="note"><b>The catch, and it is a real one.</b> Nothing legible comes
+  out of the first two thirds. The early readouts are subword fragments, and
+  some of what a 360M model surfaces there is genuinely unshowable on a
+  portfolio piece. So this can only be shown from the depth where words appear,
+  with the emptiness before it stated rather than drawn. That is a true and
+  interesting finding on its own, but it is 10 rows, not 32.</p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">02</span><h2>What it compressed about one word</h2>
+    <span class="tag real">measured</span></div>
+  <p class="claim">Every occurrence of "fridge" the model ever read was folded
+  into one vector. Read the vocabulary back against that vector and you get what
+  survived the folding, which is the nearest thing to <em>all the times fridge
+  was mentioned</em> that can honestly be put on screen. It is not a lookup, it
+  is the residue of one.</p>
+  <figure><div id="nb"></div>
+    <figcaption>Cosine similarity in the embedding matrix. Nothing here was
+    chosen by hand; it is the ordered list with the word itself and non-words
+    dropped.</figcaption></figure>
+  <p class="note">Cheapest of the five to build and the most legible by a
+  distance. Weakest claim, though: it says what the model knows about a
+  <b>word</b>, not how it assembles an <b>answer</b>. Probably belongs in the
+  piece whatever else is chosen, maybe as something you open on any word rather
+  than as its own beat.</p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">03</span><h2>The shortlist narrowing</h2>
+    <span class="tag real">measured</span></div>
+  <p class="claim">The same measurement as 01, shown as the thing the writing
+  step already uses: a row of candidates. Instead of 32 rows of readout, you
+  watch <em>one shortlist</em> get shorter and surer as the depth increases, and
+  it hands straight over to the candidate slots the next step is built from.</p>
+  <figure><div class="sl" id="short"></div>
+    <figcaption>Width is probability. Grey is a fragment rather than a word.</figcaption></figure>
+  <p class="note">Reuses vocabulary the viewer has already learned, which is its
+  main argument. Same depth caveat as 01, but it hides better here: a shortlist
+  that is all grey early on reads as <b>not decided yet</b>, which is true,
+  rather than as noise.</p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">04</span><h2>Turn the memory off and watch it fail</h2>
+    <span class="tag todo">not measured yet</span></div>
+  <p class="claim">Attention moves information between positions; the
+  feed-forward blocks are where what it learned is stored, and they are about
+  two thirds of the parameters. Bypass them in the last third of the stack and
+  the model should keep its grammar and lose its knowledge: fluent, confident,
+  and about nothing. <em>The gap in the piece has a name, and this is it.</em></p>
+  <figure><div class="sk">
+    <div class="card"><b>whole model</b>A refrigerator works by using a combination of refrigeration cycles…</div>
+    <span class="arrow">&rarr;</span>
+    <div class="card"><b>memory bypassed</b>?  grammatical, fluent, contentless</div>
+  </div><figcaption>The left is real. The right is the hypothesis, and the
+  reason this is worth an hour: if it holds, it is the single clearest
+  demonstration in the whole piece.</figcaption></figure>
+  <p class="note">Needs graph surgery on the ONNX file to route around the MLP
+  blocks. Perhaps an hour, and it might not produce a clean result at this size.
+  <b>Highest payoff, highest risk.</b></p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">05</span><h2>Ask it ten ways, get one answer</h2>
+    <span class="tag todo">not measured yet</span></div>
+  <p class="claim">Run a dozen paraphrases of the same question and show the
+  replies converging on the same content words from completely different
+  wordings. It demonstrates that the knowledge is in the model rather than in
+  the phrasing, which is exactly the intuition behind <em>how does it know what
+  to say</em>.</p>
+  <figure><div class="sk">
+    <div class="card"><b>how does a fridge keep things cold</b>refrigeration · cycles · heat</div>
+    <div class="card"><b>why is my fridge cold inside</b>?</div>
+    <div class="card"><b>what makes a refrigerator work</b>?</div>
+  </div><figcaption>One real, the rest to run. A dozen forward passes, so it is
+  the cheapest of the two unmeasured options.</figcaption></figure>
+  <p class="note">Easy and safe, and it makes a point none of the others do. But
+  it is a point about the model's <b>consistency</b> rather than about the
+  mechanism, so it may belong next to the piece rather than inside the
+  sequence.</p>
+</section>
+
+<p class="pick"><b>Where I would go.</b> 03 for the beat in the sequence, because
+it reuses the candidate row the next step is built from and the depth problem
+reads as honesty rather than as a hole. 02 alongside it as something you can
+open on any word, since it is nearly free and the most immediately legible thing
+here. 04 is the one worth gambling an hour on before deciding, because if the
+bypass gives a clean result it beats all four of the others.</p>
+</div>
+
+<script src="./data.js"></script>
+<script>
+(() => {
+  const D = window.BRIDGE, Q = D.questions[0];
+  /* whether a readout is a word rather than the middle of one, decided
+     against a dictionary when the data was built. A spelling test passes
+     "psychiat", and so does the tokenizer's own word-start flag, because
+     the vocabulary holds " psychiat" as a word-start piece. Only a
+     dictionary answers the question actually being asked. */
+  const ok = r => r[2] === 1;
+
+  /* 01. the readout, from the depth words appear at, with the silence
+     before it stated rather than drawn */
+  const L = document.getElementById("lens");
+  const first = Q.layers.findIndex(r => r.layer >= 22 && ok(r.top[0]));
+  const cut = document.createElement("div");
+  cut.className = "cut";
+  cut.textContent = "layers 0 to " + (Q.layers[first].layer - 1)
+    + ", nothing legible: every readout the middle of a word";
+  L.appendChild(cut);
+  Q.layers.slice(first).forEach(r => {
+    const ix = document.createElement("div");
+    ix.className = "ix" + (r.final ? " fin" : "");
+    ix.textContent = r.final ? "out" : r.layer;
+    const row = document.createElement("div");
+    row.className = "row" + (r.final ? " fin" : "");
+    r.top.slice(0, 4).forEach(t => {
+      const w = t[0], p = t[1];
+      const s = document.createElement("span");
+      s.className = "w " + (ok(t) ? "real" : "noise");
+      s.textContent = w;
+      const b = document.createElement("span");
+      b.className = "p"; b.textContent = (p * 100).toFixed(0) + "%";
+      s.appendChild(b); row.appendChild(s);
+    });
+    L.appendChild(ix); L.appendChild(row);
+  });
+  document.getElementById("lenscap").textContent =
+    "“" + Q.q + "”, at the position after “" + Q.upto
+    + "”. Bottom row is what the model actually wrote.";
+
+  /* 02. the neighbourhood */
+  const nb = document.getElementById("nb");
+  const key = document.createElement("span");
+  key.className = "key"; key.textContent = Q.key;
+  nb.appendChild(key);
+  const list = document.createElement("div");
+  list.className = "nb";
+  Q.neighbours.forEach(([w, s]) => {
+    const e = document.createElement("span");
+    e.innerHTML = "<b></b><i></i>";
+    e.querySelector("b").textContent = w;
+    e.querySelector("i").textContent = s.toFixed(2);
+    list.appendChild(e);
+  });
+  nb.appendChild(list);
+
+  /* 03. the same numbers as a shortlist that narrows */
+  const sl = document.getElementById("short");
+  const pick = Q.layers.filter(r => [16, 20, 23, 25, 27, 29, 31].includes(r.layer)
+                                    || r.final);
+  pick.forEach(r => {
+    const row = document.createElement("div"); row.className = "r";
+    const d = document.createElement("div");
+    d.className = "d"; d.textContent = r.final ? "out" : "layer " + r.layer;
+    const bars = document.createElement("div"); bars.className = "bars";
+    const top = r.top.slice(0, 4), tot = top.reduce((a, x) => a + x[1], 0) || 1;
+    top.forEach(t => {
+      const w = t[0], p = t[1];
+      const b = document.createElement("div");
+      b.className = "b" + (ok(t) ? "" : " g");
+      b.style.flex = Math.max(.06, p / tot) + " 1 0";
+      b.textContent = w;
+      b.title = w + "  " + (p * 100).toFixed(1) + "%";
+      bars.appendChild(b);
+    });
+    row.appendChild(d); row.appendChild(bars); sl.appendChild(row);
+  });
+})();
+</script>

@@ -913,11 +913,30 @@ function openTray(stage, turnEl){
 
 /* Called by the engine once the question has landed, with the fraction of
    the tray's height the words came to rest at. */
-window.partDoors = frac => {
-  const stage = $("stage");
-  if(!stage || stage.classList.contains("open")) return Promise.resolve();
+/* WHERE THE SEAM IS HAS TO BE SETTLED BEFORE ANYTHING MOVES.
+
+   Setting it on the frame the doors are released was the whole of the "they
+   just appear open" bug. The seam's position is the doors' HEIGHTS, and a
+   height is not transitioned -- only the slide is. So the lid sat with its
+   join thirty-three pixels down, which on a four-hundred-pixel pane is near
+   enough the top edge to read as no join at all; then on one frame the join
+   teleported to the middle AND the panels started travelling. There was
+   never a moment of a visibly shut lid, and the jump and the slide happened
+   together, so the eye got the end state and no movement.
+
+   It is aimed first now, before the question has even started falling, at
+   the line the words are going to land on -- which is known, because that
+   is where they are being sent. So the tray is a shut lid with a seam
+   across the middle of it for the whole of the fall, the words settle onto
+   that seam, and then the panels part along a line that was already there. */
+window.aimSeam = frac => {
   document.documentElement.style.setProperty(
     "--split", (cl(frac, .06, .94) * 100).toFixed(2) + "%");
+};
+
+window.partDoors = () => {
+  const stage = $("stage");
+  if(!stage || stage.classList.contains("open")) return Promise.resolve();
   return new Promise(r => {
     requestAnimationFrame(() => {
       /* the sheen is a one-shot that rides the doors, so it is armed for

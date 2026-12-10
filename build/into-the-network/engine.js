@@ -1285,6 +1285,16 @@ async function sequence(){
     n.h.copy(st); n.from=st.clone(); n.to=recs[i].p2.clone();
     setTimeout(()=>mk.classList.add("sent"),i*110+60);
   });
+  /* and the lid's seam goes on the line they are being sent to, now, while
+     it is still shut and before they start falling. See aimSeam. */
+  if(window.aimSeam){
+    let sy=0, nn=0;
+    for(const w of words){
+      if(!w.to) continue;
+      sy+=(-w.to.clone().project(cam).y*.5+.5); nn++;
+    }
+    window.aimSeam(nn?sy/nn:.5);
+  }
   await clock(NQ*110+620,(_,el)=>{
     words.forEach((n,i)=>{
       const k=out(cl((el-i*110)/560));
@@ -1301,15 +1311,7 @@ async function sequence(){
      to aim at. It is measured here instead, off the words themselves, now
      that they have landed: the doors open from the middle of the sentence
      they are about to uncover the space behind. */
-  {
-    let sy=0, n=0;
-    for(const w of words){
-      const v=(w.p||w.h).clone().project(cam);
-      sy+=(-v.y*.5+.5); n++;
-    }
-    if(window.partDoors) await window.partDoors(n?sy/n:.5);
-    if(me!==run) throw ABORT;
-  }
+  if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
   mark(me,2,"2 / 7");
@@ -1579,7 +1581,7 @@ async function sequence(){
       };
     }
     const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
-    const SH=V3(0,0,0), SHt=V3(0,0,0), SP={k:1};
+    const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
     /* where every word is standing as this step begins, which is its seat in
        the sentence with its neighbourhood around it. The fold into the volume
@@ -1606,6 +1608,24 @@ async function sequence(){
        way round for a word that was already nearly in front. */
     const AIM=BEATS.map(i=>{ const p=HSN[qIdx[i]];
       return [Math.atan2(p.x,p.z), Math.atan2(p.y,Math.hypot(p.x,p.z))]; });
+    /* AND WHERE IT HAS TO STAND, not only which way it has to face.
+
+       Turning to face a word and travelling to it are different moves, and
+       only the first was happening. Every beat spun the whole volume about
+       its own middle to bring the next word round to the front, which is
+       what you do to an object on a turntable: the middle of the cloud
+       never moved, the same words stayed near the centre of the screen for
+       the whole step, and the thing you were apparently inside behaved like
+       something you were holding.
+
+       So each beat also SHIFTS, toward the word it is about. Not all the
+       way -- all the way would put every focus word at the dead centre and
+       make the beats indistinguishable from each other -- but far enough
+       that the volume slides past as well as turning, different
+       neighbourhoods come up under the glass each time, and what was at the
+       middle a moment ago is off to one side with other words where it was. */
+    const PAN=.62;
+    const SHA=BEATS.map(i=>HSN[qIdx[i]].clone().multiplyScalar(PAN));
     for(let i=1;i<AIM.length;i++){
       let d=AIM[i][0]-AIM[i-1][0];
       while(d>Math.PI) d-=6.2831853;
@@ -1893,7 +1913,7 @@ async function sequence(){
        rule in the same colour the whole way through, so at any moment it
        takes no working out which of the words in the volume came from the
        sentence and which the model fetched. */
-    let CUR=-1, CLIT=0, ALLLAB=0;
+    let CUR=-1, CLIT=0, ALLLAB=0, FIN=false;
     const to2=v=>{ const q=v.clone().project(cam);
       return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
     LATE=()=>{
@@ -1932,6 +1952,18 @@ async function sequence(){
          in its ink and its size, so the pile has a shape rather than being
          a wall of equal text, and the three that are beyond argument are
          still the three you read first. */
+      /* AND ONCE THE PILE HAS BEEN SHOWN, THERE IS NO GOING BACK TO ONE WORD.
+
+         The fade was right and the fallback underneath it was not. As soon
+         as the pile's opacity reached zero this dropped back to
+         plan[CUR].infl -- the last beat's two or three labels -- so the
+         sequence went: every suggestion at once, fade, and then a single
+         focused word with its own handful of labels sitting there for the
+         second it takes to re-centre, and THAT is what got zipped up. The
+         finale was being undone by its own ending.
+
+         After the finale the per-beat list is simply gone. The pile fades
+         to nothing and nothing is what follows it. */
       const rows=ALLLAB>0
         ? plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
             .map(o=>({...o, qj:P2.qj}))),[])
@@ -1946,7 +1978,7 @@ async function sequence(){
                and every one of them is one you would defend. */
             .sort((x,y)=>(y.c===undefined?1:y.c)-(x.c===undefined?1:x.c))
             .slice(0,9)
-        : (P.infl||[]);
+        : (FIN ? [] : (P.infl||[]));
       rows.forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
@@ -2141,6 +2173,7 @@ async function sequence(){
          bring the first needle to the front by the time they land */
       const t=io(seg(el,0,1450));
       curA=lerp(0,AIM[0][0],t); curB=lerp(0,AIM[0][1],t);
+      SH.copy(SHA[0]).multiplyScalar(t);
       CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
       CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
       place(curA,curB,io(seg(el,0,1250)));
@@ -2180,10 +2213,11 @@ async function sequence(){
       census(i);
       if(!i) light(i,0,0,1);
       if(i){
-        const fA=curA, fB=curB;
+        const fA=curA, fB=curB, fS=SH.clone();
         await clock(TURN,(_,el)=>{
           const t=io(cl(el/TURN));
           curA=lerp(fA,AIM[i][0],t); curB=lerp(fB,AIM[i][1],t);
+          SH.lerpVectors(fS,SHA[i],t);     /* and it travels, see SHA */
           CUR=i; CLIT=0;
           /* the old network breaks and the new one forms DURING the turn, so
              the rotation is what rebuilds the volume rather than something
@@ -2220,6 +2254,7 @@ async function sequence(){
        in presenter mode, because it is the last thing to say about the
        volume before the volume stops existing. */
     hud("every word of the question, acting on every other");
+    FIN=true;
     await clock(2500,(_,el)=>{
       ALLLAB=io(cl(el/760));
       curA+=0; place(curA,curB);
@@ -2255,6 +2290,7 @@ async function sequence(){
     if(kept.length){
       kept.forEach(j=>SHt.add(HSN[j]));
       SHt.multiplyScalar(1/kept.length);
+      SH0.copy(SH);
     }
     const op0b=nodes.map(n=>n.op), lastA=curA;
     const warm0=nodes.map(n=>n.warm===undefined?undefined:n.warm);
@@ -2263,7 +2299,9 @@ async function sequence(){
       /* the pile leaves with the volume rather than before it, and sooner
          than the volume does, so the last thing to go is the words */
       ALLLAB=1-io(cl(el/620));
-      SH.copy(SHt).multiplyScalar(t); SP.k=lerp(1,1.16,t);
+      /* from wherever the panning left it, not from the origin: the beats
+         travel now, so the fold starts where the last one stopped */
+      SH.lerpVectors(SH0,SHt,t); SP.k=lerp(1,1.16,t);
       curA=lastA+t*.26; place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
