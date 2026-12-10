@@ -479,11 +479,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   background:linear-gradient(to bottom,#1b1b1b 0%,#212121 62%,#2a2a2a 100%)}
 .door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px);
   background:linear-gradient(to top,#1b1b1b 0%,#212121 48%,#2a2a2a 100%)}
-/* and the lid has thickness: a short shadow thrown off the join onto
-   whatever is below it, which is the lower panel while shut and the well
-   once they have parted */
-.door.up::after{content:"";position:absolute;left:0;right:0;top:100%;
-  height:11px;background:linear-gradient(to bottom,#00000073,#00000000)}
+/* No cast shadow off the join. One was added to give the lid thickness and
+   it was too heavy by a long way, a dark band sitting under the seam that
+   read as a smudge rather than as depth. The gradient on each panel is
+   doing the work on its own. */
 
 /* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
    caption and the three dots.
@@ -574,7 +573,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .stage.open .door.up{transform:translateY(calc(-100% + 1.5px))}
 .stage.open .door.dn{transform:translateY(calc(100% - 1.5px))}
 @media (prefers-reduced-motion:reduce){
-  .stage,.door{transition:none}
+  /* the lid still travels; only the light running along its edge stops */
   .stage.sweep .sheen{animation:none}
   .door.up .cast::after{animation:none;background:none}
 }
@@ -1059,7 +1058,32 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
      comes from the COLUMN rather than from the bled-out width, or a page
      this wide would open a tray taller than the screen. */
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* REDUCED MOTION MEANS LESS MOTION, NOT TELEPORTING.
+
+   This used to be a blanket: every transition and every animation on the
+   page, off. On a page that is mostly text that is the right blunt
+   instrument. On this one it produced the opposite of what the setting is
+   for. The doors stopped travelling and started snapping, the glass stopped
+   sizing and started jumping, and the answer stopped sliding out of the
+   tray and started appearing in the thread -- so a reader who had asked for
+   less movement got a sequence of hard cuts between states with nothing
+   explaining how one became the next, which is harder to follow and more
+   startling than the gentle version.
+
+   And it never touched the thing the setting exists to protect against.
+   The vestibular risk here is the volume turning in three dimensions, which
+   is drawn frame by frame on a canvas, so no CSS rule has ever reached it.
+   The rule was switching off the mild half and leaving the strong half
+   running.
+
+   So: the looping decorations go, because a light sweeping endlessly along
+   an edge is exactly the sort of thing somebody turns this setting on to be
+   rid of. The structural moves stay, because they are how one state becomes
+   another, and they are each under a second and none of them is large-area
+   parallax. */
+@media (prefers-reduced-motion:reduce){
+  .sheen,.cast,#hud{animation:none!important}
+}
 </style>
 </head>
 <body>

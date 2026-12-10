@@ -1006,7 +1006,12 @@ function buildCloud(){
         const q=a[Math.floor(a.length*.86)]||1;
         P.forEach(v=>{
           const u=cl(Math.abs(v[k])/q);
-          v[k]=Math.sign(v[k])*Math.pow(u,.66);
+          /* .46 rather than .66: a lower power carries more of the words
+             out toward the walls and leaves less of them piled near the
+             middle, which is what still read as a ball even after the round
+             clamp went. The clamp decided the SHAPE of the boundary; this
+             decides whether anything is near it. */
+          v[k]=Math.sign(v[k])*Math.pow(u,.46);
         });
       });
       /* then the walls again, one axis at a time. Opening the radius out
@@ -1588,7 +1593,10 @@ async function sequence(){
         return "rgb("+hsl(h,sa,li===undefined?.62:li).join(",")+")";
       };
     }
-    const HY=220, HX=HY*(VW/VH)*.94, HZ=Math.min(HX,HY)*.9;
+    /* wider than the pane, so the sides are a crop and not an edge. Safe to
+       do now in a way it was not before: with 2.5x the words in the room,
+       spreading them wider no longer thins it out to a void. */
+    const HY=226, HX=HY*(VW/VH)*1.16, HZ=Math.min(HX,HY)*1.02;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
     /* where every word is standing as this step begins, which is its seat in
@@ -2174,7 +2182,8 @@ async function sequence(){
        far it has turned, so there is no orbit to leave room for and no bob to
        clear, and the old distance was holding a third of the tray empty on
        either side. */
-    const camH=fitCam(HX,HY,1.04,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
+    /* under 1: the volume overruns the glass instead of being framed by it */
+    const camH=fitCam(HX,HY,.90,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
     await clock(1600,(_,el)=>{
       /* the fold and the first turn are one move: the words leave their
          seats, the volume forms around them and it is already turning to
@@ -2320,10 +2329,24 @@ async function sequence(){
     await clock(1150,(_,el)=>{
       const t=io(cl(el/1000));
       ALLLAB=1-io(cl((el-800)/330));
-      /* from wherever the panning left it, not from the origin: the beats
-         travel now, so the fold starts where the last one stopped */
-      SH.lerpVectors(SH0,SHt,t); SP.k=lerp(1,1.16,t);
-      curA=lastA+t*.26; place(curA,curB);
+      /* AND THE CAMERA DOES NOT MOVE AT ALL.
+
+         This is the rotation that keeps being described as an interstitial,
+         and it is not a state, it is two lines: a quarter radian of yaw and
+         a glide back to the mean of the surviving words. Both were there to
+         hand the fold a tidy, centred volume to collapse. The cost is that
+         the last thing the labels are pinned to is one view of the space,
+         and then the space turns away from it and recentres before anything
+         collapses, so the zip visibly begins somewhere other than where the
+         finale ended. Which is exactly the report: the start of the zip not
+         matching the end of the last attention position.
+
+         It holds still. The fold now starts from the same angle and the
+         same standpoint the pile was read at, so the labels, the view they
+         were drawn over, and the first frame of the collapse are all one
+         continuous thing. The zip reads whatever positions it finds, so it
+         needed the centring no more than it needed the yaw. */
+      SP.k=lerp(1,1.16,t); place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
         /* THE WHOLE VOLUME GOES IN, not the shortlist. The chaff used to
