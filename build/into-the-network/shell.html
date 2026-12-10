@@ -438,6 +438,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* the two doors, which are the chat surface itself. Each covers just over
    half, so shut they overlap and the join reads as a seam between panels
    rather than a strip of the glass behind them. */
+/* A LID HAS TO LOOK LIKE A LID BEFORE IT CAN LOOK LIKE IT IS OPENING.
+
+   The panels were filled with var(--page), on a page filled with
+   var(--page), which makes a shut tray a perfectly even rectangle of
+   exactly the surrounding colour. The only thing marking it was a one and a
+   half pixel line at the join. So there was nothing on screen to move: the
+   doors travelled correctly, for six hundred milliseconds, measured, and
+   what a viewer saw was black, black, black, then a frosted pane with a
+   word cloud in it. Three separate goes at this were spent on ordering and
+   timing, and the ordering and timing were right the whole time.
+
+   The panels are lit now: each carries a gradient that lifts toward the
+   join and falls back to the page colour at its outer edge, so the lid
+   reads as a surface with a light above it, and the well behind it is
+   darker than the lid is. Parting them moves two visibly lit edges apart
+   and uncovers something deeper, which is the thing the gesture was for. */
 .door{position:absolute;left:0;right:0;height:51.2%;z-index:4;
   pointer-events:none;background:var(--page);
   /* An even travel with a firm stop. The first curve put the doors ninety
@@ -459,8 +475,15 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    into the thread when the tray shuts, and the shorter that journey is the
    less there is to go wrong if the thread cannot scroll far enough to cover
    it. */
-.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px)}
-.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px)}
+.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px);
+  background:linear-gradient(to bottom,#1b1b1b 0%,#212121 62%,#2a2a2a 100%)}
+.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px);
+  background:linear-gradient(to top,#1b1b1b 0%,#212121 48%,#2a2a2a 100%)}
+/* and the lid has thickness: a short shadow thrown off the join onto
+   whatever is below it, which is the lower panel while shut and the well
+   once they have parted */
+.door.up::after{content:"";position:absolute;left:0;right:0;top:100%;
+  height:11px;background:linear-gradient(to bottom,#00000073,#00000000)}
 
 /* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
    caption and the three dots.

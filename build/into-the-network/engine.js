@@ -746,7 +746,15 @@ function buildCloud(){
      volume looked like a diagram of a dozen relations rather than a place.
      The words cost almost nothing, they are drawn with transparency and they
      read through each other, and a crowd is the better failure here. */
-  const POOL=Math.round(lerp(40,86,DENSE)), KIDS=99;
+  /* HOW MANY OF THE RECORDED WORDS ACTUALLY GET INTO THE ROOM.
+
+     Raising the capture's pool from 30 a word to 70 did nothing visible,
+     and this is why: the recording got 2.5x bigger and this line went on
+     taking the same 86 off the top of it. A cap set when the capture held
+     about a hundred and thirty words was a cap that never bound; against
+     twelve hundred it was the only thing deciding how full the space
+     looked. Both numbers have to move or neither does. */
+  const POOL=Math.round(lerp(110,240,DENSE)), KIDS=99;
   recs=[];
   G.q.forEach((d,i)=>recs.push({w:d.w,role:0,parent:i,xy:null,rel:1,h3:hash3(d.w)}));
   /* A recorded neighbourhood is one word per direction, listed in order
@@ -2294,11 +2302,24 @@ async function sequence(){
     }
     const op0b=nodes.map(n=>n.op), lastA=curA;
     const warm0=nodes.map(n=>n.warm===undefined?undefined:n.warm);
-    await clock(1600,(_,el)=>{
-      const t=io(cl(el/1400));
-      /* the pile leaves with the volume rather than before it, and sooner
-         than the volume does, so the last thing to go is the words */
-      ALLLAB=1-io(cl(el/620));
+    /* AND THE PILE IS STILL UP WHILE IT GATHERS.
+
+       Fading the labels at the start of this and then taking a second and a
+       half to re-centre was the interstitial, the third attempt at removing
+       it, and the most obvious one: for a full second after the finale the
+       volume turned with no labels on it and no word in focus, going
+       nowhere the viewer could name, and the fold started from THAT. It was
+       not an extra state that had been left in by mistake. It was this
+       state, running empty.
+
+       So the labels hold for the whole gather and leave on the last third
+       of a second of it, which puts them on screen right up to the moment
+       the volume starts collapsing. The gather is shorter too: at 1600ms it
+       was long enough to feel like a step of its own, and it is not one, it
+       is the wind-up of the fold. */
+    await clock(1150,(_,el)=>{
+      const t=io(cl(el/1000));
+      ALLLAB=1-io(cl((el-800)/330));
       /* from wherever the panning left it, not from the origin: the beats
          travel now, so the fold starts where the last one stopped */
       SH.lerpVectors(SH0,SHt,t); SP.k=lerp(1,1.16,t);
