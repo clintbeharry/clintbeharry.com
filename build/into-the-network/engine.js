@@ -1011,6 +1011,12 @@ function buildCloud(){
              middle, which is what still read as a ball even after the round
              clamp went. The clamp decided the SHAPE of the boundary; this
              decides whether anything is near it. */
+          /* .46, and no lower. .34 was tried and it is too much: pushed
+             that hard the words abandon the middle entirely and pile against
+             the six walls, which with the depth fade cutting the nearest and
+             furthest of them leaves a thin horizontal slab of type across
+             the middle of an empty pane. Spread is not the same as hollow.
+             The width of the field, below, is what makes it feel bigger. */
           v[k]=Math.sign(v[k])*Math.pow(u,.46);
         });
       });
@@ -1036,7 +1042,16 @@ function buildCloud(){
     if(r.role===2){ r.p2=null; return; }
     if(r.ring===2) return;            /* seated below, around its own word */
     const a=seat(r.parent);
-    const R=KIDR*(.55+(1-r.rel)*.45), th=ang(r);
+    /* CLOSER IN, now that there is no stroke tying them to their word.
+
+       The spacing was set when a line was doing the joining, which lets a
+       neighbour sit a long way off and still obviously belong. Take the line
+       away at that distance and a neighbourhood stops reading as one: it is
+       a word, and then some other words, somewhere near. So they come in by
+       about a third, and the ones that are nearest in the embedding come in
+       furthest, which puts the strongest neighbours tightest around the word
+       and makes the cluster itself say what the line used to say. */
+    const R=KIDR*(.38+(1-r.rel)*.34), th=ang(r);
     r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*KIDUP, (r.rel-.45)*200);
   });
   /* and then the second ring, around the first, now that the first has
@@ -1317,13 +1332,24 @@ async function sequence(){
   if(me!==run) throw ABORT;
   marks.forEach(b=>b.classList.add("sent"));
 
-  /* AND NOW THE LID PARTS, ON THE LINE THE QUESTION CAME TO REST ON.
+  /* THEN THE SENTENCE WARMS, THE LINE IS STRUCK UNDER IT, AND ONLY THEN
+     DOES THE LID PART.
 
-     The seam used to be put where the caret was going to end up, worked out
-     before any of this had happened and therefore before there was anything
-     to aim at. It is measured here instead, off the words themselves, now
-     that they have landed: the doors open from the middle of the sentence
-     they are about to uncover the space behind. */
+     Three things that used to happen at once, or in the wrong order. The
+     question arrives in the plain ink everything else is set in, so for a
+     moment it is just text; it takes the accent, which is what marks it as
+     the thing this whole sequence is about; the line is drawn along the
+     line it is sitting on, with the pulse running down it on the page's own
+     clock; and that line then divides. Each step is caused by the one
+     before it, which is the whole argument of the opening: this is your
+     sentence, this is the surface it is resting on, and here is what is
+     behind that surface. */
+  await clock(560,(_,el)=>{
+    const k=io(cl(el/460));
+    words.forEach(n=>{ n.warm=k; });
+  });
+  if(me!==run) throw ABORT;
+  if(window.drawSeam){ await window.drawSeam(); if(me!==run) throw ABORT; }
   if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
@@ -1408,7 +1434,15 @@ async function sequence(){
         const t0c=APPEAR+HOLD+r.wx*SWEEP;
         const c=io(seg(el,t0c,t0c+TINT));
         if(c>0&&HUEA[j]!==undefined){ r.n.hue=HUEA[j]; r.n.hueS=SATA[j]*c; }
-        if(r.e2) r.e2.op=k*(.25+r.rel*.6);
+        /* AND NO LINE DRAWN TO IT. A neighbourhood is not a network. These
+           words are near this one in the embedding and that is the entire
+           claim; a stroke joining them states a relation of some particular
+           kind, which is more than the measurement says and more than the
+           caption above it says. Nearness is the only thing being shown
+           here, so nearness is the only thing drawn. The strokes arrive in
+           the step that has earned them, where words really are acting on
+           each other. */
+        if(r.e2) r.e2.op=0;
       });
     });
   });
@@ -1423,11 +1457,16 @@ async function sequence(){
       const key=Math.min(i,j)+":"+Math.max(i,j);
       if(made.has(key)) return; made.add(key);
       const e=mkEdge(nodes[i],nodes[j],GREY,0,w); e.layer=0;
+      /* how far through the step this one gets made: shortest first. See
+         the note where layer-0 edges are brought up. */
+      e.len=lay[i][0].distanceTo(lay[j][0]);
     };
     live.forEach(i=>{
       live.map(j=>j===i?null:{j,d:lay[i][0].distanceTo(lay[j][0])}).filter(Boolean)
         .sort((p,q)=>p.d-q.d).slice(0,4).forEach((o,k)=>join(i,o.j,.62-k*.11));
     });
+    const L0=EDGES.filter(e=>e.layer===0).sort((a,b)=>a.len-b.len);
+    L0.forEach((e,k)=>{ e.seq=L0.length>1?k/(L0.length-1):0; });
   }
   /* There is no box any more, and no step for one.
 
@@ -1446,7 +1485,7 @@ async function sequence(){
      into the haystack: the same words the sentence just looked up fold into
      the volume and the first needle comes round, in one move, with the
      neighbourhood lines from step two still attached. */
-  recs.forEach(r=>{ if(r.e2) r.e2.op=.07; });
+  recs.forEach(r=>{ if(r.e2) r.e2.op=0; });
 
   /* ---------- 3 · needles in the haystack ----------
 
@@ -1596,7 +1635,12 @@ async function sequence(){
     /* wider than the pane, so the sides are a crop and not an edge. Safe to
        do now in a way it was not before: with 2.5x the words in the room,
        spreading them wider no longer thins it out to a void. */
-    const HY=226, HX=HY*(VW/VH)*1.16, HZ=Math.min(HX,HY)*1.02;
+    /* and the box is bigger than the pane it is seen through, so there is
+       always more of it outside the glass than inside. Grown in width and
+       height rather than in depth: depth is where the fade lives, and a box
+       much deeper than it is wide puts most of its words in the haze at one
+       end or the other instead of out past the edges of the frame. */
+    const HY=240, HX=HY*(VW/VH)*1.34, HZ=Math.min(HX,HY)*1.14;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
     /* where every word is standing as this step begins, which is its seat in
@@ -2183,7 +2227,7 @@ async function sequence(){
        clear, and the old distance was holding a third of the tray empty on
        either side. */
     /* under 1: the volume overruns the glass instead of being framed by it */
-    const camH=fitCam(HX,HY,.90,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
+    const camH=fitCam(HX,HY,.80,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
     await clock(1600,(_,el)=>{
       /* the fold and the first turn are one move: the words leave their
          seats, the volume forms around them and it is already turning to
@@ -2200,7 +2244,23 @@ async function sequence(){
          It was being dropped to nothing on every beat to quieten the frame,
          which quietened the one element doing the work of saying this is a
          space with things joined up inside it. */
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=e.w>=.3?t*.30:0; });
+      /* THE WEB IS ASSEMBLED, NOT SWITCHED ON.
+
+         Every stroke used to come up on the same ramp, so a volume with no
+         connections became a volume with all of them, evenly, as though a
+         layer had been made visible. What the step is about is a thing
+         working out what relates to what, and work takes time and has an
+         order to it. So each stroke has its own moment inside the ramp,
+         shortest first, and flares as it lands before settling to its
+         resting weight: close associations resolve immediately, the long
+         reaches last, and the volume visibly wires itself together from the
+         inside out. */
+      EDGES.forEach(e=>{
+        if(e.layer!==0) return;
+        if(e.w<.3){ e.op=0; return; }
+        const u=cl((t-(e.seq===undefined?0:e.seq)*.74)/.2);
+        e.op=.30*u + .40*u*(1-u)*4;
+      });
       nodes.forEach((n,j)=>{ const r=recs[j];
         if(r.role===4){ n.op=0; return; }
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
@@ -2346,7 +2406,21 @@ async function sequence(){
          were drawn over, and the first frame of the collapse are all one
          continuous thing. The zip reads whatever positions it finds, so it
          needed the centring no more than it needed the yaw. */
-      SP.k=lerp(1,1.16,t); place(curA,curB);
+      /* AND NOTHING SCALES EITHER.
+
+         The yaw went, the re-centring went, and this was still here: every
+         word's position multiplied by up to 1.16 across the gather, which
+         is a sixteen percent push outward from the middle of the volume and
+         reads exactly as the camera moving in. So the pile of labels was
+         read over one view, and then, with the labels gone, the whole field
+         crept toward the viewer for a second before anything collapsed.
+         That is the shift. It is not a projection change and not a handover
+         from three dimensions to two: it is this multiply.
+
+         The gather now changes nothing about where anything is. Its whole
+         job is to take the labels down, and the fold begins from the exact
+         frame the finale ended on. */
+      place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
         /* THE WHOLE VOLUME GOES IN, not the shortlist. The chaff used to

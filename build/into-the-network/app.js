@@ -899,7 +899,7 @@ bleed();
    nothing is ever covered on its way past. */
 function openTray(stage, turnEl){
   return new Promise(r => {
-    stage.classList.remove("open");
+    stage.classList.remove("open", "seamed");
     stage.style.height = ""; stage.style.opacity = "1";
     stage.classList.add("lead");             /* words over the lid */
     void stage.offsetHeight;                 /* let the shut state stick */
@@ -932,6 +932,21 @@ function openTray(stage, turnEl){
 window.aimSeam = frac => {
   document.documentElement.style.setProperty(
     "--split", (cl(frac, .06, .94) * 100).toFixed(2) + "%");
+};
+
+/* struck once, from the left, once there is a sentence for it to sit under */
+window.drawSeam = () => {
+  const stage = $("stage");
+  if(!stage) return Promise.resolve();
+  return new Promise(r => {
+    requestAnimationFrame(() => {
+      stage.classList.add("seamed");
+      /* .54s to draw, then long enough for the pulse to make one pass along
+         it, so it is established as a thing with a light running down it
+         before it is also a thing that opens */
+      setTimeout(r, 1180);
+    });
+  });
 };
 
 window.partDoors = () => {
@@ -2638,7 +2653,7 @@ $("sheet").addEventListener("pointerdown", () => { chipHold = true; });
    per letter and a beat before the first one. A second press interrupts
    the first, so holding down the list and picking twice does not end up
    typing two questions into each other. */
-let typer = 0, selfType = false;
+let typer = 0, selfType = false, typing = false, queuedEnter = false;
 function typeIn(text){
   const m = $("msg"), mine = ++typer;
   selfType = true;
@@ -2646,12 +2661,24 @@ function typeIn(text){
   selfType = false;
   m.value = "";
   m.dispatchEvent(new Event("input"));
+  typing = true; queuedEnter = false;
   const step = () => {
-    if(mine !== typer || !m.isConnected) return;
+    if(mine !== typer || !m.isConnected){ typing = false; return; }
     m.value = text.slice(0, m.value.length + 1);
     m.dispatchEvent(new Event("input"));
     try{ m.setSelectionRange(m.value.length, m.value.length); }catch{}
-    if(m.value.length < text.length) setTimeout(step, 16 + Math.random() * 30);
+    if(m.value.length < text.length){ setTimeout(step, 16 + Math.random() * 30); return; }
+    /* AND AN ENTER THAT ARRIVED EARLY IS HONOURED HERE, NOT DISCARDED.
+
+       Pressing return before the letters had finished landing submitted
+       whatever was in the field at that instant, which is half of one of
+       the offered questions and therefore not one of them. The page quite
+       correctly concluded it had never seen that string before, and asked
+       for 270MB to go and answer it. Nobody types a question of their own
+       by interrupting a question being typed for them, so there is only one
+       thing an early return can mean: send this, I have read it. */
+    typing = false;
+    if(queuedEnter){ queuedEnter = false; submit(); }
   };
   setTimeout(step, 110);
 }
@@ -2669,7 +2696,12 @@ addEventListener("pointerdown", e => {
   if(!bar.contains(e.target)) closeSheet();
 }, true);
 
-$("msg").addEventListener("keydown", e => { if(e.key === "Enter") submit(); });
+$("msg").addEventListener("keydown", e => {
+  if(e.key !== "Enter") return;
+  /* it waits for the sentence to finish writing itself; see typeIn */
+  if(typing){ e.preventDefault(); queuedEnter = true; return; }
+  submit();
+});
 $("msg").addEventListener("input", () => {
   const m = $("msg"), n = m.value.length;
   $("send").disabled = !m.value.trim();

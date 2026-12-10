@@ -494,14 +494,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    into the thread when the tray shuts, and the shorter that journey is the
    less there is to go wrong if the thread cannot scroll far enough to cover
    it. */
-.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px);
-  background:linear-gradient(to bottom,#1b1b1b 0%,#212121 62%,#2a2a2a 100%)}
-.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px);
-  background:linear-gradient(to top,#1b1b1b 0%,#212121 48%,#2a2a2a 100%)}
-/* No cast shadow off the join. One was added to give the lid thickness and
-   it was too heavy by a long way, a dark band sitting under the seam that
-   read as a smudge rather than as depth. The gradient on each panel is
-   doing the work on its own. */
+/* AND THE PANELS ARE THE THREAD'S OWN BLACK. NOTHING ELSE.
+
+   A gradient was put on each of them, lifting toward the join, on the
+   theory that a lid has to look like a surface before it can look like it
+   is opening. That theory was answering the wrong question: the reason the
+   opening could not be seen was an opaque canvas lying over it, and with
+   that gone the panels need no help at all. What they had instead was a
+   pair of visible grey plates sitting in the middle of a black thread,
+   announcing a container before there was anything in it.
+
+   Flat, they are the page. The only thing in the tray before it opens is
+   one orange line and the sentence resting on it, drawn straight onto the
+   thread's own black, and the opening is that line dividing and travelling
+   apart. */
+.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px)}
+.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px)}
 
 /* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
    caption and the three dots.
@@ -538,6 +546,24 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s)}
 .door.up::before{top:calc(100% - 1.5px)}
 .door.dn::before{bottom:calc(100% - 1.5px)}
+/* IT IS DRAWN, RATHER THAN BEING THERE ALREADY.
+
+   The seam used to exist from the moment the tray did, at whatever height
+   --split happened to hold, which before the engine measured anything was
+   7%. So a line appeared near the top of the tray, sat there through the
+   whole of the question falling, and then jumped down onto the sentence
+   when the real measurement arrived. Two events, both wrong: it arrived
+   before it had anything to mark, and it moved to where it belonged by
+   teleporting.
+
+   Hidden until the sentence has landed, then struck once from the left,
+   along the line the words are already sitting on. By the time it is there
+   it has never been anywhere else, and the pulse that crosses it is the
+   same wave, on the same clock, as the caption above and the three dots
+   beside it. */
+.door::before{transform:scaleX(0);transform-origin:0 50%}
+.stage.seamed .door::before{transform:scaleX(1);
+  transition:transform .54s cubic-bezier(.33,0,.2,1)}
 @media (prefers-reduced-motion:reduce){
   .door::before{animation:none;background:#b85834}
 }
