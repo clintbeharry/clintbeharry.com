@@ -874,27 +874,61 @@ bleed();
 /* The tray opening. The stage is already at its full height with both doors
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */
+/* THE DOORS DO NOT OPEN ON AN EMPTY ROOM.
+
+   They used to go first. The tray appeared, the two halves slid apart on
+   nothing, and a second later the question's words flew down into the gap
+   and the volume drew itself in behind them. Which gets the whole idea
+   backwards: the doors are supposed to be what is between you and the
+   mechanism, so parting them has to UNCOVER something. Parting them over an
+   empty pane makes them a transition rather than a lid, and by the time
+   there is anything to see the gesture that was meant to introduce it is
+   over.
+
+   So the question lands first. The tray is there and shut, its doors are
+   the black the words fall into, and the words come down the page and settle
+   on it. Only then do the doors part -- from the line the words are sitting
+   on, not from an estimate made before they existed -- and what is behind
+   them is the space those same words turn out to live in.
+
+   Keeping the words visible while the lid is still shut is the whole trick,
+   and it is done by letting the canvas ride ABOVE the doors until they are
+   out of the way. The canvas is clear except where there is ink, so with
+   nothing drawn on it but the question, what you see is the question on
+   black. The handover back is after the doors have finished travelling, so
+   nothing is ever covered on its way past. */
 function openTray(stage, turnEl){
-  /* the seam starts on the line the engine aims at, and is corrected to the
-     answer's own line once there is an answer to measure */
-  const cf = window.caretFrac ? window.caretFrac() : .07;
-  document.documentElement.style.setProperty(
-    "--split", (cf * 100).toFixed(2) + "%");
   return new Promise(r => {
     stage.classList.remove("open");
     stage.style.height = ""; stage.style.opacity = "1";
+    stage.classList.add("lead");             /* words over the lid */
     void stage.offsetHeight;                 /* let the shut state stick */
     requestAnimationFrame(() => {
       showTurn(turnEl);
-      /* the sheen is a one-shot that rides the doors, so it is armed for
-         exactly as long as they are moving and then disarmed */
       stage.classList.remove("rev");
-      requestAnimationFrame(() => stage.classList.add("open", "sweep"));
+      r();                                   /* the engine starts; doors wait */
     });
-    setTimeout(() => stage.classList.remove("sweep"), 1200);
-    setTimeout(r, 700);
   });
 }
+
+/* Called by the engine once the question has landed, with the fraction of
+   the tray's height the words came to rest at. */
+window.partDoors = frac => {
+  const stage = $("stage");
+  if(!stage || stage.classList.contains("open")) return Promise.resolve();
+  document.documentElement.style.setProperty(
+    "--split", (cl(frac, .06, .94) * 100).toFixed(2) + "%");
+  return new Promise(r => {
+    requestAnimationFrame(() => {
+      /* the sheen is a one-shot that rides the doors, so it is armed for
+         exactly as long as they are moving and then disarmed */
+      stage.classList.add("open", "sweep");
+      setTimeout(() => stage.classList.remove("sweep"), 1200);
+      setTimeout(() => stage.classList.remove("lead"), 820);
+      setTimeout(r, 700);
+    });
+  });
+};
 /* Closing. The doors slide shut over the finished answer, and only once
    they have met does anything else happen: the answer steps out of the tray
    into the thread and the tray gives its height back, both in one frame,
@@ -1518,9 +1552,19 @@ async function writeReply(bot, G, my, at, qi){
      half a second, which was exactly the half second the doors were closing
      in: the message was being re-laid out underneath a panel coming down
      over it, and the seam was aiming at a line that was still moving. */
-  await new Promise(r => setTimeout(r, 380));
-  fitGlass(p);
-  await new Promise(r => setTimeout(r, 460));
+  /* AND IT HOLDS, AT FULL SIZE, WITH THE FIELD STILL UP.
+
+     The close used to run in four separate moves: the band eased shut, then
+     the glass shrank to fit the shorter paragraph, then the thread scrolled
+     to bring it into view, then the doors came down. Four things moving one
+     after another over a second and a half, each of them a layout change
+     the eye had to follow, and the glass changing size twice on the way.
+
+     It holds first instead. The last word lands, the alternatives are still
+     hanging under every word, the glass is still the size it was written
+     at, and nothing moves for half a second -- which is the beat that says
+     "that is the answer" before anything starts tidying up. */
+  await new Promise(r => setTimeout(r, 500));
   /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
 
      The glass grows downward to hold a long answer and the thread follows
@@ -1537,8 +1581,67 @@ async function writeReply(bot, G, my, at, qi){
      drops from seventeen lines to four here -- so it reads as the writing
      settling rather than as a jump, and by the time the sheen goes across
      everything is where it will stay. */
-  reveal(p);
-  await new Promise(r => setTimeout(r, 420));
+  /* AND THEN ONE MOVE. The band settles, the glass gives back the room the
+     wide-set shape needed, the page comes up, and the doors come down,
+     all on the same beat and the same easing. See glideTo for why the
+     scroll is a chase rather than a tween. */
+  /* and the doors are let go while the page is still coming up, not after
+     it has arrived: the chase re-reads the layout every frame, so it simply
+     absorbs the shrink and the handover happening underneath it. Waiting
+     for it to finish first is what made these four moves instead of one. */
+  glideTo(p, 760);
+  fitGlass(p);
+  await new Promise(r => setTimeout(r, 170));
+}
+
+/* THE PAGE COMES UP, AND KEEPS COMING UP AS THE GROUND MOVES.
+
+   The thread follows the writing down, so by the last word the top of the
+   answer can be well above the fold, and on a phone it always is. It has to
+   come back, and the way it came back before was a smooth scroll fired at a
+   target worked out before the glass had shrunk -- a target that was wrong
+   by the height of the shrink by the time the scroll arrived, which is why
+   this has never quite settled and why it could land with the answer half
+   off the top.
+
+   This does not aim at a number. Every frame it looks at where the answer
+   actually is NOW, works out how far it is from where it should sit, and
+   eases a fraction of the way there. The glass can shrink underneath it,
+   the paragraph can relax from seventeen lines to four underneath it, the
+   thread can lose scroll height underneath it -- the chase re-reads all of
+   it on the next frame and keeps closing the gap. It ends when the gap is
+   closed rather than when a clock runs out, and because every step is a
+   fraction of what is left, it decelerates into place instead of stopping.
+
+   The clamp is what keeps it from ever being a jerk: no frame may move the
+   page more than a modest number of pixels, so a large correction becomes a
+   longer glide rather than a jump. */
+function glideTo(p, ms){
+  const th = $("thread");
+  if(!th || !p) return Promise.resolve();
+  return new Promise(done => {
+    const t0 = performance.now(), cap = 26;
+    const tick = () => {
+      if(!p.isConnected || !th.isConnected) return done();
+      const tr = th.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      const want = tr.top + 20;
+      let d = pr.top - want;
+      /* a short answer that already fits only comes up far enough to clear
+         the bottom, never far enough to push its own last line off */
+      const over = pr.bottom - (tr.bottom - 14);
+      if(d < 0 && over <= 0) d = 0;
+      else if(d > 0) d = Math.min(d, Math.max(0, over > 0 ? d : 0) || d);
+      const el = performance.now() - t0;
+      if(Math.abs(d) < 1.2 || el > ms + 900) return done();
+      const can = th.scrollHeight - th.clientHeight;
+      const step = Math.max(-cap, Math.min(cap, d * .18));
+      const next = Math.max(0, Math.min(can, th.scrollTop + step));
+      if(Math.abs(next - th.scrollTop) < .3 && el > 120) return done();
+      th.scrollTop = next;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 /* The answer, put where it can be read.

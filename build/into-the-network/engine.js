@@ -486,7 +486,7 @@ let run=0, paused=false, drifting=true, GT=0;
    thing that catches it is the loop in play(), which either goes round again
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
-let seekTo=-1, curStep=0, stepsN=6, restarting=false, live=false, pendingSeek=0;
+let seekTo=-1, curStep=0, stepsN=7, restarting=false, live=false, pendingSeek=0;
 /* ONE MEANING FOR FORWARD, which is what removed the mode.
 
    There were two ways to move a step. Next fast-forwarded: it set a seek,
@@ -962,8 +962,23 @@ function buildCloud(){
           if(d<want){ const k2=(want-d)/d*give[i];
             a.x+=dx*k2; a.y+=dy*k2; a.z+=dz*k2; }
         }
-        const m=Math.hypot(a.x,a.y,a.z);
-        if(m>1.02) a.multiplyScalar(1.02/m);
+        /* TO THE WALLS OF A BOX, NOT THE SKIN OF A BALL.
+
+           This was a round clamp: anything that drifted past a radius of
+           1.02 got pulled straight back along its own direction. Every
+           later step then inherited a ball. The per-axis fit below stretches
+           it to the width of the slot, but stretching a ball gives an
+           ellipsoid, and an ellipsoid in a rectangular pane is exactly the
+           complaint -- the corners of the glass are empty at every angle,
+           there is a soft round edge to the words wherever you turn, and the
+           thing reads as an object floating in a box rather than as a piece
+           of something bigger that the box is a window onto.
+
+           Clamped per axis instead, the words pile against six flat walls
+           and the corners fill. Turning it no longer brings a horizon round,
+           because there is no horizon: the words run out of the frame on
+           every side and keep going behind it. */
+        a.x=cl(a.x,-1.02,1.02); a.y=cl(a.y,-1.02,1.02); a.z=cl(a.z,-1.02,1.02);
       }
     }
     /* And out to the walls. A head's projection has a dense middle and a few
@@ -974,12 +989,17 @@ function buildCloud(){
        middle out without moving the order of anything, since it is the same
        monotone function applied to every word. */
     {
-      const rs=P.map(v=>Math.hypot(v.x,v.y,v.z)).sort((a,b)=>a-b);
-      const p90=rs[Math.floor(rs.length*.9)]||1;
-      P.forEach(v=>{
-        const r=Math.hypot(v.x,v.y,v.z);
-        if(r<1e-4) return;
-        v.multiplyScalar(Math.pow(cl(r/p90),.62)*.97/r);
+      /* opened out along each axis in turn rather than along the radius.
+         Pushing the RADIUS through a power keeps the distribution round
+         while it opens it, which is the shape being got rid of above. */
+      [0,1,2].forEach(ax=>{
+        const k=["x","y","z"][ax];
+        const a=P.map(v=>Math.abs(v[k])).sort((m,n2)=>m-n2);
+        const q=a[Math.floor(a.length*.86)]||1;
+        P.forEach(v=>{
+          const u=cl(Math.abs(v[k])/q);
+          v[k]=Math.sign(v[k])*Math.pow(u,.66);
+        });
       });
       /* then the walls again, one axis at a time. Opening the radius out
          moves every word along its own direction, which fills the middle but
@@ -1255,7 +1275,7 @@ async function sequence(){
   await sleep(300); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
-  mark(me,1,"1 / 6");
+  mark(me,1,"1 / 7");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -1274,8 +1294,25 @@ async function sequence(){
   if(me!==run) throw ABORT;
   marks.forEach(b=>b.classList.add("sent"));
 
+  /* AND NOW THE LID PARTS, ON THE LINE THE QUESTION CAME TO REST ON.
+
+     The seam used to be put where the caret was going to end up, worked out
+     before any of this had happened and therefore before there was anything
+     to aim at. It is measured here instead, off the words themselves, now
+     that they have landed: the doors open from the middle of the sentence
+     they are about to uncover the space behind. */
+  {
+    let sy=0, n=0;
+    for(const w of words){
+      const v=(w.p||w.h).clone().project(cam);
+      sy+=(-v.y*.5+.5); n++;
+    }
+    if(window.partDoors) await window.partDoors(n?sy/n:.5);
+    if(me!==run) throw ABORT;
+  }
+
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  mark(me,2,"2 / 6");
+  mark(me,2,"2 / 7");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -1428,7 +1465,7 @@ async function sequence(){
      measured is the word's meaning and not the hole it leaves. Without
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
-  mark(me,3,"3 / 6");
+  mark(me,3,"3 / 7");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
@@ -1898,6 +1935,17 @@ async function sequence(){
       const rows=ALLLAB>0
         ? plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
             .map(o=>({...o, qj:P2.qj}))),[])
+            /* THE STRONGEST OF THEM, NOT ALL OF THEM. Every one of them at
+               once was the right instinct and the wrong number: at a dozen
+               and more the pile stops reading as "all of this happened" and
+               starts reading as a wall of type, and the weak ones -- which
+               are faint and small precisely because they are not worth
+               reading -- are what the eye has to wade through to find the
+               three that are. Sorted by how hard the push actually was and
+               cut to nine, it is still visibly many more than a beat shows,
+               and every one of them is one you would defend. */
+            .sort((x,y)=>(y.c===undefined?1:y.c)-(x.c===undefined?1:x.c))
+            .slice(0,9)
         : (P.infl||[]);
       rows.forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
@@ -2116,6 +2164,17 @@ async function sequence(){
     });
     if(me!==run) throw ABORT;
 
+    /* ---------- 4 · the space has regions ---------- */
+    mark(me,4,"4 / 7");
+    hud("every direction in this space is a kind of meaning");
+    await clock(2700,(_,el)=>{
+      TK=io(cl(el/1900));
+      place(curA,curB);
+    });
+    if(me!==run) throw ABORT;
+
+    /* ---------- 5 · one word at a time ---------- */
+    mark(me,5,"5 / 7");
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
       census(i);
@@ -2152,17 +2211,8 @@ async function sequence(){
       if(me!==run) throw ABORT;
     }
 
-    /* ---------- 4 · the space has regions ---------- */
-    mark(me,4,"4 / 6");
-    hud("every direction in this space is a kind of meaning");
-    await clock(2700,(_,el)=>{
-      TK=io(cl(el/1900));
-      place(curA,curB);
-    });
-    if(me!==run) throw ABORT;
-
-    /* ---------- 5 · all of it, then into the cursor ---------- */
-    mark(me,5,"5 / 6");
+    /* ---------- 6 · all of it, then into the cursor ---------- */
+    mark(me,6,"6 / 7");
     /* EVERY SUGGESTION IN THE QUESTION, AT ONCE. See the note in LATE. The
        beats resolved the sentence a word at a time; this is the sentence
        resolved. It holds long enough to read two or three of them and not
@@ -2176,12 +2226,20 @@ async function sequence(){
     });
     if(me!==run) throw ABORT;
 
-    /* and the chaff goes. What is left standing is the sentence and the
-       company it ended up keeping, which is a better thing to fold into a
-       cursor than a hundred and thirty words it stopped looking at. */
-    hud("the sentence, and the company it ended up keeping");
-    await clock(420,(_,el)=>{ ALLLAB=1-io(cl(el/380)); place(curA,curB); });
-    if(me!==run) throw ABORT;
+    /* AND STRAIGHT INTO THE FOLD, WITH THE PILE STILL UP.
+
+       There used to be a beat here that took the labels down over a third
+       of a second and then re-centred the volume before folding it. Taking
+       them down does not return the screen to nothing, though: it returns
+       it to whatever the LAST beat was showing, which is one word in focus
+       with its own two or three labels. So after the one moment where the
+       whole sentence is resolved at once, the piece dropped back to a
+       single word for a second and a half, and then zipped that up -- an
+       interstitial that undoes the finale and makes the fold look like it
+       belongs to the last beat rather than to all of them.
+
+       The pile stays up. The re-centring still happens underneath it, and
+       the labels go when the volume goes, carried off by the fold itself. */
     const keep=new Set(), brought=new Set();
     qIdx.forEach(j=>keep.add(j));
     plan.forEach(P=>{ keep.add(P.qj);
@@ -2202,6 +2260,9 @@ async function sequence(){
     const warm0=nodes.map(n=>n.warm===undefined?undefined:n.warm);
     await clock(1600,(_,el)=>{
       const t=io(cl(el/1400));
+      /* the pile leaves with the volume rather than before it, and sooner
+         than the volume does, so the last thing to go is the words */
+      ALLLAB=1-io(cl(el/620));
       SH.copy(SHt).multiplyScalar(t); SP.k=lerp(1,1.16,t);
       curA=lastA+t*.26; place(curA,curB);
       nodes.forEach((n,j)=>{
@@ -2389,7 +2450,7 @@ async function sequence(){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  mark(me,6,"writing");
+  mark(me,7,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -2410,7 +2471,7 @@ window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
    the stop anybody explores from is the END of step three, and by then the
    step counter has moved on to four. Tied to three alone it was available
    only at the moment before the cloud had been drawn. */
-window.canOrbit=()=>paused&&live&&(curStep>=3&&curStep<=5);
+window.canOrbit=()=>paused&&live&&(curStep>=3&&curStep<=6);
 
 /* ---- WHAT A WORD IS, asked of the recording rather than of the picture ----
 

@@ -306,6 +306,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   border-radius:0;
   transition:height .44s cubic-bezier(.4,0,.2,1)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
+/* while the lid is still shut, the words ride above it: the canvas is clear
+   wherever there is no ink, so the question reads as sitting ON the black
+   rather than behind it, and it is never covered on the doors' way out */
+.stage.lead canvas{z-index:5}
 /* The glass, and the light in it.
 
    There is one light source in here and it is the opening itself. Shut, the
@@ -1588,7 +1592,7 @@ let run=0, paused=false, drifting=true, GT=0;
    thing that catches it is the loop in play(), which either goes round again
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
-let seekTo=-1, curStep=0, stepsN=6, restarting=false, live=false, pendingSeek=0;
+let seekTo=-1, curStep=0, stepsN=7, restarting=false, live=false, pendingSeek=0;
 /* ONE MEANING FOR FORWARD, which is what removed the mode.
 
    There were two ways to move a step. Next fast-forwarded: it set a seek,
@@ -2064,8 +2068,23 @@ function buildCloud(){
           if(d<want){ const k2=(want-d)/d*give[i];
             a.x+=dx*k2; a.y+=dy*k2; a.z+=dz*k2; }
         }
-        const m=Math.hypot(a.x,a.y,a.z);
-        if(m>1.02) a.multiplyScalar(1.02/m);
+        /* TO THE WALLS OF A BOX, NOT THE SKIN OF A BALL.
+
+           This was a round clamp: anything that drifted past a radius of
+           1.02 got pulled straight back along its own direction. Every
+           later step then inherited a ball. The per-axis fit below stretches
+           it to the width of the slot, but stretching a ball gives an
+           ellipsoid, and an ellipsoid in a rectangular pane is exactly the
+           complaint -- the corners of the glass are empty at every angle,
+           there is a soft round edge to the words wherever you turn, and the
+           thing reads as an object floating in a box rather than as a piece
+           of something bigger that the box is a window onto.
+
+           Clamped per axis instead, the words pile against six flat walls
+           and the corners fill. Turning it no longer brings a horizon round,
+           because there is no horizon: the words run out of the frame on
+           every side and keep going behind it. */
+        a.x=cl(a.x,-1.02,1.02); a.y=cl(a.y,-1.02,1.02); a.z=cl(a.z,-1.02,1.02);
       }
     }
     /* And out to the walls. A head's projection has a dense middle and a few
@@ -2076,12 +2095,17 @@ function buildCloud(){
        middle out without moving the order of anything, since it is the same
        monotone function applied to every word. */
     {
-      const rs=P.map(v=>Math.hypot(v.x,v.y,v.z)).sort((a,b)=>a-b);
-      const p90=rs[Math.floor(rs.length*.9)]||1;
-      P.forEach(v=>{
-        const r=Math.hypot(v.x,v.y,v.z);
-        if(r<1e-4) return;
-        v.multiplyScalar(Math.pow(cl(r/p90),.62)*.97/r);
+      /* opened out along each axis in turn rather than along the radius.
+         Pushing the RADIUS through a power keeps the distribution round
+         while it opens it, which is the shape being got rid of above. */
+      [0,1,2].forEach(ax=>{
+        const k=["x","y","z"][ax];
+        const a=P.map(v=>Math.abs(v[k])).sort((m,n2)=>m-n2);
+        const q=a[Math.floor(a.length*.86)]||1;
+        P.forEach(v=>{
+          const u=cl(Math.abs(v[k])/q);
+          v[k]=Math.sign(v[k])*Math.pow(u,.66);
+        });
       });
       /* then the walls again, one axis at a time. Opening the radius out
          moves every word along its own direction, which fills the middle but
@@ -2357,7 +2381,7 @@ async function sequence(){
   await sleep(300); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
-  mark(me,1,"1 / 6");
+  mark(me,1,"1 / 7");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -2376,8 +2400,25 @@ async function sequence(){
   if(me!==run) throw ABORT;
   marks.forEach(b=>b.classList.add("sent"));
 
+  /* AND NOW THE LID PARTS, ON THE LINE THE QUESTION CAME TO REST ON.
+
+     The seam used to be put where the caret was going to end up, worked out
+     before any of this had happened and therefore before there was anything
+     to aim at. It is measured here instead, off the words themselves, now
+     that they have landed: the doors open from the middle of the sentence
+     they are about to uncover the space behind. */
+  {
+    let sy=0, n=0;
+    for(const w of words){
+      const v=(w.p||w.h).clone().project(cam);
+      sy+=(-v.y*.5+.5); n++;
+    }
+    if(window.partDoors) await window.partDoors(n?sy/n:.5);
+    if(me!==run) throw ABORT;
+  }
+
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  mark(me,2,"2 / 6");
+  mark(me,2,"2 / 7");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -2530,7 +2571,7 @@ async function sequence(){
      measured is the word's meaning and not the hole it leaves. Without
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
-  mark(me,3,"3 / 6");
+  mark(me,3,"3 / 7");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
@@ -3000,6 +3041,17 @@ async function sequence(){
       const rows=ALLLAB>0
         ? plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
             .map(o=>({...o, qj:P2.qj}))),[])
+            /* THE STRONGEST OF THEM, NOT ALL OF THEM. Every one of them at
+               once was the right instinct and the wrong number: at a dozen
+               and more the pile stops reading as "all of this happened" and
+               starts reading as a wall of type, and the weak ones -- which
+               are faint and small precisely because they are not worth
+               reading -- are what the eye has to wade through to find the
+               three that are. Sorted by how hard the push actually was and
+               cut to nine, it is still visibly many more than a beat shows,
+               and every one of them is one you would defend. */
+            .sort((x,y)=>(y.c===undefined?1:y.c)-(x.c===undefined?1:x.c))
+            .slice(0,9)
         : (P.infl||[]);
       rows.forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
@@ -3218,6 +3270,17 @@ async function sequence(){
     });
     if(me!==run) throw ABORT;
 
+    /* ---------- 4 · the space has regions ---------- */
+    mark(me,4,"4 / 7");
+    hud("every direction in this space is a kind of meaning");
+    await clock(2700,(_,el)=>{
+      TK=io(cl(el/1900));
+      place(curA,curB);
+    });
+    if(me!==run) throw ABORT;
+
+    /* ---------- 5 · one word at a time ---------- */
+    mark(me,5,"5 / 7");
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
       census(i);
@@ -3254,17 +3317,8 @@ async function sequence(){
       if(me!==run) throw ABORT;
     }
 
-    /* ---------- 4 · the space has regions ---------- */
-    mark(me,4,"4 / 6");
-    hud("every direction in this space is a kind of meaning");
-    await clock(2700,(_,el)=>{
-      TK=io(cl(el/1900));
-      place(curA,curB);
-    });
-    if(me!==run) throw ABORT;
-
-    /* ---------- 5 · all of it, then into the cursor ---------- */
-    mark(me,5,"5 / 6");
+    /* ---------- 6 · all of it, then into the cursor ---------- */
+    mark(me,6,"6 / 7");
     /* EVERY SUGGESTION IN THE QUESTION, AT ONCE. See the note in LATE. The
        beats resolved the sentence a word at a time; this is the sentence
        resolved. It holds long enough to read two or three of them and not
@@ -3278,12 +3332,20 @@ async function sequence(){
     });
     if(me!==run) throw ABORT;
 
-    /* and the chaff goes. What is left standing is the sentence and the
-       company it ended up keeping, which is a better thing to fold into a
-       cursor than a hundred and thirty words it stopped looking at. */
-    hud("the sentence, and the company it ended up keeping");
-    await clock(420,(_,el)=>{ ALLLAB=1-io(cl(el/380)); place(curA,curB); });
-    if(me!==run) throw ABORT;
+    /* AND STRAIGHT INTO THE FOLD, WITH THE PILE STILL UP.
+
+       There used to be a beat here that took the labels down over a third
+       of a second and then re-centred the volume before folding it. Taking
+       them down does not return the screen to nothing, though: it returns
+       it to whatever the LAST beat was showing, which is one word in focus
+       with its own two or three labels. So after the one moment where the
+       whole sentence is resolved at once, the piece dropped back to a
+       single word for a second and a half, and then zipped that up -- an
+       interstitial that undoes the finale and makes the fold look like it
+       belongs to the last beat rather than to all of them.
+
+       The pile stays up. The re-centring still happens underneath it, and
+       the labels go when the volume goes, carried off by the fold itself. */
     const keep=new Set(), brought=new Set();
     qIdx.forEach(j=>keep.add(j));
     plan.forEach(P=>{ keep.add(P.qj);
@@ -3304,6 +3366,9 @@ async function sequence(){
     const warm0=nodes.map(n=>n.warm===undefined?undefined:n.warm);
     await clock(1600,(_,el)=>{
       const t=io(cl(el/1400));
+      /* the pile leaves with the volume rather than before it, and sooner
+         than the volume does, so the last thing to go is the words */
+      ALLLAB=1-io(cl(el/620));
       SH.copy(SHt).multiplyScalar(t); SP.k=lerp(1,1.16,t);
       curA=lastA+t*.26; place(curA,curB);
       nodes.forEach((n,j)=>{
@@ -3491,7 +3556,7 @@ async function sequence(){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  mark(me,6,"writing");
+  mark(me,7,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -3512,7 +3577,7 @@ window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
    the stop anybody explores from is the END of step three, and by then the
    step counter has moved on to four. Tied to three alone it was available
    only at the moment before the cloud had been drawn. */
-window.canOrbit=()=>paused&&live&&(curStep>=3&&curStep<=5);
+window.canOrbit=()=>paused&&live&&(curStep>=3&&curStep<=6);
 
 /* ---- WHAT A WORD IS, asked of the recording rather than of the picture ----
 
@@ -4599,27 +4664,61 @@ bleed();
 /* The tray opening. The stage is already at its full height with both doors
    shut, which from the outside is a piece of empty chat surface. All that
    happens here is that the two halves retract. */
+/* THE DOORS DO NOT OPEN ON AN EMPTY ROOM.
+
+   They used to go first. The tray appeared, the two halves slid apart on
+   nothing, and a second later the question's words flew down into the gap
+   and the volume drew itself in behind them. Which gets the whole idea
+   backwards: the doors are supposed to be what is between you and the
+   mechanism, so parting them has to UNCOVER something. Parting them over an
+   empty pane makes them a transition rather than a lid, and by the time
+   there is anything to see the gesture that was meant to introduce it is
+   over.
+
+   So the question lands first. The tray is there and shut, its doors are
+   the black the words fall into, and the words come down the page and settle
+   on it. Only then do the doors part -- from the line the words are sitting
+   on, not from an estimate made before they existed -- and what is behind
+   them is the space those same words turn out to live in.
+
+   Keeping the words visible while the lid is still shut is the whole trick,
+   and it is done by letting the canvas ride ABOVE the doors until they are
+   out of the way. The canvas is clear except where there is ink, so with
+   nothing drawn on it but the question, what you see is the question on
+   black. The handover back is after the doors have finished travelling, so
+   nothing is ever covered on its way past. */
 function openTray(stage, turnEl){
-  /* the seam starts on the line the engine aims at, and is corrected to the
-     answer's own line once there is an answer to measure */
-  const cf = window.caretFrac ? window.caretFrac() : .07;
-  document.documentElement.style.setProperty(
-    "--split", (cf * 100).toFixed(2) + "%");
   return new Promise(r => {
     stage.classList.remove("open");
     stage.style.height = ""; stage.style.opacity = "1";
+    stage.classList.add("lead");             /* words over the lid */
     void stage.offsetHeight;                 /* let the shut state stick */
     requestAnimationFrame(() => {
       showTurn(turnEl);
-      /* the sheen is a one-shot that rides the doors, so it is armed for
-         exactly as long as they are moving and then disarmed */
       stage.classList.remove("rev");
-      requestAnimationFrame(() => stage.classList.add("open", "sweep"));
+      r();                                   /* the engine starts; doors wait */
     });
-    setTimeout(() => stage.classList.remove("sweep"), 1200);
-    setTimeout(r, 700);
   });
 }
+
+/* Called by the engine once the question has landed, with the fraction of
+   the tray's height the words came to rest at. */
+window.partDoors = frac => {
+  const stage = $("stage");
+  if(!stage || stage.classList.contains("open")) return Promise.resolve();
+  document.documentElement.style.setProperty(
+    "--split", (cl(frac, .06, .94) * 100).toFixed(2) + "%");
+  return new Promise(r => {
+    requestAnimationFrame(() => {
+      /* the sheen is a one-shot that rides the doors, so it is armed for
+         exactly as long as they are moving and then disarmed */
+      stage.classList.add("open", "sweep");
+      setTimeout(() => stage.classList.remove("sweep"), 1200);
+      setTimeout(() => stage.classList.remove("lead"), 820);
+      setTimeout(r, 700);
+    });
+  });
+};
 /* Closing. The doors slide shut over the finished answer, and only once
    they have met does anything else happen: the answer steps out of the tray
    into the thread and the tray gives its height back, both in one frame,
@@ -5243,9 +5342,19 @@ async function writeReply(bot, G, my, at, qi){
      half a second, which was exactly the half second the doors were closing
      in: the message was being re-laid out underneath a panel coming down
      over it, and the seam was aiming at a line that was still moving. */
-  await new Promise(r => setTimeout(r, 380));
-  fitGlass(p);
-  await new Promise(r => setTimeout(r, 460));
+  /* AND IT HOLDS, AT FULL SIZE, WITH THE FIELD STILL UP.
+
+     The close used to run in four separate moves: the band eased shut, then
+     the glass shrank to fit the shorter paragraph, then the thread scrolled
+     to bring it into view, then the doors came down. Four things moving one
+     after another over a second and a half, each of them a layout change
+     the eye had to follow, and the glass changing size twice on the way.
+
+     It holds first instead. The last word lands, the alternatives are still
+     hanging under every word, the glass is still the size it was written
+     at, and nothing moves for half a second -- which is the beat that says
+     "that is the answer" before anything starts tidying up. */
+  await new Promise(r => setTimeout(r, 500));
   /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
 
      The glass grows downward to hold a long answer and the thread follows
@@ -5262,8 +5371,67 @@ async function writeReply(bot, G, my, at, qi){
      drops from seventeen lines to four here -- so it reads as the writing
      settling rather than as a jump, and by the time the sheen goes across
      everything is where it will stay. */
-  reveal(p);
-  await new Promise(r => setTimeout(r, 420));
+  /* AND THEN ONE MOVE. The band settles, the glass gives back the room the
+     wide-set shape needed, the page comes up, and the doors come down,
+     all on the same beat and the same easing. See glideTo for why the
+     scroll is a chase rather than a tween. */
+  /* and the doors are let go while the page is still coming up, not after
+     it has arrived: the chase re-reads the layout every frame, so it simply
+     absorbs the shrink and the handover happening underneath it. Waiting
+     for it to finish first is what made these four moves instead of one. */
+  glideTo(p, 760);
+  fitGlass(p);
+  await new Promise(r => setTimeout(r, 170));
+}
+
+/* THE PAGE COMES UP, AND KEEPS COMING UP AS THE GROUND MOVES.
+
+   The thread follows the writing down, so by the last word the top of the
+   answer can be well above the fold, and on a phone it always is. It has to
+   come back, and the way it came back before was a smooth scroll fired at a
+   target worked out before the glass had shrunk -- a target that was wrong
+   by the height of the shrink by the time the scroll arrived, which is why
+   this has never quite settled and why it could land with the answer half
+   off the top.
+
+   This does not aim at a number. Every frame it looks at where the answer
+   actually is NOW, works out how far it is from where it should sit, and
+   eases a fraction of the way there. The glass can shrink underneath it,
+   the paragraph can relax from seventeen lines to four underneath it, the
+   thread can lose scroll height underneath it -- the chase re-reads all of
+   it on the next frame and keeps closing the gap. It ends when the gap is
+   closed rather than when a clock runs out, and because every step is a
+   fraction of what is left, it decelerates into place instead of stopping.
+
+   The clamp is what keeps it from ever being a jerk: no frame may move the
+   page more than a modest number of pixels, so a large correction becomes a
+   longer glide rather than a jump. */
+function glideTo(p, ms){
+  const th = $("thread");
+  if(!th || !p) return Promise.resolve();
+  return new Promise(done => {
+    const t0 = performance.now(), cap = 26;
+    const tick = () => {
+      if(!p.isConnected || !th.isConnected) return done();
+      const tr = th.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      const want = tr.top + 20;
+      let d = pr.top - want;
+      /* a short answer that already fits only comes up far enough to clear
+         the bottom, never far enough to push its own last line off */
+      const over = pr.bottom - (tr.bottom - 14);
+      if(d < 0 && over <= 0) d = 0;
+      else if(d > 0) d = Math.min(d, Math.max(0, over > 0 ? d : 0) || d);
+      const el = performance.now() - t0;
+      if(Math.abs(d) < 1.2 || el > ms + 900) return done();
+      const can = th.scrollHeight - th.clientHeight;
+      const step = Math.max(-cap, Math.min(cap, d * .18));
+      const next = Math.max(0, Math.min(can, th.scrollTop + step));
+      if(Math.abs(next - th.scrollTop) < .3 && el > 120) return done();
+      th.scrollTop = next;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 /* The answer, put where it can be read.
