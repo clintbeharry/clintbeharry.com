@@ -306,10 +306,29 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   border-radius:0;
   transition:height .44s cubic-bezier(.4,0,.2,1)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
-/* while the lid is still shut, the words ride above it: the canvas is clear
-   wherever there is no ink, so the question reads as sitting ON the black
-   rather than behind it, and it is never covered on the doors' way out */
-.stage.lead canvas{z-index:5}
+/* ONLY THE TEXT LAYER RIDES ABOVE THE LID. NOT BOTH CANVASES.
+
+   This selector said `canvas`, and the tray holds two of them: #ov, the 2D
+   overlay the words are drawn on, which is clear wherever there is no ink,
+   and #gl, the WebGL canvas the lines are drawn on, which is built with
+   alpha:false and is therefore OPAQUE across its whole area. Raising both
+   put a solid sheet over the doors for as long as the class was on, which
+   covered the entire six hundred millisecond travel. The panels opened
+   underneath it, perfectly, invisibly, and then the sheet was taken away a
+   moment after they had finished, so what reached the eye was a tray that
+   was shut and then abruptly open, with the tail of the sheen still running
+   off the side of it.
+
+   Measured before the fix: at 0, 120, 260, 420 and 600ms into the travel,
+   both canvases at z-index 5 and the doors at 4, while the upper panel went
+   0, -23, -111, -199, -223. Every frame of the opening happened behind an
+   opaque rectangle. That is three rounds of this bug: the first two fixes
+   were aimed at ordering and at contrast, and the thing in the way was a
+   selector I had added myself to solve a different problem.
+
+   Only #ov goes up. The question still sits on the black while the lid is
+   shut, and the lid is in plain sight the whole way open. */
+.stage.lead #ov{z-index:5}
 /* The glass, and the light in it.
 
    There is one light source in here and it is the opening itself. Shut, the
