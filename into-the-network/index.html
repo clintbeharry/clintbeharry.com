@@ -1262,7 +1262,10 @@ function sync(){
        line to a word that is not there fades out on the way rather than
        arriving somewhere. Nothing is culled and nothing is special-cased;
        the line simply stops being visible where its reason does. */
-    const ca=e.a.hc||e.col, cb=e.b.hc||e.col;
+    /* and an edge is grey until the wash reaches each of its ends */
+    const ka=tintOf(e.a), kb=tintOf(e.b);
+    const ca=(ka>0&&e.a.hc)?mixrgb(e.col,e.a.hc,ka):e.col;
+    const cb=(kb>0&&e.b.hc)?mixrgb(e.col,e.b.hc,kb):e.col;
     C[c]=ca.r; C[c+1]=ca.g; C[c+2]=ca.b;
     C[c+4]=cb.r; C[c+5]=cb.g; C[c+6]=cb.b;
     C[c+3]=g*(.12+.88*cl(e.a.op*2.6));
@@ -1316,6 +1319,35 @@ const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
 /* the axes table and which head's three columns of it the volume is laid out
    along, kept where the colour map can reach them */
 let HUEAX=null, HUEHVI=0;
+/* HOW FAR THE COLOUR HAS WASHED ACROSS THE VOLUME.
+
+   The spectrum used to arrive in step two, while the reader is still being
+   told what a token is. That is the earliest possible moment and the worst
+   one. Colour is the most insistent thing on a screen, so the step whose
+   whole content is "each word has a place" opened by making every word a
+   different colour, which is a claim about regions of meaning that nothing
+   has earned yet and that nobody has been told how to read. By the time the
+   space is actually about regions, the colour has been up so long it has
+   stopped carrying information.
+
+   So the volume is grey until it is the subject. The sentence's own words
+   stay clay throughout, which is the one distinction the earlier steps need
+   and the one they already made. Then colour is a beat of its own: it
+   washes across from one side, and because a word's hue IS the direction it
+   lies in from the centre, what the wash uncovers is that the grey cloud
+   was sorted the whole time.
+
+   TK is how far through that wash we are. A node's tx is where it stands in
+   it, so the front of the wash is a soft edge crossing the space rather
+   than everything coming up at once. */
+let TK=0;
+const tintOf=n=>TK<=0?0:TK>=1?1:
+  cl((TK*1.85-(n.tx===undefined?.5:n.tx)*.85)/.42);
+const mixrgb=(a,b,k)=>({r:a.r+(b.r-a.r)*k,
+                        g:a.g+(b.g-a.g)*k,
+                        b:a.b+(b.b-a.b)*k});
+const huev=n=>hsl(n.hue,n.hueS===undefined?.62:n.hueS,
+                        n.hueL===undefined?.61:n.hueL);
 /* THE WHEEL, WORKED OUT ONCE AND EARLY.
 
    It used to be computed at the top of the haystack, because that is where
@@ -1360,6 +1392,11 @@ function labels(){
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
   const list=[];
+  /* how far the camera is standing off the middle of whatever it is
+     looking at, which is what the two fades below are measured against:
+     they have to mean the same thing whether the volume is a sentence a
+     few hundred units across or the deep cloud of step three */
+  const CDIST=Math.max(120, cam.position.length());
   for(const n of NODES){
     if(n.op<=.02||!n.w) continue;
     const v=n.p.clone().project(cam);
@@ -1382,7 +1419,24 @@ function labels(){
        phone was four pixels of type. Depth still reads, over a narrower
        range than it used to. */
     const d=Math.max(80, FWD.dot(DTMP.subVectors(n.p, cam.position)));
-    list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,s:cl(REF/d,.60,2.1),z:v.z});
+    /* IN AND OUT OF VIEW BY DISTANCE, NOT ONLY AT THE EDGES OF THE GLASS.
+
+       Size carried the whole of depth, and over a deliberately narrow range:
+       a word twice as far away was drawn a bit smaller and just as solidly,
+       so every word in the volume was equally present and the only way for
+       one to leave was to cross a side of the frame. That is what made it
+       read as a finite set of things arranged in front of you.
+
+       They fade now, at both ends. Far off they go into the dark, so there
+       is no back wall and no sense of having seen all of them. Very close
+       they go too, because a word three feet from your eye is not something
+       you read, it is something you are inside: it thins out and passes
+       rather than sliding across the glass at full strength. Turning the
+       volume is then a thing moving through a volume, which is what it is. */
+    const near=cl((d-CDIST*.26)/(CDIST*.30));
+    const far=cl((CDIST*1.62-d)/(CDIST*.34));
+    list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,
+               s:cl(REF/d,.60,2.1),z:v.z,f:near*far});
   }
   list.sort((a,b)=>b.z-a.z);
   ctx.textAlign="center";
@@ -1419,15 +1473,23 @@ function labels(){
        hand-off. The question's own words are bold throughout and nothing else
        ever changes weight. */
     ctx.font=(it.n.bold?"600 ":"")+fs.toFixed(1)+"px "+(it.n.mono?MONO:FONT);
-    ctx.globalAlpha=cl(it.n.op*cl((it.s-.34)/.34,.14,1));
+    ctx.globalAlpha=cl(it.n.op*cl((it.s-.34)/.34,.14,1)*(it.f===undefined?1:it.f));
     /* a node may name its own hue, which is how the company carries which
        area of meaning it belongs to */
-    ctx.fillStyle = it.n.hue!==undefined
-      ? "rgb("+hsl(it.n.hue,it.n.hueS===undefined?.62:it.n.hueS,
-                  it.n.hueL===undefined?.61:it.n.hueL).join(",")+")"
-      : it.n.warm!==undefined
-        ? mixc(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
-        : (it.n.clay?ACCC:(it.n.mono?"#9b9b9b":INKC));
+    /* THE GREY IT WOULD BE, AND THE COLOUR IT WILL BE, MIXED BY THE WASH.
+       Everything upstream still works out a hue for every word exactly as
+       before; this is the only place that decides whether to paint with it,
+       so the volume goes grey without unpicking the eight places that
+       compute one. */
+    const kk=tintOf(it.n);
+    /* worked out as numbers in both branches, so the two can be mixed:
+       as strings the grey one could not be read back */
+    const greyv = it.n.warm!==undefined
+      ? mixv(it.n.mono?MONOV:INKV,it.n.fixed?CLAYV:ACCV,cl(it.n.warm))
+      : (it.n.clay?ACCV:(it.n.mono?MONOV:INKV));
+    ctx.fillStyle = (it.n.hue!==undefined && kk>0)
+      ? "rgb("+(kk>=1?huev(it.n):mixv(greyv,huev(it.n),kk)).join(",")+")"
+      : "rgb("+greyv.join(",")+")";
     /* A WORD SWITCHED OUT OF THE SENTENCE takes its company with it.
        The recording carries the whole pool re-ranked for every word it
        removed, so this is not an effect: a word that was only in this cloud
@@ -1526,7 +1588,7 @@ let run=0, paused=false, drifting=true, GT=0;
    thing that catches it is the loop in play(), which either goes round again
    for a backward seek or stops dead. */
 const ABORT={aborted:true};
-let seekTo=-1, curStep=0, stepsN=5, restarting=false, live=false, pendingSeek=0;
+let seekTo=-1, curStep=0, stepsN=6, restarting=false, live=false, pendingSeek=0;
 /* ONE MEANING FOR FORWARD, which is what removed the mode.
 
    There were two ways to move a step. Next fast-forwarded: it set a seek,
@@ -1622,7 +1684,23 @@ let RX=400, RY=150, RZ=190;
 let CAM2=620, CAM3=900, ENDR=640, CARETF=.18;
 /* how hard one word has to push another before the push gets a sentence
    printed on it, as a share of the strongest push in the same question */
-const LBL=.22;
+/* AND IT IS NOW ALMOST NOTHING.
+
+   This number has come down three times, .55 to .40 to .22, each time
+   because the reason it was high turned out to be a fault somewhere else
+   that had since been fixed. It is coming down once more, and this time the
+   argument is different: there is no longer anything for it to defend.
+
+   A floor made sense while a label was drawn at full strength or not at
+   all, because then the only way to say "this one is weak" was to withhold
+   it. It is not drawn that way any more. A label's strength now sets how
+   solidly it is painted and how big it is set, so a weak push produces a
+   small faint plate that reads as activity rather than as a claim, and the
+   three or four that are beyond argument are still the ones the eye lands
+   on first. Withholding the rest was throwing away the picture that there
+   are dozens of these happening at once, which is the whole point of the
+   step. What is left here is a guard against literal zeroes. */
+const LBL=.05;
 
 /* ---- HOW FAR A LABEL IS TO BE BELIEVED ----
 
@@ -2079,6 +2157,9 @@ async function play(data){
   if(!G) return;
   /* a seek arranged from outside, before this run has started a single step */
   if(pendingSeek){ seekTo=pendingSeek; pendingSeek=0; stepped=true; }
+  /* grey again. The wash is a step, so a replay or a seek back past it has
+     to start from before it happened, and TK outlives any one run. */
+  TK=0;
   live=true;
   try{
   for(;;){
@@ -2276,7 +2357,7 @@ async function sequence(){
   await sleep(300); if(me!==run) throw ABORT;
 
   /* ---------- 1 · the words come across ---------- */
-  mark(me,1,"1 / 5");
+  mark(me,1,"1 / 6");
   hud("tokenizing the prompt");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
@@ -2296,7 +2377,7 @@ async function sequence(){
   marks.forEach(b=>b.classList.add("sent"));
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
-  mark(me,2,"2 / 5");
+  mark(me,2,"2 / 6");
   hud("looking up each token's embedding");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
@@ -2449,7 +2530,7 @@ async function sequence(){
      measured is the word's meaning and not the hole it leaves. Without
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
-  mark(me,3,"3 / 5");
+  mark(me,3,"3 / 6");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
@@ -2502,6 +2583,9 @@ async function sequence(){
         return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
       const mx=m("x"), my=m("y"), mz=m("z");
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
+      /* and where each word stands in the colour wash, left to right across
+         the volume, so the wash has a front rather than being a dimmer */
+      HSN.forEach((v,j)=>{ if(nodes[j]) nodes[j].tx=cl(v.x*.5+.5); });
     }
 
     /* ---------- THE SPACE HAS COLOUR IN IT ----------
@@ -2874,12 +2958,13 @@ async function sequence(){
        rule in the same colour the whole way through, so at any moment it
        takes no working out which of the words in the volume came from the
        sentence and which the model fetched. */
-    let CUR=-1, CLIT=0;
+    let CUR=-1, CLIT=0, ALLLAB=0;
     const to2=v=>{ const q=v.clone().project(cam);
       return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
     LATE=()=>{
       if(CUR<0) return;
-      const P=plan[CUR], FS=10.5*Math.min(1.25,Math.max(.92,VW/1000));
+      const P=plan[CUR], FS0=10.5*Math.min(1.25,Math.max(.92,VW/1000));
+      let FS=FS0;
       ctx.save();
       ctx.lineCap="butt";
       /* NO RULE UNDER THE QUESTION'S WORDS. It was there so that which
@@ -2894,10 +2979,32 @@ async function sequence(){
       ctx.font="500 "+FS.toFixed(1)+"px "+MONO;
       ctx.textAlign="center"; ctx.textBaseline="middle";
       const said=new Set(), plates=[], u=(GT%PULSE)/PULSE;
-      (P.infl||[]).forEach((o,m)=>{
-        const S=nodes[qIdx[o.i]], T=nodes[P.qj];
+      /* ALL OF THEM, ONCE, BEFORE IT FOLDS.
+
+         A beat shows what is pushing on the one word it is about, which is
+         two or three lines, and that is right for a beat: it is a claim you
+         can follow. But a reader who has watched four of those in a row has
+         seen the sentence resolved one word at a time and never seen it
+         resolved. The whole of what the step measured has never been on
+         screen together, and the whole of it is the thing worth seeing --
+         not four separate findings, one pile-up, every word of the question
+         acting on every other at the same moment, which is what the model
+         actually did in one pass.
+
+         So the last thing before the volume folds is every label the
+         question produced, at once. For the fridge question that is ten
+         plates where a beat shows two. Each still carries its own strength
+         in its ink and its size, so the pile has a shape rather than being
+         a wall of equal text, and the three that are beyond argument are
+         still the three you read first. */
+      const rows=ALLLAB>0
+        ? plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
+            .map(o=>({...o, qj:P2.qj}))),[])
+        : (P.infl||[]);
+      rows.forEach((o,m)=>{
+        const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
-        const a=CLIT*(.34+o.d*.46);
+        const a=(ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
@@ -2977,19 +3084,60 @@ async function sequence(){
            labels become twenty-four, the three or four that are beyond
            argument are the ones you see first, and the ones that are only
            activity look like activity. Six to a frame rather than four. */
-        if(o.s<LBL||plates.length>=6) return;
+        /* and far more of them to a frame. Six was set when every plate was
+           the same weight and six of those was already a crowd; most of
+           these are now faint and small, and the ones that are not still
+           carry. The collision test below is what actually limits this, as
+           it should be: a label that lands on another is unreadable, which
+           is a different complaint from busy. */
+        if(o.s<LBL||plates.length>=18) return;
+        /* HOW FAR IT IS TO BE BELIEVED, WORKED OUT FIRST.
+
+           Both of the things strength decides -- how solidly the plate is
+           painted and how big it is set -- have to be settled before the
+           first measureText, because the size is what every box in the
+           collision test is measured at. Worked out after, as it was for one
+           build, every plate reserved a full-size rectangle and then drew
+           something smaller inside it, so the small faint ones pushed each
+           other apart as if they were all shouting. */
+        const TR=cl(.13+.87*Math.pow(cl(o.c===undefined?1:o.c),1.5),.13,1);
+        /* Ink alone was carrying this, and ink alone cannot once there are
+           eighteen of them: a faint plate at full size still takes a
+           full-size bite out of the picture and still asks to be read. Size
+           says it before the eye has read a word, which is what lets the
+           weak ones be present without being in the way. */
+        FS=FS0*(.76+.24*TR);
+        ctx.font="500 "+FS.toFixed(2)+"px "+MONO;
         /* spread further along the line for each one after the first, so two
            plates on two short nearly parallel lines have somewhere to be
            other than on top of each other */
         const f=.32+m*.23;
-        const mx=sx+(tx-sx)*f, my=sy+(ty-sy)*f;
+        /* THE REAL LABEL, MEASURED, AND KEPT INSIDE THE GLASS.
+
+           The collision test used to reserve room for the words "means
+           <bridge>", which is not what gets drawn -- the plate says
+           <source> suggests <bridge> -- so every box was tested at the
+           wrong width and plates that had been cleared could still touch.
+           It is measured here at the string that is actually painted.
+
+           And it is pulled back inside the glass. A plate sits a third of
+           the way along its line, and when one end of that line is off the
+           side, the plate goes with it: with two or three on screen that
+           was rare enough to miss, and at seven or eight there was
+           reliably one hanging half off the edge with its first word gone.
+           Clamped, it slides along until it fits, which is the same plate
+           somewhere legible rather than a different claim. */
+        const lab='“'+QW[o.i]+'” suggests “'+o.via+'”';
+        const lw=ctx.measureText(lab).width+12, lh=FS+6;
+        const hw=lw/2+7, hh=lh/2+7;
+        const mx=cl(sx+(tx-sx)*f, hw+2, Math.max(hw+2, VW-hw-2));
+        const my=cl(sy+(ty-sy)*f, hh+2, Math.max(hh+2, VH-hh-2));
         {
-          const lw0=ctx.measureText("means \u201c"+o.via+"\u201d").width+12;
-          const box=[mx-lw0/2-7, my-FS/2-7, mx+lw0/2+7, my+FS/2+7];
+          const box=[mx-hw, my-hh, mx+hw, my+hh];
           if(plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])) return;
           plates.push(box);
         }
-        said.add(o.via);
+        said.add((o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via);
         /* HORIZONTAL. Always. Set along the line, the plate flipped end over
            end as the volume turned and on a steep one had to be read with
            your head on one side. A label is read at a glance or it is worse
@@ -3003,15 +3151,13 @@ async function sequence(){
            where the push came from, and a line is not a name. White, on
            the white line, because this is the sentence acting on itself;
            the words in the volume keep the colour of where they sit. */
-        const lab='“'+QW[o.i]+'” suggests “'+o.via+'”';
-        const lw=ctx.measureText(lab).width+12, lh=FS+6;
         /* AND HOW STRONGLY IT IS DRAWN IS HOW FAR IT IS TO BE BELIEVED.
            The plate, its edge and its type all come down together, so a
            label that the measurement does not really support reads as
            something happening rather than as something being claimed. The
            floor is not zero: the line under it IS a real measurement and
            the activity is real. It just does not get to speak up. */
-        const TR=cl(.16+.84*Math.pow(cl(o.c===undefined?1:o.c),1.35),.16,1);
+
         ctx.globalAlpha=Math.min(1,a*2)*TR;
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
@@ -3108,10 +3254,36 @@ async function sequence(){
       if(me!==run) throw ABORT;
     }
 
+    /* ---------- 4 · the space has regions ---------- */
+    mark(me,4,"4 / 6");
+    hud("every direction in this space is a kind of meaning");
+    await clock(2700,(_,el)=>{
+      TK=io(cl(el/1900));
+      place(curA,curB);
+    });
+    if(me!==run) throw ABORT;
+
+    /* ---------- 5 · all of it, then into the cursor ---------- */
+    mark(me,5,"5 / 6");
+    /* EVERY SUGGESTION IN THE QUESTION, AT ONCE. See the note in LATE. The
+       beats resolved the sentence a word at a time; this is the sentence
+       resolved. It holds long enough to read two or three of them and not
+       long enough to start auditing the faint ones, and it is its own stop
+       in presenter mode, because it is the last thing to say about the
+       volume before the volume stops existing. */
+    hud("every word of the question, acting on every other");
+    await clock(2500,(_,el)=>{
+      ALLLAB=io(cl(el/760));
+      curA+=0; place(curA,curB);
+    });
+    if(me!==run) throw ABORT;
+
     /* and the chaff goes. What is left standing is the sentence and the
        company it ended up keeping, which is a better thing to fold into a
        cursor than a hundred and thirty words it stopped looking at. */
     hud("the sentence, and the company it ended up keeping");
+    await clock(420,(_,el)=>{ ALLLAB=1-io(cl(el/380)); place(curA,curB); });
+    if(me!==run) throw ABORT;
     const keep=new Set(), brought=new Set();
     qIdx.forEach(j=>keep.add(j));
     plan.forEach(P=>{ keep.add(P.qj);
@@ -3166,7 +3338,7 @@ async function sequence(){
   }
 
   /* ---------- 4 · compressed into the cursor ---------- */
-  mark(me,4,"4 / 5");
+  
   hud("32 layers, one forward pass");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
@@ -3319,7 +3491,7 @@ async function sequence(){
      takes over from there. What it hands back is where that cursor is, in
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
-  mark(me,5,"writing");
+  mark(me,6,"writing");
   hud("sampling from 49,152 candidates");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
@@ -3340,7 +3512,7 @@ window.setPaused=v=>{paused=v; if(!v){ atMark=false; haltAt=0; }};
    the stop anybody explores from is the END of step three, and by then the
    step counter has moved on to four. Tied to three alone it was available
    only at the moment before the cloud had been drawn. */
-window.canOrbit=()=>paused&&live&&(curStep===3||curStep===4);
+window.canOrbit=()=>paused&&live&&(curStep>=3&&curStep<=5);
 
 /* ---- WHAT A WORD IS, asked of the recording rather than of the picture ----
 
