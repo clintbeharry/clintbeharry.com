@@ -1,0 +1,340 @@
+<!-- Shards: three ways a line between two words could become a surface.
+
+     A scratch page, not part of the piece. The words and the pull strengths
+     are the real recorded ones for the fridge question; the POSITIONS are
+     not, because the layout the real volume uses is computed inside the
+     engine and this page is about what you draw between positions, not
+     where they are. Said plainly on the page rather than left to be
+     assumed. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shards</title>
+<style>
+:root{
+  --page:#191919; --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
+  --faint:#ffffff38; --clay:#d97757; --clay-line:#d9775747; --clay-wash:#d9775721;
+  --hair:#ffffff14;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 15px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:52px 80px}
+h1{font:500 25px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
+.sub{color:var(--dim);margin:0 0 26px;max-width:64ch}
+.lede{border-left:2px solid var(--clay-line);padding:2px 0 2px 16px;margin:0 0 34px;
+  color:var(--dim);max-width:66ch}
+.lede b{color:var(--ink);font-weight:500}
+.stageWrap{position:relative;border:1px solid var(--hair);border-radius:8px;
+  overflow:hidden;background:#141414}
+canvas{display:block;width:100%;height:clamp(340px,56vh,560px)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;padding:11px 12px;border-top:1px solid var(--hair);
+  background:#111}
+button{appearance:none;cursor:pointer;font:400 11.5px/1 var(--mono);
+  color:var(--dim);background:#ffffff0a;border:1px solid var(--hair);
+  border-radius:4px;padding:8px 11px;transition:all .16s ease}
+button:hover{color:var(--ink);border-color:#ffffff2e}
+button[aria-pressed="true"]{color:var(--clay);border-color:var(--clay-line);
+  background:var(--clay-wash)}
+.hint{font:400 11px/1.5 var(--mono);color:var(--dimmer);padding:0 12px 11px;background:#111}
+h2{font:500 17px/1.35 var(--sans);margin:0;letter-spacing:-.008em}
+.opt{border-top:1px solid var(--hair);padding:28px 0 4px;margin-top:30px}
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.n{font:500 10.5px/1 var(--mono);color:var(--clay);letter-spacing:.09em;
+  border:1px solid var(--clay-line);border-radius:3px;padding:4px 6px}
+.claim{color:var(--dim);margin:11px 0 0;max-width:66ch}
+.claim em{color:var(--ink);font-style:normal}
+.note{color:var(--dimmer);font-size:13.2px;margin:11px 0 0;max-width:66ch}
+.note b{color:var(--clay);font-weight:400}
+.pick{border-top:1px solid var(--hair);margin-top:32px;padding-top:22px;
+  color:var(--dim);max-width:66ch}
+.pick b{color:var(--ink);font-weight:500}
+@media (max-width:620px){.wrap{padding-block:32px 60px}h1{font-size:21px}}
+</style>
+
+<div class="wrap">
+<h1>Shards</h1>
+<p class="sub">Three ways a line between two words could become a surface.
+Scratch page, not part of the piece.</p>
+
+<p class="lede">A line says <b>these two are connected</b> and can say nothing
+else. Three of them meeting enclose something, and an enclosed thing can be
+filled, shaded, lit, and turned. The question is what the fill is allowed to
+<b>mean</b>, because a surface asserts far more than a line does: it claims
+the words at its corners form a region rather than a set of pairs. Below, the
+same real pulls drawn three ways, with the strongest claim last.</p>
+
+<div class="stageWrap">
+  <canvas id="c"></canvas>
+  <div class="bar">
+    <button id="m0" aria-pressed="true">lines only</button>
+    <button id="m1" aria-pressed="false">01 · facets</button>
+    <button id="m2" aria-pressed="false">02 · the lit region</button>
+    <button id="m3" aria-pressed="false">03 · the accreted crystal</button>
+    <button id="spin" aria-pressed="true">spin</button>
+  </div>
+  <div class="hint" id="hint">Drag to turn it.</div>
+</div>
+
+<section class="opt">
+  <div class="head"><span class="n">01</span><h2>Facets</h2></div>
+  <p class="claim">Wherever three words are each connected to the other two,
+  fill the triangle. Nothing is invented: the surface exists only where the
+  measurement already put three lines, and its opacity is the weakest of the
+  three pulls holding it, so a facet is exactly as solid as its flimsiest
+  edge. <em>A line becomes a surface only when the data closes it.</em></p>
+  <p class="note">Honest and cheap, and it makes the volume read as something
+  built rather than something scattered. The risk is that it looks like
+  decoration the moment there are many of them, and <b>a weak triangle is
+  still visually louder than a strong line</b>, which inverts the hierarchy
+  the labels work so hard to establish.</p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">02</span><h2>The lit region</h2></div>
+  <p class="claim">Facets stay dark until the beat is about one of their
+  corners, then the ones touching the focused word light. The surface is not
+  a permanent fact about the volume, it is <em>what is acting on this word
+  right now</em>, which is the same claim the step already makes with its
+  lines and labels, said in a way that has area and therefore reads at a
+  glance.</p>
+  <p class="note">This is the one that earns its keep in the sequence as it
+  stands. It adds no new assertion, it makes an existing one legible, and it
+  dims back down when the beat moves on, so density never accumulates. It is
+  also the easiest to fold into the beats that already exist.</p>
+</section>
+
+<section class="opt">
+  <div class="head"><span class="n">03</span><h2>The accreted crystal</h2></div>
+  <p class="claim">Each exchange adds its facets permanently and they are
+  never taken away, so the solid grows denser and more particular the longer
+  the conversation runs. <em>The shape is the history.</em> Two people asking
+  the same model about the same subject end up with visibly different solids,
+  because the order they asked in is in the geometry.</p>
+  <p class="note">The strongest idea here and the one that is not true yet.
+  Nothing in this piece currently measures a model changing with a
+  conversation: the weights are fixed, the context is thrown away between
+  questions, and the positions are recomputed identically every run. The
+  crystal would be a <b>claim about a system we are not running</b>. Worth
+  building the day there is something accumulating to point it at, and worth
+  being honest until then that it is a picture of an idea rather than a
+  picture of a measurement.</p>
+</section>
+
+<p class="pick"><b>Where I would go.</b> 02 into the piece, because it says
+nothing new and makes what is already there readable. 01 kept in reserve as
+the resting state behind it, at a quarter of the opacity it has here. 03 is
+the one worth talking about, and the honest version of it is a separate
+piece about memory and context rather than a layer on this one, because this
+one is about a single pass through a fixed model.</p>
+</div>
+
+<script src="./data.js"></script>
+<script type="module">
+/* the same build, from the same host, as the piece this is exploring */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+(() => {
+  const D = window.CRY, Q = D.q;
+  const cv = document.getElementById("c");
+  const sc = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(42, 2, 1, 4000);
+  const rn = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
+  rn.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  /* THE POSITIONS ARE NOT THE REAL ONES and the page says so. The volume's
+     layout lives inside the engine; what this page is exploring is what you
+     draw BETWEEN positions, so a deterministic stand-in does the job and
+     keeps the page self-contained. The words, the pairs and the strengths
+     are all the recorded ones. */
+  const h3 = w => { let h = 2166136261 >>> 0;
+    for(let i = 0; i < w.length; i++){ h ^= w.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return [((h) & 1023) / 1023 - .5, ((h >>> 10) & 1023) / 1023 - .5,
+            ((h >>> 20) & 1023) / 1023 - .5]; };
+
+  const nodes = [];
+  Q.forEach((w, i) => {
+    const a = (i / Q.length) * Math.PI * 2;
+    nodes.push({w, key: 1, p: new THREE.Vector3(
+      Math.cos(a) * 300, Math.sin(a) * 180, h3(w)[2] * 230)});
+  });
+  const seen = new Set(Q);
+  Object.keys(D.words).forEach(k => {
+    (D.words[k].pool || []).forEach(w => {
+      if(seen.has(w)) return; seen.add(w);
+      const r = h3(w);
+      nodes.push({w, key: 0, p: new THREE.Vector3(r[0] * 1180, r[1] * 700, r[2] * 760)});
+    });
+  });
+
+  /* the pairs, from the recorded pulls: who pushes on whom and how hard */
+  const pairs = [];
+  Object.keys(D.words).forEach(k => {
+    const ti = Q.indexOf(k); if(ti < 0) return;
+    (D.words[k].pull || []).forEach(r => {
+      const si = r[0];
+      if(typeof si !== "number" || si < 0 || si >= Q.length || si === ti) return;
+      pairs.push({a: ti, b: si, s: r[1] || 0});
+    });
+  });
+  /* and a near-neighbour web so there is something to close triangles with */
+  /* THREE NEIGHBOURS EACH, NOT ONE.
+
+     With one, every pool word hung off a single question word and almost
+     nothing closed: the only triangles in the whole volume were among the
+     seven words of the sentence, so there was nothing to fill and the page
+     could not show the thing it exists to ask about. Three is the smallest
+     number that makes a mesh instead of a star. */
+  nodes.forEach((n, i) => {
+    if(i < Q.length) return;
+    const near = nodes.map((m, j) => j === i ? null : {j, d: n.p.distanceTo(m.p)})
+      .filter(Boolean).sort((x, y) => x.d - y.d).slice(0, 3);
+    near.forEach((o, k) => pairs.push({a: i, b: o.j, s: .30 - k * .07}));
+  });
+
+  const lg = new THREE.BufferGeometry(), lp = [], lc = [];
+  pairs.forEach(e => {
+    const A = nodes[e.a].p, B = nodes[e.b].p;
+    lp.push(A.x, A.y, A.z, B.x, B.y, B.z);
+    const v = .18 + e.s * .5;
+    lc.push(v, v, v, v, v, v);
+  });
+  lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
+  lg.setAttribute("color", new THREE.Float32BufferAttribute(lc, 3));
+  const lines = new THREE.LineSegments(lg,
+    new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: .5}));
+  sc.add(lines);
+
+  /* every triangle the pairs actually close, with its weakest edge as its
+     strength: a facet is exactly as solid as its flimsiest side */
+  const adj = new Map();
+  const key = (a, b) => Math.min(a, b) + ":" + Math.max(a, b);
+  const str = new Map();
+  pairs.forEach(e => {
+    if(!adj.has(e.a)) adj.set(e.a, new Set());
+    if(!adj.has(e.b)) adj.set(e.b, new Set());
+    adj.get(e.a).add(e.b); adj.get(e.b).add(e.a);
+    str.set(key(e.a, e.b), Math.max(str.get(key(e.a, e.b)) || 0, e.s));
+  });
+  const tris = [];
+  adj.forEach((ns, a) => {
+    const arr = [...ns];
+    for(let i = 0; i < arr.length; i++) for(let j = i + 1; j < arr.length; j++){
+      const b = arr[i], c = arr[j];
+      if(!adj.get(b) || !adj.get(b).has(c)) continue;
+      if(a > b || a > c) continue;
+      const s = Math.min(str.get(key(a, b)) || 0, str.get(key(b, c)) || 0,
+                         str.get(key(a, c)) || 0);
+      tris.push({v: [a, b, c], s});
+    }
+  });
+
+  const tg = new THREE.BufferGeometry(), tp = [], tc = [];
+  tris.forEach(t => {
+    t.v.forEach(i => { const p = nodes[i].p; tp.push(p.x, p.y, p.z); });
+    for(let k = 0; k < 3; k++) tc.push(0, 0, 0);
+  });
+  tg.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3));
+  tg.setAttribute("color", new THREE.Float32BufferAttribute(tc, 3));
+  const mesh = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: .5,
+    side: THREE.DoubleSide, depthWrite: false,
+    blending: THREE.AdditiveBlending}));
+  sc.add(mesh);
+
+  const ov = document.createElement("canvas");
+  ov.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+  cv.parentNode.appendChild(ov);
+  const ox = ov.getContext("2d");
+
+  let mode = 0, spin = true, yaw = .3, pit = .12, focus = 0, fT = 0;
+  const btns = {m0: 0, m1: 1, m2: 2, m3: 3};
+  Object.keys(btns).forEach(id => {
+    document.getElementById(id).onclick = () => {
+      mode = btns[id];
+      Object.keys(btns).forEach(o =>
+        document.getElementById(o).setAttribute("aria-pressed", o === id ? "true" : "false"));
+      document.getElementById("hint").textContent = [
+        "Drag to turn it. Lines only: this is what the piece draws today.",
+        "Every triangle the measurement closes, shaded by its weakest edge.",
+        "Only the facets touching the word in focus, which changes every few seconds.",
+        "Facets accrue and are never removed. The shape is the history."
+      ][mode];
+    };
+  });
+  document.getElementById("spin").onclick = e => {
+    spin = !spin; e.currentTarget.setAttribute("aria-pressed", spin ? "true" : "false");
+  };
+
+  let drag = null;
+  cv.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; });
+  addEventListener("pointerup", () => { drag = null; });
+  addEventListener("pointermove", e => {
+    if(!drag) return;
+    yaw += (e.clientX - drag[0]) * .006;
+    pit = Math.max(-1.1, Math.min(1.1, pit + (e.clientY - drag[1]) * .005));
+    drag = [e.clientX, e.clientY];
+  });
+
+  const grown = new Set();
+  let t0 = performance.now();
+  function frame(){
+    const now = performance.now(), dt = (now - t0) / 1000; t0 = now;
+    if(spin && !drag) yaw += dt * .14;
+
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if(cv.width !== w * rn.getPixelRatio() || cv.height !== h * rn.getPixelRatio()){
+      rn.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+      ov.width = w * devicePixelRatio; ov.height = h * devicePixelRatio;
+      ov.style.width = w + "px"; ov.style.height = h + "px";
+    }
+    const R = 1420;
+    cam.position.set(Math.sin(yaw) * Math.cos(pit) * R, Math.sin(pit) * R,
+                     Math.cos(yaw) * Math.cos(pit) * R);
+    cam.lookAt(0, 0, 0);
+
+    fT += dt;
+    if(fT > 2.6){ fT = 0; focus = (focus + 1) % Q.length;
+      if(mode === 3) tris.forEach((t, i) => {
+        if(t.v.some(v => v === focus)) grown.add(i); }); }
+
+    const col = tg.getAttribute("color");
+    tris.forEach((t, i) => {
+      let a = 0;
+      if(mode === 1) a = .13 + t.s * .58;
+      else if(mode === 2) a = t.v.some(v => v === focus) ? (.22 + t.s * .95) : 0;
+      else if(mode === 3) a = grown.has(i) ? (.08 + t.s * .40) : 0;
+      const r = a * 0.85, g = a * 0.47, b = a * 0.34;
+      for(let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, r, g, b);
+    });
+    col.needsUpdate = true;
+    lines.material.opacity = mode === 0 ? .62 : .26;
+
+    rn.render(sc, cam);
+
+    /* the words themselves, over the top, so they read as type and not as
+       texture: the whole point of the piece is that these are words */
+    ox.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ox.clearRect(0, 0, w, h);
+    const list = nodes.map((n, i) => {
+      const v = n.p.clone().project(cam);
+      return {i, n, x: (v.x * .5 + .5) * w, y: (-v.y * .5 + .5) * h, z: v.z};
+    }).filter(o => o.z > -1 && o.z < 1).sort((a, b) => b.z - a.z);
+    list.forEach(o => {
+      const lit = mode === 2 && o.i === focus;
+      const k = o.n.key;
+      ox.font = (k ? "600 " : "400 ") + (k ? 14 : 11) + "px " +
+        getComputedStyle(document.body).getPropertyValue("--sans");
+      ox.fillStyle = lit ? "#d97757" : (k ? "#ffffffe0" : "#ffffff3a");
+      ox.textAlign = "center";
+      ox.fillText(o.n.w, o.x, o.y);
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

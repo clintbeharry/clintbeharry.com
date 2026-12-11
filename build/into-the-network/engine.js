@@ -1350,7 +1350,6 @@ async function sequence(){
   });
   if(me!==run) throw ABORT;
   if(window.drawSeam){ await window.drawSeam(); if(me!==run) throw ABORT; }
-  if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
   mark(me,2,"2 / 7");
@@ -1420,10 +1419,57 @@ async function sequence(){
     const sp=(hi-lo)||1;
     kids.forEach(r=>{ r.wx=r.p2?cl((r.p2.x-lo)/sp):.5; });
   }
-  await clock(APPEAR+HOLD+SWEEP+TINT+180,(_,el)=>{
+  /* THE NEIGHBOURHOODS ARE ALREADY STANDING THERE WHEN THE LID OPENS.
+
+     They used to arrive after it: the doors parted onto an empty space and
+     then, over about two seconds, each neighbourhood faded up in turn. Two
+     reveals, one after the other, and the second one undoing the point of
+     the first -- if the doors uncover nothing, they are a transition, and
+     everything the opening was rebuilt to say is said and then taken back.
+
+     So they are put in place first, at full strength, behind a lid that is
+     still shut. The doors then part and the words are simply there as each
+     edge passes them, which is what uncovering something means. The
+     question itself is at the seam, so it is visible from the first frame
+     and never hidden; everything else is revealed in the order the edges
+     reach it, outward from the sentence. */
+  G.q.forEach((d,i)=>{
+    words[i].warm=1;
+    kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
+      r.n.op=.17+r.rel*.55; r.n.dr=.40; r.n.am=6.5;
+      r.n.size=.88+r.rel*.34;
+      if(r.e2) r.e2.op=0;
+    });
+  });
+  if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
+
+  await clock(HOLD+SWEEP+TINT+180,(_,el)=>{
+    /* AND THE VIEW BREATHES WHILE IT HOLDS.
+
+       The lid opens, and then for about two seconds nothing moves. The
+       words have real depth here -- each one is set back or forward by how
+       close it is in the embedding -- and a still camera is the one way of
+       looking at that which cannot show it: everything reads as type lying
+       flat on a pane. A very small, very slow turn is enough. Nothing
+       travels, nothing is reframed, the near words simply pass the far ones
+       and the flat picture becomes a deep one. Two periods that do not
+       divide into each other, so it never visibly repeats in the time
+       anyone is looking at it. */
+    const PAR=.082;
+    CAMA=Math.sin(el/2900*Math.PI*2)*PAR;
+    CAMB=Math.sin(el/4300*Math.PI*2)*PAR*.42;
     G.q.forEach((d,i)=>{
-      const t0=i*STEP, k=io(seg(el,t0,t0+620));
-      words[i].warm=io(seg(el,t0+120,t0+520));
+      const t0=0, k=1;
+      /* AND THE QUESTION STAYS ORANGE.
+
+         This ramped each of them from nothing back up to the accent, which
+         made sense when the accent first arrived here. It does not now: the
+         line was struck through the sentence before the lid opened and the
+         sentence took the accent then. Running the ramp again dropped all
+         seven words back to plain ink and brought them up a second time, so
+         the colour that was supposed to mark them as the subject of the
+         whole sequence flickered off and on at the first step after it
+         arrived. It is already 1. Leave it. */
       kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
         const j=recs.indexOf(r);
         r.n.op=k*(.17+r.rel*.55);
@@ -1640,7 +1686,7 @@ async function sequence(){
        height rather than in depth: depth is where the fade lives, and a box
        much deeper than it is wide puts most of its words in the haze at one
        end or the other instead of out past the edges of the frame. */
-    const HY=240, HX=HY*(VW/VH)*1.34, HZ=Math.min(HX,HY)*1.14;
+    const HY=268, HX=HY*(VW/VH)*1.62, HZ=Math.min(HX,HY)*1.20;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
     /* where every word is standing as this step begins, which is its seat in
@@ -1684,7 +1730,14 @@ async function sequence(){
        that the volume slides past as well as turning, different
        neighbourhoods come up under the glass each time, and what was at the
        middle a moment ago is off to one side with other words where it was. */
-    const PAN=.62;
+    /* .85. The room got bigger, so the distance between one word and the
+       next got bigger with it, and a pan that covered 62% of it was leaving
+       the camera nearer the middle than it should be: the same stretch of
+       the field kept drifting back into frame. Further now, which is the
+       point of a bigger room -- more of it is somewhere you have to travel
+       to. Still not all the way, because landing every focus word dead
+       centre would make the beats identical to each other. */
+    const PAN=.85;
     const SHA=BEATS.map(i=>HSN[qIdx[i]].clone().multiplyScalar(PAN));
     for(let i=1;i<AIM.length;i++){
       let d=AIM[i][0]-AIM[i-1][0];
@@ -2227,7 +2280,7 @@ async function sequence(){
        clear, and the old distance was holding a third of the tray empty on
        either side. */
     /* under 1: the volume overruns the glass instead of being framed by it */
-    const camH=fitCam(HX,HY,.80,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
+    const camH=fitCam(HX,HY,.70,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
     await clock(1600,(_,el)=>{
       /* the fold and the first turn are one move: the words leave their
          seats, the volume forms around them and it is already turning to

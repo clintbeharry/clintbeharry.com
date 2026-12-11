@@ -1039,7 +1039,20 @@ function collapse(stage, bot){
        after it, and they land a little behind it. Cause, then effect, in
        that order and close enough together to read as one move. */
     stage.classList.add("sweep", "rev");
-    setTimeout(() => stage.classList.remove("open"), 620);
+    /* THE PANELS TRAIL THE TEXT RATHER THAN QUEUE BEHIND IT.
+
+       This waited six hundred and twenty milliseconds, which is long enough
+       for the paragraph to have finished contracting and the glass to have
+       finished resizing first. Three moves in a row each waiting on the
+       last: words shrink, then pane shrinks, then panels shut. Blocky, and
+       it makes the close read as tidying up rather than as one gesture.
+
+       A hundred and fifty. The paragraph takes about four hundred and forty
+       to reach its final size, so the panels set off while it is still
+       moving, a fraction behind it, and are still travelling when it
+       arrives. That is the order that reads as the doors following the text
+       down and closing over where it has come to rest. */
+    setTimeout(() => stage.classList.remove("open"), 150);
     setTimeout(() => stage.classList.remove("sweep", "rev"), 1150);
     setTimeout(() => {
       const p = stage.querySelector(".reply"), th = $("thread");
@@ -1596,9 +1609,11 @@ async function writeReply(bot, G, my, at, qi){
 
      It holds first instead. The last word lands, the alternatives are still
      hanging under every word, the glass is still the size it was written
-     at, and nothing moves for half a second -- which is the beat that says
-     "that is the answer" before anything starts tidying up. */
-  await new Promise(r => setTimeout(r, 500));
+     at, and nothing moves for a full second -- which is the beat that says
+     "that is the answer" before anything starts tidying up. Half a second
+     did not read as deliberate; it read as a pause before the next thing
+     rather than as the end of this one. */
+  await new Promise(r => setTimeout(r, 1000));
   /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
 
      The glass grows downward to hold a long answer and the thread follows
@@ -1625,7 +1640,9 @@ async function writeReply(bot, G, my, at, qi){
      for it to finish first is what made these four moves instead of one. */
   glideTo(p, 760);
   fitGlass(p);
-  await new Promise(r => setTimeout(r, 170));
+  /* and the doors are let go almost at once, so the panels are already
+     travelling while the paragraph is still contracting under them */
+  await new Promise(r => setTimeout(r, 60));
 }
 
 /* THE PAGE COMES UP, AND KEEPS COMING UP AS THE GROUND MOVES.
@@ -2716,7 +2733,16 @@ $("msg").addEventListener("input", () => {
     l.classList.toggle("full", room <= 0);
   }
 });
-$("send").onclick = submit;
+/* THE BUTTON WAITS TOO.
+
+   Return was taught to wait for the sentence to finish writing itself and
+   the button beside it was not, so the same half-written question went
+   straight through on a click and was met with an offer to download 270MB
+   to answer a string nobody had ever asked. One way in, one rule. */
+$("send").onclick = () => {
+  if(typing){ queuedEnter = true; return; }
+  submit();
+};
 
 /* ---------------------------------------------------------------------------
    Capture mode:  …/into-the-network/?capture
