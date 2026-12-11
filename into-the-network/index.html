@@ -1304,6 +1304,15 @@ let CAMR=565, CAMY=0, CAMA=0, CAMB=0, LOOK=new THREE.Vector3(0,0,0);
    on the next run; kept across a pause, since a view somebody chose is not
    something to undo for them. */
 let ORBA=0, ORBP=0, ORBED=false;
+/* CAMA and CAMB are AMPLITUDES, not angles: frame() multiplies each by a
+   free-running sine, so setting them animates the size of a sway, never a
+   direction. A step that wanted to travel from one viewpoint to another got
+   whatever phase the 37-second sine happened to be in when the step started,
+   which is why the move read as one-sided, off-centre and different every
+   time. AUTO turns that off and hands the step ORBA, ORBP and CAMR directly,
+   so a camera move can be written as the path it is. A drag still wins: the
+   orbit handler clears it. */
+let AUTO=false;
 /* Gentle. The first setting turned the volume ninety-six degrees for a drag
    across a third of the stage, which is a trackball, and a trackball is
    wrong here: the layout is a slab rather than a ball, so a quarter turn
@@ -1785,10 +1794,11 @@ function frame(now){
       n.p.z+=Math.sin(now*n.sp*0.83+n.ph[2])*n.am*1.4*n.dr;
     }
   }
-  const a=(ORBED?0:Math.sin(now*.00017)*CAMA)+ORBA;
+  const free=!(ORBED||AUTO);
+  const a=(free?Math.sin(now*.00017)*CAMA:0)+ORBA;
   const ph=ORBP, cp=Math.cos(ph);
   cam.position.set(Math.sin(a)*CAMR*cp,
-                   CAMY+(ORBED?0:Math.sin(now*.00011)*CAMB)+Math.sin(ph)*CAMR,
+                   CAMY+(free?Math.sin(now*.00011)*CAMB:0)+Math.sin(ph)*CAMR,
                    Math.cos(a)*CAMR*cp);
   cam.lookAt(LOOK);
   sync(); renderer.render(scene,cam); labels();
@@ -1978,8 +1988,13 @@ function buildCloud(){
      taking the same 86 off the top of it. A cap set when the capture held
      about a hundred and thirty words was a cap that never bound; against
      twelve hundred it was the only thing deciding how full the space
-     looked. Both numbers have to move or neither does. */
-  const POOL=Math.round(lerp(110,240,DENSE)), KIDS=99;
+     looked. Both numbers have to move or neither does.
+
+     And again, for the same reason in a different place: the room of step
+     three is now 1.38x the frame on each axis rather than sitting inside it
+     with a margin, so about half of it is outside the glass at any moment
+     and the same pool put half as many words on the screen. */
+  const POOL=Math.round(lerp(190,400,DENSE)), KIDS=99;
   recs=[];
   G.q.forEach((d,i)=>recs.push({w:d.w,role:0,parent:i,xy:null,rel:1,h3:hash3(d.w)}));
   /* A recorded neighbourhood is one word per direction, listed in order
@@ -2471,9 +2486,18 @@ async function sequence(){
   /* and it is an oval, not a column. The height is there to be used, but a
      word whose people are stacked straight up and down reads as a list of
      them rather than as a place. */
-  KIDUP = cl((band - 26) / KIDR, 1, 1.9);
+  /* and it is sized by the room it has, not by a cap that stopped meaning
+     anything. KIDR is held down by GAP, the horizontal spacing between two
+     words of the sentence, which is right: neighbourhoods must not collide
+     sideways. But the ceiling of 1.9 on the stretch then left the vertical
+     room unused, and measured across five questions every word in the step
+     sat between 18% and 82% of the glass with a fifth of the pane empty
+     above the field and a fifth below. The furthest neighbour now reaches a
+     stated fraction of the band instead. */
+  KIDUP = cl(band * .86 / (KIDR * .72), 1, 3.0);
   ROWG  = rows > 1 ? band * 2 : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
+  AUTO=false; ORBA=0; ORBP=0;
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -2706,10 +2730,33 @@ async function sequence(){
        uncovered and the depth is the news, and almost still by the end,
        when the reader is looking at particular words and the movement would
        be in the way. */
-    const u=1-Math.pow(1-cl(el/(HOLD+SWEEP+TINT)),2.1);
-    CAMA=u*.30;          /* around the upright, and most of it */
-    CAMB=u*-.085;        /* a little above the horizon, falling */
-    CAMY=u*26;           /* and a little rise with it */
+    /* ONE SPIRAL, AND NO POSITION VISITED TWICE.
+
+       Three things move at once and none of them returns: the camera swings
+       around the upright, climbs, and closes in. Because the climb and the
+       close are monotonic the path is a spiral, so no point on it is ever
+       occupied again even where the swing crosses back through the middle.
+       That crossing is the point. A move that only leans to one side shows
+       one oblique view of a flat arrangement and leaves you wondering what
+       the other side looked like. This one starts square on, falls away to
+       the left, travels right across the whole field and ends well round
+       the other side, so the sentence has been seen from four or five
+       genuinely different places by the time it settles.
+
+       The swing is a smoothstep with a bump taken out of its first third,
+       which is what gives the early fall to the left. Both ends have zero
+       slope, so it neither jerks into motion nor stops dead. The climb runs
+       a fifth-order ease against s^.78, which peaks earlier than the swing,
+       so heading and height are never in lockstep and the path never
+       flattens into an arc on one plane. */
+    const s=cl(el/(HOLD+SWEEP+TINT+180));
+    const sm=s*s*(3-2*s), sm5=k=>k*k*k*(k*(k*6-15)+10);
+    const bump=Math.pow(Math.sin(Math.PI*Math.pow(s,.62)),3);
+    AUTO=true;
+    ORBA=.62*sm-.30*bump;           /* 0 -> -10deg -> +35deg, one traverse */
+    ORBP=.22*sm5(Math.pow(s,.78));  /* climbing the whole way */
+    CAMR=CAM2*(1-.11*sm5(s));       /* and closing, which makes it a spiral */
+    CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
       /* AND THE QUESTION STAYS ORANGE.
@@ -2938,7 +2985,28 @@ async function sequence(){
        height rather than in depth: depth is where the fade lives, and a box
        much deeper than it is wide puts most of its words in the haze at one
        end or the other instead of out past the edges of the frame. */
-    const HY=268, HX=HY*(VW/VH)*1.62, HZ=Math.min(HX,HY)*1.20;
+    /* THE ROOM IS BUILT FROM THE FRAME, NOT FRAMED AFTER IT IS BUILT.
+
+       These were three numbers chosen by eye and then a camera placed to
+       take them in, and the arithmetic of that placement is why a third of
+       the glass was empty. The width had been pushed out 1.62x, so the
+       width decided the standoff, and at that standoff the height filled
+       only 59% of the pane. Measured across five questions, every word sat
+       between 18% and 82% of the glass: no crop at the top or the bottom at
+       all, which is the whole difference between looking into a space and
+       looking at an object in a box.
+
+       So work out what half the glass is worth in world units at the
+       standoff, and make the room a fixed amount bigger than that on both
+       axes. OVER is that overrun and it is the only number here with an
+       opinion in it. The standoff itself is unchanged, written as what the
+       old expression came to, because apparent size is REF over distance
+       and moving the camera would resize every word in the step. */
+    const TA=TANH(), AR=VW/VH;
+    const CAM3=268*1.20+268*1.134/TA;
+    const vH=CAM3*TA;              /* half the pane, in world units, out there */
+    const OVER=1.38;
+    const HY=vH*OVER, HX=vH*AR*OVER, HZ=vH*1.05;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
     /* where every word is standing as this step begins, which is its seat in
@@ -2990,7 +3058,27 @@ async function sequence(){
        to. Still not all the way, because landing every focus word dead
        centre would make the beats identical to each other. */
     const PAN=.85;
-    const SHA=BEATS.map(i=>HSN[qIdx[i]].clone().multiplyScalar(PAN));
+    /* FORWARD IN FULL, SIDEWAYS ONLY A LITTLE.
+
+       The beat's word was slid to the middle of the volume on all three
+       axes, which was invisible while the room was about the size of the
+       pane: moving the word to the centre moved the room by less than the
+       room had to spare. Now that the room overruns the frame, the same
+       slide drags the whole cloud off to one side and opens a bare wedge
+       where it used to be, which is what the step is least able to afford.
+
+       The depth part of it is the part that was doing the work anyway. It
+       brings the word out of the haze and into the band the camera is
+       focused on, and that is what "to the front" means here. The sideways
+       part was only centring something the colour and the label already
+       identify, so it keeps a fifth of its travel: enough that the word
+       drifts towards the middle as its beat arrives, not enough to empty
+       half the glass. */
+    const SHA=BEATS.map(i=>{
+      const v=HSN[qIdx[i]].clone().multiplyScalar(PAN);
+      v.x*=.22; v.y*=.22;
+      return v;
+    });
     for(let i=1;i<AIM.length;i++){
       let d=AIM[i][0]-AIM[i-1][0];
       while(d>Math.PI) d-=6.2831853;
@@ -3531,8 +3619,8 @@ async function sequence(){
        far it has turned, so there is no orbit to leave room for and no bob to
        clear, and the old distance was holding a third of the tray empty on
        either side. */
-    /* under 1: the volume overruns the glass instead of being framed by it */
-    const camH=fitCam(HX,HY,.70,HZ), cam0=[CAMR,CAMA,CAMB,CAMY];
+    /* the standoff the room above was built around */
+    const camH=CAM3, cam0=[CAMR,CAMA,CAMB,CAMY], orb0=[ORBA,ORBP];
     await clock(1600,(_,el)=>{
       /* the fold and the first turn are one move: the words leave their
          seats, the volume forms around them and it is already turning to
@@ -3542,6 +3630,11 @@ async function sequence(){
       SH.copy(SHA[0]).multiplyScalar(t);
       CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
       CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
+      /* step two leaves the camera round the side and up; bring it square
+         on before this step starts turning the volume itself, since
+         everything below solves for a camera on the z axis */
+      ORBA=orb0[0]*(1-t); ORBP=orb0[1]*(1-t);
+      if(t>=1) AUTO=false;
       place(curA,curB,io(seg(el,0,1250)));
       /* THE WEB STAYS UP from here to the end of the step. It is what makes
          the volume a volume: without it the words are a scatter of type at
@@ -4011,11 +4104,11 @@ window.ablate=w=>{
 };
 window.ablatedBy=()=>OFF;
 window.orbit=(dx,dy)=>{
-  ORBED=true;
+  ORBED=true; AUTO=false;
   ORBA-=dx*ORBYAW;
   ORBP=cl2(ORBP+dy*ORBPIT,-ORBPMAX,ORBPMAX);
 };
-window.orbitHome=()=>{ ORBA=0; ORBP=0; ORBED=false; };
+window.orbitHome=()=>{ ORBA=0; ORBP=0; ORBED=false; AUTO=false; };
 const cl2=(v,a,b)=>v<a?a:(v>b?b:v);
 /* whether forward and back have been used, which is how the page knows to
    stop once more before the doors close: by then the engine's sequence is
@@ -4989,7 +5082,12 @@ function bleed(){
      question is gone before a word is written. */
   const st = $("stage");
   r.setProperty("--trayh", Math.round(Math.min(
-    inner.clientWidth * (tall ? 1.3 : .60), glassRoom(null))) + "px");
+    /* .60 to .50: measured on five questions, the words of every step sat
+       between 18% and 82% of the glass, so a fifth of the pane above the
+       field and a fifth below were empty and the doors were travelling that
+       far for nothing. The tray was sized when the volume was framed inside
+       it rather than cropped by it. */
+    inner.clientWidth * (tall ? 1.3 : .50), glassRoom(null))) + "px");
   /* and a height taken DURING a run is an inline style, which outlives the
      variable: resized mid-sequence, the old height would simply stay */
   if(st && st.style.height && parseFloat(st.style.height) > glassRoom(st))

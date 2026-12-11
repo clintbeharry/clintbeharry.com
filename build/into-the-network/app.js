@@ -844,7 +844,12 @@ function bleed(){
      question is gone before a word is written. */
   const st = $("stage");
   r.setProperty("--trayh", Math.round(Math.min(
-    inner.clientWidth * (tall ? 1.3 : .60), glassRoom(null))) + "px");
+    /* .60 to .50: measured on five questions, the words of every step sat
+       between 18% and 82% of the glass, so a fifth of the pane above the
+       field and a fifth below were empty and the doors were travelling that
+       far for nothing. The tray was sized when the volume was framed inside
+       it rather than cropped by it. */
+    inner.clientWidth * (tall ? 1.3 : .50), glassRoom(null))) + "px");
   /* and a height taken DURING a run is an inline style, which outlives the
      variable: resized mid-sequence, the old height would simply stay */
   if(st && st.style.height && parseFloat(st.style.height) > glassRoom(st))
