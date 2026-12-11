@@ -777,7 +777,7 @@ function buildCloud(){
      three is now 1.38x the frame on each axis rather than sitting inside it
      with a margin, so about half of it is outside the glass at any moment
      and the same pool put half as many words on the screen. */
-  const POOL=Math.round(lerp(190,400,DENSE)), KIDS=99;
+  const POOL=Math.round(lerp(150,320,DENSE)), KIDS=99;
   recs=[];
   G.q.forEach((d,i)=>recs.push({w:d.w,role:0,parent:i,xy:null,rel:1,h3:hash3(d.w)}));
   /* A recorded neighbourhood is one word per direction, listed in order
@@ -1536,9 +1536,30 @@ async function sequence(){
     const sm=s*s*(3-2*s), sm5=k=>k*k*k*(k*(k*6-15)+10);
     const bump=Math.pow(Math.sin(Math.PI*Math.pow(s,.62)),3);
     AUTO=true;
-    ORBA=.62*sm-.30*bump;           /* 0 -> -10deg -> +35deg, one traverse */
-    ORBP=.22*sm5(Math.pow(s,.78));  /* climbing the whole way */
-    CAMR=CAM2*(1-.11*sm5(s));       /* and closing, which makes it a spiral */
+    /* and it has to end somewhere the sentence can still be read.
+
+       At 35 degrees the far end of the question was off the side of the
+       glass. The move was right and the amount of it was not: a camera that
+       ends where the thing it is looking at has left the frame has stopped
+       being a camera move and become a reason to re-read the step. Halved,
+       to a little over 18 degrees, with the climb and the close cut to
+       match, so the whole path stays inside the pane and the sentence is
+       legible at every point on it.
+
+       The pan is what makes that possible rather than just smaller. Turning
+       about the middle swings the far end of a wide sentence out of frame
+       long before the near end moves much, so the camera tracks sideways as
+       it turns, the way a camera on a dolly does, and keeps the middle of
+       the sentence in the middle of the pane. Without it the only honest
+       choice is a move too small to be worth making. */
+    const AZ=.33;
+    ORBA=AZ*sm-.14*bump;            /* 0 -> -5deg -> +19deg, one traverse */
+    ORBP=.105*sm5(Math.pow(s,.78)); /* climbing the whole way */
+    CAMR=CAM2*(1-.055*sm5(s));      /* and closing, which makes it a spiral */
+    /* track with the turn: the sentence lies along x, so swinging by ORBA
+       walks its far end across the frame by about r*sin(ORBA) and this
+       walks the aim back the other way by most of that */
+    LOOK.set(-Math.sin(ORBA)*CAMR*.52, 0, 0);
     CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
@@ -1788,7 +1809,15 @@ async function sequence(){
     const TA=TANH(), AR=VW/VH;
     const CAM3=268*1.20+268*1.134/TA;
     const vH=CAM3*TA;              /* half the pane, in world units, out there */
-    const OVER=1.38;
+    /* 1.38 to 1.16. Going from a room framed inside the glass to one that
+       overruns it was right; 1.38 overshot. At that size half the volume
+       was outside the pane at any moment, which reads as vast for about a
+       second and then as thin: the words left on screen are too far apart
+       to be a field, some of the question's own words were never in frame
+       at all, and a beat that cannot show you its word has nothing to say.
+       1.16 still crops on every edge, which is the thing that was missing,
+       and keeps the sentence in the room. */
+    const OVER=1.16;
     const HY=vH*OVER, HX=vH*AR*OVER, HZ=vH*1.05;
     const SH=V3(0,0,0), SHt=V3(0,0,0), SH0=V3(0,0,0), SP={k:1};
     let OUT=null;
@@ -1859,7 +1888,13 @@ async function sequence(){
        half the glass. */
     const SHA=BEATS.map(i=>{
       const v=HSN[qIdx[i]].clone().multiplyScalar(PAN);
-      v.x*=.22; v.y*=.22;
+      /* .22 to .62. The sideways part was cut right back when the room was
+         1.38x the frame, because at that size centring a word on the rim
+         dragged the whole cloud off and opened a bare wedge. At 1.16 there
+         is no wedge to open and the beat needs it: the word a beat is about
+         has to be somewhere a reader can look at it, and most of the way to
+         the middle is where that is. */
+      v.x*=.62; v.y*=.62;
       return v;
     });
     for(let i=1;i<AIM.length;i++){
@@ -2486,12 +2521,35 @@ async function sequence(){
         });
         if(me!==run) throw ABORT;
       }
-      hud(P.pull
-        ? "“"+QW[P.pull.i]+"” is what suggests “"+P.pull.via
-          +"” for “"+P.w+"” here"
-        : (P.adds.length
-            ? "“"+P.w+"”, and what this sentence puts beside it"
-            : "“"+P.w+"”, and the neighbourhood it arrived with"));
+      /* SAY WHAT THE LINES ARE, NOT JUST WHAT ONE OF THEM MEANS.
+
+         A beat drew four to eight lines into the word and captioned at most
+         one of them, which made the drawn ones look decorative and the
+         captioned one look arbitrary. They are two different measurements
+         and the step never said so.
+
+         The lines are a ranking: of the whole candidate pool, these are the
+         words standing highest above this one at the top of the stack that
+         its own embedding neighbourhood did not already contain. That is
+         the sentence's doing, and it is a correlation, true of this run.
+
+         The caption is an ablation, which is a stronger and much more
+         expensive claim: that word was replaced with neutral tokens of the
+         same length, the sentence was run again, and this is the company
+         that fell furthest. Only a pair that survives that gets a sentence
+         printed on it, and only when the word doing the pushing carries
+         meaning rather than grammar. So most lines have no caption, and the
+         reason is worth a clause rather than a silence. */
+      const N=P.adds.length;
+      hud(N
+        ? (P.pull
+            ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
+              +" the sentence put in reach. Take “"+QW[P.pull.i]
+              +"” out of the question and “"+P.pull.via+"” goes with it"
+            : "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
+              +" the sentence put in reach, none of them traceable to one "
+              +"other word")
+        : "“"+P.w+"”, and the neighbourhood it arrived with");
       await clock(WORK,(_,el)=>{
         const lit=io(cl(el/420)), arrive=io(cl((el-280)/1050));
         P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));

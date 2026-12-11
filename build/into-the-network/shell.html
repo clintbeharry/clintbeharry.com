@@ -691,8 +691,21 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    slack in it meant every field landed squarely on the next line. Paid once,
    in the settled layout, rather than by moving the paragraph when the
    pointer arrives. */
+/* AND top STAYS IN THE LIST.
+
+   This rule and .reply.inglass have the same specificity and this one comes
+   later, so every transition the inglass rule declared was dropped the
+   instant the paragraph was marked done -- which is exactly when the close
+   needs them. The computed transition-property read "line-height,
+   margin-top" at the moment the glass starts shutting, so the final seat of
+   the sentence, nineteen pixels down in the measured case, was taken in one
+   frame while everything around it was easing. That snap is the jerk: the
+   text contracts upward over half a second and then drops into place in
+   16ms. */
 .reply.done{--band:1.78em;
-  transition:line-height .55s cubic-bezier(.3,0,.2,1),margin-top .55s cubic-bezier(.3,0,.2,1)}
+  transition:line-height .55s cubic-bezier(.3,0,.2,1),
+             margin-top .55s cubic-bezier(.3,0,.2,1),
+             top .44s cubic-bezier(.4,0,.2,1)}
 /* Exploring does NOT reopen the band, and does not give the words back their
    padding either. Both of those relaid the paragraph out under the pointer:
    the line you were reading dropped 60px, the word you were aiming at slid
@@ -824,86 +837,33 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    model reached a long way for; under the text it marks where the sentence
    stopped being the model's and started being yours, and its length says how
    much of the answer that is. Nesting is a second rule under the first. */
-/* ONE LINE UNDER THE WHOLE BRANCH, not one per word.
+/* WHICH STRETCH STOPPED BEING THE MODEL'S, SAID BEHIND THE WORDS.
 
-   It was a rule drawn on each token, bled three hundredths of a character
-   past both edges so that it would meet the next one across the space
-   between them. Which it did, and then some: every join carried two rules at
-   fifty-five percent on top of each other, so the line pulsed darker at
-   every gap and read as something frayed rather than as one mark. The spaces
-   between the words are text nodes, not tokens, so there was no way to cover
-   them exactly either.
+   This was an underline, and an underline cannot be drawn here. It took
+   two kinds of box to make one line: the wrapper drew it under the spaces
+   between tokens, each word drew it under itself, and at rest they abutted
+   exactly. Under the magnifier they cannot. The hovered token is scaled
+   about its own centre, which lifts its baseline off the line everything
+   else sits on and widens it past its own box, so its mark ends up at a
+   different height AND lapped over the one beside it. Two lines at two
+   heights with their ends crossing is what reads as a smear of solid
+   orange in the gaps.
 
-   A text decoration is the thing that is actually wanted. The browser draws
-   it as one continuous line under a run of inline content, spaces included,
-   breaks it correctly where the run wraps across lines, and cannot overlap
-   itself because there is only ever one of it. */
-/* ON THE WORDS AS WELL AS BETWEEN THEM.
+   Every attempt at this was a fix to one of the two boxes, which is why
+   none of them held. Hiding the line under the magnifier only moved the
+   fault into the fade: hovering ANY word in the paragraph, including words
+   before the fork that have nothing to do with the branch, made the whole
+   mark blink out and back.
 
-   A text decoration is drawn by the browser through a run of inline
-   content, which is why it was the right answer for this: continuous under
-   the words and the spaces, broken correctly where the sentence wraps, and
-   incapable of overlapping itself. But it does not paint into an atomic
-   inline-level box, and every token here is an inline-block because it has
-   a field hanging under it. So the only things that got underlined were the
-   text nodes BETWEEN the tokens: the spaces, and nothing else. A row of
-   little dashes with the words sitting in the gaps.
-
-   Declared on the WORDS, not the tokens. Going one level down was not
-   enough: the token is an inline-block because of the field, and the word
-   inside it is an inline-block of its own, so a decoration on the token
-   had no in-flow text to paint on and the spaces were still the only thing
-   underlined. The word is where the glyphs actually are. The spaces take
-   it from the wrapper, each word draws its own, and because neither bleeds
-   past its own box they meet exactly rather than doubling where they
-   join. */
-.reply.done .mine,.reply.done .mine .tok{text-decoration:underline;
-  text-decoration-color:var(--clay);text-decoration-thickness:1px;
-  text-underline-offset:3px;transition:text-decoration-color .2s ease}
-/* AND IT STANDS ASIDE WHILE A WORD IS BEING READ.
-
-   The line is drawn by two kinds of box: the wrapper draws it under the
-   spaces between tokens, each token draws it under itself. At rest they
-   abut exactly and it is one line. Under the magnifier they cannot: the
-   hovered token is scaled about its own centre, which lifts its baseline
-   off the line everything else sits on and widens it past its own box, so
-   its underline ends up at a different height AND lapped over the one
-   beside it. Two lines at two heights with their ends crossing, which is
-   what makes it look like a smear of translucent orange rather than a
-   mark.
-
-   Nothing drawn per box can survive that, because the boxes are being
-   scaled independently and that is the whole point of the magnifier.
-   Matching their baselines would still leave the horizontal lap; stopping
-   the scaling would cost the branch its magnifier.
-
-   So the underline is not drawn while the magnifier is up. It says which
-   part of the sentence stopped being the model's, which is a thing to know
-   about the sentence as a whole; reading one word closely is a different
-   question and the answer to it is already on screen. It fades rather than
-   cuts, and it is back the moment the pointer leaves. */
-.reply.done.inspect .mine,.reply.done.inspect .mine .tok{
-  text-decoration-color:transparent}
-/* AND THE WORD GOES BACK TO BEING INLINE while it is in a branch, which is
-   what lets the token's own decoration reach it.
-
-   Underlining the word instead of the token worked until a word was
-   hovered. Hovering opens room around the words either side -- that is the
-   field asking for space -- and the room is PADDING ON THE TOKEN, inside
-   the token's box and outside the word's. The word's underline covers the
-   word, the wrapper's covers the spaces between tokens, and the padding
-   between the two was covered by neither, so the line broke into pieces
-   wherever the sentence was being read closely, which is the only time
-   anybody was looking at it.
-
-   The token can paint across its own padding. It could not paint across
-   the word, because the word is an inline-block and a decoration does not
-   enter one. It does not need to be: its display was never doing anything
-   here that inline does not do. */
-.reply.done .mine .word{display:inline}
-/* and not on the field hanging under each word, which is inside the token
-   and has nothing to do with the branch */
-.reply.done .mine .fan,.reply.done .mine .fan i{text-decoration:none}
+   A background is one box. It sits behind the glyphs instead of along
+   their baseline, so nothing the magnifier does to a token can reach it;
+   it needs no agreement between two kinds of box to look continuous; and
+   it breaks correctly across a wrapped line by itself. It also says a
+   slightly better thing than a rule under some words: that a stretch of
+   this sentence is held differently from the rest of it. */
+.reply.done .mine{background:var(--clay-wash);border-radius:2px;
+  box-decoration-break:clone;-webkit-box-decoration-break:clone;
+  transition:background-color .2s ease}
 /* THE WAY BACK, where it can be seen.
 
    Going back was already possible -- the model's own word is still a row in
@@ -1035,7 +995,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* and the row they sit in is the row the steering sat in: the same one pixel
    between them, and the same six pixels of overhang pulled back so the glyph
    inside the round target starts where the sentence above it starts */
-.acts{display:flex;align-items:center;gap:1px;margin:42px 0 0 -6px}
+/* the transport's own metrics, since it is standing where the transport
+   stood: same gap, same offset, and no 42px block of air under a sentence
+   that has just settled */
+.acts{display:flex;align-items:center;gap:1px;margin:0 0 14px -6px}
 
 /* the one thing the page does ask, before spending someone's bandwidth */
 .gate{border:1px solid var(--panel-line);border-radius:12px;padding:14px 16px;

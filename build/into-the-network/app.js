@@ -2186,36 +2186,24 @@ function inspector(p){
     toks.forEach(t => t.classList.remove("doomed"));
     if(ghost){ ghost.remove(); ghost = null; }
   };
-  const showGhost = (k, row) => {
+  /* AND IT DOES NOT SHOW YOU WHERE THAT BRANCH GOES.
+
+     It used to lay the other sentence out underneath the panel, which was
+     a nice thing to be able to see and the wrong thing to show here. The
+     whole point of taking a branch is watching the prediction happen: the
+     word lands, the next one is chosen from what that word made likely,
+     and the sentence arrives a word at a time with the reasons visible. A
+     reader who has already read the finished sentence in a grey paragraph
+     below the menu is not watching that, they are waiting for it to catch
+     up with something they know.
+
+     What stays is the dimming of everything after the hovered word, which
+     is not a spoiler: it says this much of the sentence is about to be
+     rewritten, without saying what into. */
+  const markDoomed = k => {
     clearGhost();
     p.classList.add("ghosting");
     toks.forEach((t, i) => { if(i >= k) t.classList.add("doomed"); });
-    ghost = el("p", "ghost");
-    /* enough of the run-up to hear the sentence turn, not the whole thing
-       again: the paragraph it belongs to is directly above it */
-    const lead = toks.slice(Math.max(0, k - 5), k)
-      .map(t => t.querySelector(".word").textContent)
-      .join(" ").replace(/ ([,.;:!?)\]'’])/g, "$1");
-    const was = el("span", "was");
-    was.textContent = (k > 5 ? "… " : "") + lead;
-    if(k) ghost.appendChild(was);
-    row.reply.forEach((w, i) => {
-      const sp = el("span", i === 0 ? "turn" : "");
-      sp.textContent = ((i || k) && !/^[,.;:!?)\]'’]/.test(w.tok) ? " " : "") + w.tok;
-      ghost.appendChild(sp);
-    });
-    p.appendChild(ghost);
-    /* clear of the panel, which is hanging over the paragraph at this moment
-       and would otherwise be sitting on top of the thing it opened */
-    requestAnimationFrame(() => {
-      if(!ghost) return;
-      const fan = toks[k] && toks[k].querySelector(".fan");
-      const pr = p.getBoundingClientRect();
-      const fr = fan && fan.getBoundingClientRect();
-      const drop = fr && fr.height ? Math.max(10, fr.bottom - pr.bottom + 14) : 10;
-      ghost.style.marginTop = drop.toFixed(0) + "px";
-      ghost.classList.add("in");
-    });
   };
 
   /* Which branch a row is, if there is one. A row is takeable when the file
@@ -2254,7 +2242,7 @@ function inspector(p){
     const row = e.target.closest(".fan i");
     if(!row || at < 0) return;
     const k = at, br = branchAt(k, row);
-    if(br) showGhost(k, br);
+    if(br) markDoomed(k);
     else clearGhost();
   });
   p.addEventListener("pointerout", e => {
@@ -2524,7 +2512,46 @@ function actions(t){
      over: asking makes another turn, and a thread that grew a copy of itself
      every time somebody pressed Replay was never what the button said. */
   a.querySelector('[data-a="replay"]').onclick = () => { rerun(0, t); };
-  t.appendChild(a);
+  /* ABOVE THE ANSWER, IN THE ROW THE TRANSPORT HAD.
+
+     They went underneath, the way a chat puts copy and retry there, and
+     that was the wrong read twice over. These are not things to do about an
+     answer, they are the last two moves of the steering that was running a
+     second earlier, and the steering was above. Arriving below meant the
+     eye had to find them somewhere new, and it meant a block of controls
+     appearing at the bottom of a sentence that had just finished settling
+     into place.
+
+     Put where the transport was, the change reads as what it is: five
+     controls becoming two, in the same row, at the same size. Nothing is
+     added under the sentence, so nothing below the sentence moves. */
+  const rep = t.querySelector(".reply");
+  if(!rep){ t.appendChild(a); return; }
+  t.insertBefore(a, rep);
+  /* AND THE SENTENCE STILL DOES NOT MOVE.
+
+     The answer is carrying a margin above it, put there when it came out of
+     the glass so that it would land on the exact pixel it was standing on
+     when the doors met. Inserting anything before it adds to that margin
+     and pushes it down, and simply dropping the margin would drop the
+     sentence by the height of the room the glass used to take.
+
+     So the margin is divided rather than added to: the controls take all of
+     it but the last few pixels, which the sentence keeps as the air between
+     the two. The total above the answer is unchanged to the pixel, the
+     answer stays where it was, and the controls end up where the eye is
+     already looking instead of stranded under the question. */
+  const g = parseFloat(rep.style.marginTop) || 0;
+  const ah = a.offsetHeight || 22, keep = 12;
+  if(g > ah + keep){
+    const tr0 = rep.style.transition;
+    rep.style.transition = "none";
+    a.style.marginTop = (g - ah - keep) + "px";
+    rep.style.marginTop = keep + "px";
+    void rep.offsetHeight;
+    rep.style.transition = tr0;
+    rep.__gap = keep;
+  }
 }
 
 /* ---- composer ----
