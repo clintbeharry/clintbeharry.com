@@ -23,6 +23,16 @@
   --panel-lift:0 14px 34px #000000a8, 0 2px 6px #00000080;
   --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
   --rule:#ffffff0a; --rule-2:#ffffff14;
+  /* ONE CLOCK FOR THE CLOSE.
+
+     Three things move while the glass shuts: the paragraph contracts out of
+     its wide-set shape, it slides to its final seat, and the pane shrinks
+     around it. They were on .55s cubic-bezier(.3,0,.2,1), .44s
+     cubic-bezier(.4,0,.2,1) and .44s cubic-bezier(.4,0,.2,1) -- two
+     durations and two curves for one movement, which is exactly the bump:
+     at any instant the text is a different fraction of the way through its
+     move than the ground under it. Same number, same curve, declared once. */
+  --close:.52s cubic-bezier(.4,0,.2,1);
   --clay:#d97757; --clay-hot:#c6613f;
   /* the transport's three weights of clay: a resting glyph, the ghost it
      sits on when pointed at, and the hairline a labelled control wears */
@@ -304,7 +314,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   margin-left:calc(50% - var(--bleed,100%)/2);
   height:var(--trayh,54vw);
   border-radius:0;
-  transition:height .44s cubic-bezier(.4,0,.2,1)}
+  transition:height var(--close)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
 /* ONLY THE TEXT LAYER RIDES ABOVE THE LID. NOT BOTH CANVASES.
 
@@ -665,7 +675,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   /* the same easing and the same half second the panel takes, because when
      the glass has no more room to give the text slides instead, and the two
      have to read as one movement */
-  transition:top .44s cubic-bezier(.4,0,.2,1)}
+  transition:top var(--close)}
 .reply{position:relative;  /* the other sentence hangs off it */
   --row:10px;             /* spacing once the field has settled */
   --gap:4px;              /* and how far under the word it settles */
@@ -703,9 +713,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    text contracts upward over half a second and then drops into place in
    16ms. */
 .reply.done{--band:1.78em;
-  transition:line-height .55s cubic-bezier(.3,0,.2,1),
-             margin-top .55s cubic-bezier(.3,0,.2,1),
-             top .44s cubic-bezier(.4,0,.2,1)}
+  transition:line-height var(--close),margin-top var(--close),top var(--close)}
 /* Exploring does NOT reopen the band, and does not give the words back their
    padding either. Both of those relaid the paragraph out under the pointer:
    the line you were reading dropped 60px, the word you were aiming at slid
@@ -837,33 +845,21 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    model reached a long way for; under the text it marks where the sentence
    stopped being the model's and started being yours, and its length says how
    much of the answer that is. Nesting is a second rule under the first. */
-/* WHICH STRETCH STOPPED BEING THE MODEL'S, SAID BEHIND THE WORDS.
+/* WHERE THE SENTENCE TURNED, IN THE COLOUR IT WAS TURNED IN.
 
-   This was an underline, and an underline cannot be drawn here. It took
-   two kinds of box to make one line: the wrapper drew it under the spaces
-   between tokens, each word drew it under itself, and at rest they abutted
-   exactly. Under the magnifier they cannot. The hovered token is scaled
-   about its own centre, which lifts its baseline off the line everything
-   else sits on and widens it past its own box, so its mark ends up at a
-   different height AND lapped over the one beside it. Two lines at two
-   heights with their ends crossing is what reads as a smear of solid
-   orange in the gaps.
+   The same dot the field draws beside every row it offers, standing in the
+   line at the fork. Four pixels, its own element, scaled by nothing: the
+   magnifier works on tokens and this is not one, so there is no decoration
+   to come apart when a word beside it grows. A rule and then a wash were
+   both tried over the run of changed words and both broke there.
 
-   Every attempt at this was a fix to one of the two boxes, which is why
-   none of them held. Hiding the line under the magnifier only moved the
-   fault into the fade: hovering ANY word in the paragraph, including words
-   before the fork that have nothing to do with the branch, made the whole
-   mark blink out and back.
-
-   A background is one box. It sits behind the glyphs instead of along
-   their baseline, so nothing the magnifier does to a token can reach it;
-   it needs no agreement between two kinds of box to look continuous; and
-   it breaks correctly across a wrapped line by itself. It also says a
-   slightly better thing than a rule under some words: that a stretch of
-   this sentence is held differently from the rest of it. */
-.reply.done .mine{background:var(--clay-wash);border-radius:2px;
-  box-decoration-break:clone;-webkit-box-decoration-break:clone;
-  transition:background-color .2s ease}
+   Nudged up off the baseline because it is punctuation about the sentence
+   rather than part of it, and given a little air on its right so it reads
+   as standing before the word rather than attached to it. */
+.reply .pip{display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:currentColor;flex:0 0 auto;
+  vertical-align:.32em;margin:0 .34em 0 0;opacity:.92;
+  box-shadow:0 0 6px currentColor}
 /* THE WAY BACK, where it can be seen.
 
    Going back was already possible -- the model's own word is still a row in

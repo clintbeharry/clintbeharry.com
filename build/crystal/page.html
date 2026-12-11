@@ -264,6 +264,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     t.n = AB.subVectors(B, A).cross(AC.subVectors(C, A)).normalize().clone();
     t.c = new THREE.Vector3((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3,
                             (A.z + B.z + C.z) / 3);
+    t.p = [A, B, C];              /* shaded corner by corner, see below */
   });
   tg.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3));
   tg.setAttribute("color", new THREE.Float32BufferAttribute(tc, 3));
@@ -280,9 +281,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
   /* one light, above and a little to the side, fixed to the world so the
      solid turns under it rather than carrying it around */
+  /* the key light, re-aimed every frame so a facet passes through its
+     specular even when the camera is standing still */
   const LIGHT = new THREE.Vector3(.36, .86, .38).normalize();
   const EMPTY = new Set();
   let mode = 0, spin = true, yaw = .3, pit = .12, focus = 0, fT = 0;
+  /* and it starts on one of them as well */
+  for(let i = 0; i < Q.length; i++)
+    if((REGION.get(i) || EMPTY).size >= 6){ focus = i; break; }
   const btns = {m0: 0, m1: 1, m2: 2, m3: 3};
   Object.keys(btns).forEach(id => {
     document.getElementById(id).onclick = () => {
@@ -329,12 +335,28 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     cam.lookAt(0, 0, 0);
 
     fT += dt;
-    if(fT > 2.6){ fT = 0; focus = (focus + 1) % Q.length;
+    /* and it only stops on words that have a region to light. A question
+       word is a corner of a closed triangle only when two of the things it
+       attends to also attend to each other, so some of them carry six
+       facets and some carry none, and a beat that lands on one of the
+       latter shows a dark solid for two and a half seconds and says
+       nothing. Those are stepped over. */
+    if(fT > 2.6){ fT = 0;
+      for(let n = 0; n < Q.length; n++){
+        focus = (focus + 1) % Q.length;
+        if((REGION.get(focus) || EMPTY).size >= 6) break;
+      }
       if(mode === 3) tris.forEach((t, i) => {
         if(t.v.some(v => v === focus)) grown.add(i); }); }
 
     const col = tg.getAttribute("color");
     const V = new THREE.Vector3(), H = new THREE.Vector3();
+    /* both lights move, and both are worked out once a frame rather than
+       once a corner: the orbiting key light, and the position of the band
+       that sweeps the solid */
+    const clock = now * .001;
+    LIGHT.set(Math.cos(clock * .55) * .62, .78, Math.sin(clock * .55) * .62).normalize();
+    const sweep = ((clock * .33) % 2 - 1) * 1500;
     tris.forEach((t, i) => {
       let a = 0;
       if(mode === 1) a = .13 + t.s * .58;
@@ -343,30 +365,49 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
          who has to hunt for it has not been told anything. The strengths
          behind these are small numbers, so the base carries it and the
          strength modulates. */
-      else if(mode === 2) a = (REGION.get(focus) || EMPTY).has(i) ? (.62 + t.s * 1.1) : 0;
+      else if(mode === 2) a = (REGION.get(focus) || EMPTY).has(i) ? (.78 + t.s * 1.2) : 0;
       else if(mode === 3) a = grown.has(i) ? (.08 + t.s * .40) : 0;
       if(a <= 0){ for(let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, 0, 0, 0); return; }
-      /* GLASS: dim face on, bright at a glancing angle, with one hard
-         highlight where the facet happens to be aimed between you and the
-         light. The rim term is what carries it -- it is the reason a sheet
-         of glass is visible at all -- and the specular is what makes the
-         turn feel like a turn, because it sweeps across the solid as facets
-         pass through the angle that catches it. */
-      V.subVectors(cam.position, t.c).normalize();
-      const face = Math.abs(t.n.dot(V));
-      const rim = Math.pow(1 - face, 2.6);
-      H.copy(LIGHT).add(V).normalize();
-      const spec = Math.pow(Math.max(0, Math.abs(t.n.dot(H))), 17);
-      /* .88 rather than .42 for the face-on term. A pane of real glass seen
-         square on is nearly invisible, which is true and useless here: most
-         facets face you most of the time, so a physically tidy rim-only
-         model made the lit region almost unreadable. The rim brightens, it
-         does not gate. */
-      const body = a * (.88 + .95 * rim);
-      const hot = spec * a * 3.1;
-      const r = body * .86 + hot, g = body * .47 + hot * .88,
-            b = body * .34 + hot * .80;
-      for(let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, r, g, b);
+      /* GLASS, SHADED AT THE CORNERS RATHER THAN AT THE FACET.
+
+         One colour per triangle is why this read as flat. A facet got a
+         single number for how it was catching the light and painted its
+         whole area with it, so a shard either glinted or did not, in one
+         step, with nothing across it. Real glass does the opposite: the
+         interesting part is the gradient, the way one corner of a pane is
+         bright while the far corner of the same pane is almost black,
+         because the angle you are seeing it at changes across it.
+
+         So the three corners are shaded separately and the card interpolates
+         between them. The facet normal is shared, but the direction from the
+         eye is not: each corner has its own, and on a shard spanning a few
+         hundred units of a scene this size the three can differ by enough
+         to run a highlight off one edge of it. That one change is most of
+         the difference.
+
+         Two lights, both moving. One travels in a slow circle so a facet
+         passes through its specular whether or not the camera is turning,
+         which is the glimmer that was missing when the view was still; the
+         other is the sweep -- a soft band in world space running along one
+         axis, the same idea as the sheen that crosses the big pane when the
+         doors move, so something is always travelling over the solid. */
+      for(let k = 0; k < 3; k++){
+        const vi = i * 3 + k, P = t.p[k];
+        V.subVectors(cam.position, P).normalize();
+        const face = Math.abs(t.n.dot(V));
+        const rim = Math.pow(1 - face, 2.2);
+        H.copy(LIGHT).add(V).normalize();
+        const spec = Math.pow(Math.max(0, Math.abs(t.n.dot(H))), 11);
+        /* the travelling band, soft-edged, and only where the facet is
+           turned enough towards the eye to be carrying a reflection at all */
+        const dz = (P.x + P.z * .45) - sweep;
+        const band = Math.exp(-(dz * dz) / 190000) * (.35 + rim * .9);
+        const body = a * (.95 + 1.15 * rim);
+        const hot = a * (spec * 3.4 + band * 1.5);
+        const r = body * .86 + hot, g = body * .47 + hot * .90,
+              b = body * .34 + hot * .84;
+        col.setXYZ(vi, r, g, b);
+      }
     });
     col.needsUpdate = true;
     lines.material.opacity = mode === 0 ? .62 : .26;

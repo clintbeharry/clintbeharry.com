@@ -87,6 +87,9 @@ let CAMR=565, CAMY=0, CAMA=0, CAMB=0, LOOK=new THREE.Vector3(0,0,0);
    on the next run; kept across a pause, since a view somebody chose is not
    something to undo for them. */
 let ORBA=0, ORBP=0, ORBED=false;
+/* the words a step insists on keeping inside the glass, and how much of it
+   they may fill. Empty for every step that does not ask. */
+let FITW=null, FITM=.86, FITR=1;
 /* CAMA and CAMB are AMPLITUDES, not angles: frame() multiplies each by a
    free-running sine, so setting them animates the size of a sway, never a
    direction. A step that wanted to travel from one viewpoint to another got
@@ -584,6 +587,56 @@ function frame(now){
                    CAMY+(free?Math.sin(now*.00011)*CAMB:0)+Math.sin(ph)*CAMR,
                    Math.cos(a)*CAMR*cp);
   cam.lookAt(LOOK);
+  /* AND THE CAMERA IS SOLVED AGAINST THE WORDS, NOT AIMED AND HOPED FOR.
+
+     Twice now a step has turned the view and pushed the far end of the
+     question off the side of the glass, and twice the answer was a factor
+     picked to pull the aim back: 0.52 of r*sin(a), which is the right shape
+     and the wrong number, because the sentence is not a point. Swinging the
+     camera round a line of words brings one end of it much closer than the
+     other, and the near end swings across the frame several times faster
+     than the middle does. No single factor describes both ends.
+
+     So nothing is estimated. FITW holds the words that must stay on the
+     glass, they are projected with the camera where it actually is, and the
+     aim and the distance are corrected from the box they land in: shifted
+     by however far off centre that box sits, and pulled back by however much
+     it overflows. One correction a frame, which is a servo rather than a
+     solve, and at these speeds it tracks inside a frame or two and then
+     simply stays on it. The cost is a handful of projections.
+
+     It also fails safe. If the arrangement is already inside the frame the
+     correction is zero and the camera does exactly what the step asked. */
+  if(FITW&&FITW.length){
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,dsum=0;
+    for(let i=0;i<FITW.length;i++){
+      const v=FITW[i].clone().project(cam);
+      if(v.x<x0)x0=v.x; if(v.x>x1)x1=v.x;
+      if(v.y<y0)y0=v.y; if(v.y>y1)y1=v.y;
+      dsum+=cam.position.distanceTo(FITW[i]);
+    }
+    const M=FITM;                      /* how much of the pane they may fill */
+    const cx=(x0+x1)*.5, cy=(y0+y1)*.5;
+    const over=Math.max((x1-x0)/(2*M),(y1-y0)/(2*M),1);
+    if(Math.abs(cx)>.002||Math.abs(cy)>.002){
+      /* the NDC offset, carried back into the world along the camera's own
+         right and up at the mean depth of the words it is about */
+      const d=dsum/FITW.length, t=TANH();
+      const hh=d*t, hw=hh*(VW/VH);
+      const R=new THREE.Vector3(), U=new THREE.Vector3();
+      cam.matrixWorld.extractBasis(R,U,new THREE.Vector3());
+      LOOK.addScaledVector(R,cx*hw*.9);
+      LOOK.addScaledVector(U,cy*hh*.9);
+      cam.lookAt(LOOK);
+    }
+    /* the pull-back is a multiplier the step applies, not a change made to
+       CAMR here: a step that rewrites CAMR every frame from its own easing
+       would throw away a correction written straight into it. Eased in and
+       released slowly so a momentary overflow does not snap the view. */
+    if(over>1.001) FITR=Math.min(FITR*Math.min(over,1.03),1.9);
+    else FITR=Math.max(1,FITR*.994);
+  }
   sync(); renderer.render(scene,cam); labels();
 }
 
@@ -1280,7 +1333,7 @@ async function sequence(){
   KIDUP = cl(band * .86 / (KIDR * .72), 1, 3.0);
   ROWG  = rows > 1 ? band * 2 : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
-  AUTO=false; ORBA=0; ORBP=0;
+  AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -1459,7 +1512,10 @@ async function sequence(){
      the whole picture, which is the second idea on its own: and here is
      where all of them sit in the space. One beat each, in the order the two
      ideas go in. */
-  const APPEAR=(NQ-1)*STEP+620, HOLD=900, SWEEP=900, TINT=620;
+  /* shorter, and with half the camera travel over it, which makes the move
+     itself slower. The step was holding a reader on one arrangement for two
+     and a half seconds to say a thing that is plain within one. */
+  const APPEAR=(NQ-1)*STEP+620, HOLD=760, SWEEP=780, TINT=520;
   /* WHERE EACH WORD SITS ACROSS THE FRAME, 0 at the left edge and 1 at the
      right, so the colour can cross the picture as a wipe rather than come up
      everywhere at once. All at once said the right thing and said it flatly;
@@ -1496,6 +1552,13 @@ async function sequence(){
   });
   if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
+  /* and these are the words the camera is not allowed to lose. frame()
+     projects them every frame and corrects the aim and the distance from
+     where they actually land, which is the only way this has ever held:
+     the sentence is a line, swinging round it brings one end much nearer
+     than the other, and the near end crosses the frame several times
+     faster than the middle. */
+  FITW=words.map(n=>n.h); FITM=.84;
   await clock(HOLD+SWEEP+TINT+180,(_,el)=>{
     /* ONE SWOOP, NOT A SWAY.
 
@@ -1536,30 +1599,14 @@ async function sequence(){
     const sm=s*s*(3-2*s), sm5=k=>k*k*k*(k*(k*6-15)+10);
     const bump=Math.pow(Math.sin(Math.PI*Math.pow(s,.62)),3);
     AUTO=true;
-    /* and it has to end somewhere the sentence can still be read.
-
-       At 35 degrees the far end of the question was off the side of the
-       glass. The move was right and the amount of it was not: a camera that
-       ends where the thing it is looking at has left the frame has stopped
-       being a camera move and become a reason to re-read the step. Halved,
-       to a little over 18 degrees, with the climb and the close cut to
-       match, so the whole path stays inside the pane and the sentence is
-       legible at every point on it.
-
-       The pan is what makes that possible rather than just smaller. Turning
-       about the middle swings the far end of a wide sentence out of frame
-       long before the near end moves much, so the camera tracks sideways as
-       it turns, the way a camera on a dolly does, and keeps the middle of
-       the sentence in the middle of the pane. Without it the only honest
-       choice is a move too small to be worth making. */
-    const AZ=.33;
-    ORBA=AZ*sm-.14*bump;            /* 0 -> -5deg -> +19deg, one traverse */
-    ORBP=.105*sm5(Math.pow(s,.78)); /* climbing the whole way */
-    CAMR=CAM2*(1-.055*sm5(s));      /* and closing, which makes it a spiral */
-    /* track with the turn: the sentence lies along x, so swinging by ORBA
-       walks its far end across the frame by about r*sin(ORBA) and this
-       walks the aim back the other way by most of that */
-    LOOK.set(-Math.sin(ORBA)*CAMR*.52, 0, 0);
+    /* and it has to end somewhere the sentence can still be read. The
+       amount of turn is settled above, in FITW: whatever the swing does,
+       the words of the question stay on the glass because the camera is
+       corrected from where they actually project. */
+    const AZ=.165;
+    ORBA=AZ*sm-.07*bump;            /* 0 -> -2.5deg -> +9.5deg */
+    ORBP=.055*sm5(Math.pow(s,.78)); /* and a little rise */
+    CAMR=CAM2*(1-.028*sm5(s))*FITR;
     CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
@@ -1595,6 +1642,7 @@ async function sequence(){
       });
     });
   });
+  FITW=null; FITR=1;
   if(me!==run) throw ABORT;
   await sleep(900); if(me!==run) throw ABORT;
 
@@ -1724,6 +1772,33 @@ async function sequence(){
       /* and where each word stands in the colour wash, left to right across
          the volume, so the wash has a front rather than being a dimmer */
       HSN.forEach((v,j)=>{ if(nodes[j]) nodes[j].tx=cl(v.x*.5+.5); });
+      /* THE SENTENCE SITS IN THE MIDDLE AND ITS COMPANY MOVES WITH IT.
+
+         The relaxation puts a question word wherever its pulls put it,
+         which is often near the rim, and a step that then turns the volume
+         to look at each of them in turn spends most of its time with the
+         sentence spread across the far edges of the glass and the middle
+         occupied by whatever happened to land there. The words the step is
+         about should be the words you can see.
+
+         Each question word is drawn two thirds of the way in towards the
+         centre, and everything the relaxation put around it is carried the
+         same distance in the same direction. That is a rigid move per
+         neighbourhood, so no word changes its position relative to its own
+         word, the clusters keep their shape and their spacing, and nothing
+         that the layout is claiming is altered: only where each cluster as
+         a whole is parked. What stays out at the rim is the pool that
+         belongs to no word in the sentence, which is what the rim is for.
+         Those are the ones meant to pass in and out of view. */
+      {
+        const own=new Map();            /* node -> the question word it is of */
+        recs.forEach((r,j)=>{ if(r.role===1&&r.parent>=0) own.set(j,r.parent); });
+        const IN=.36;                   /* how far in each cluster is drawn */
+        const sh=qIdx.map(j=>HSN[j].clone().multiplyScalar(-IN));
+        qIdx.forEach((j,i)=>HSN[j].add(sh[i]));
+        own.forEach((par,j)=>{ if(sh[par]) HSN[j].add(sh[par]); });
+        HSN.forEach(v=>v.set(cl(v.x,-1,1), cl(v.y,-1,1), cl(v.z,-1,1)));
+      }
     }
 
     /* ---------- THE SPACE HAS COLOUR IN IT ----------

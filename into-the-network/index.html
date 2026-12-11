@@ -23,6 +23,16 @@
   --panel-lift:0 14px 34px #000000a8, 0 2px 6px #00000080;
   --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
   --rule:#ffffff0a; --rule-2:#ffffff14;
+  /* ONE CLOCK FOR THE CLOSE.
+
+     Three things move while the glass shuts: the paragraph contracts out of
+     its wide-set shape, it slides to its final seat, and the pane shrinks
+     around it. They were on .55s cubic-bezier(.3,0,.2,1), .44s
+     cubic-bezier(.4,0,.2,1) and .44s cubic-bezier(.4,0,.2,1) -- two
+     durations and two curves for one movement, which is exactly the bump:
+     at any instant the text is a different fraction of the way through its
+     move than the ground under it. Same number, same curve, declared once. */
+  --close:.52s cubic-bezier(.4,0,.2,1);
   --clay:#d97757; --clay-hot:#c6613f;
   /* the transport's three weights of clay: a resting glyph, the ghost it
      sits on when pointed at, and the hairline a labelled control wears */
@@ -304,7 +314,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   margin-left:calc(50% - var(--bleed,100%)/2);
   height:var(--trayh,54vw);
   border-radius:0;
-  transition:height .44s cubic-bezier(.4,0,.2,1)}
+  transition:height var(--close)}
 .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:0}
 /* ONLY THE TEXT LAYER RIDES ABOVE THE LID. NOT BOTH CANVASES.
 
@@ -665,7 +675,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   /* the same easing and the same half second the panel takes, because when
      the glass has no more room to give the text slides instead, and the two
      have to read as one movement */
-  transition:top .44s cubic-bezier(.4,0,.2,1)}
+  transition:top var(--close)}
 .reply{position:relative;  /* the other sentence hangs off it */
   --row:10px;             /* spacing once the field has settled */
   --gap:4px;              /* and how far under the word it settles */
@@ -703,9 +713,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    text contracts upward over half a second and then drops into place in
    16ms. */
 .reply.done{--band:1.78em;
-  transition:line-height .55s cubic-bezier(.3,0,.2,1),
-             margin-top .55s cubic-bezier(.3,0,.2,1),
-             top .44s cubic-bezier(.4,0,.2,1)}
+  transition:line-height var(--close),margin-top var(--close),top var(--close)}
 /* Exploring does NOT reopen the band, and does not give the words back their
    padding either. Both of those relaid the paragraph out under the pointer:
    the line you were reading dropped 60px, the word you were aiming at slid
@@ -837,33 +845,21 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    model reached a long way for; under the text it marks where the sentence
    stopped being the model's and started being yours, and its length says how
    much of the answer that is. Nesting is a second rule under the first. */
-/* WHICH STRETCH STOPPED BEING THE MODEL'S, SAID BEHIND THE WORDS.
+/* WHERE THE SENTENCE TURNED, IN THE COLOUR IT WAS TURNED IN.
 
-   This was an underline, and an underline cannot be drawn here. It took
-   two kinds of box to make one line: the wrapper drew it under the spaces
-   between tokens, each word drew it under itself, and at rest they abutted
-   exactly. Under the magnifier they cannot. The hovered token is scaled
-   about its own centre, which lifts its baseline off the line everything
-   else sits on and widens it past its own box, so its mark ends up at a
-   different height AND lapped over the one beside it. Two lines at two
-   heights with their ends crossing is what reads as a smear of solid
-   orange in the gaps.
+   The same dot the field draws beside every row it offers, standing in the
+   line at the fork. Four pixels, its own element, scaled by nothing: the
+   magnifier works on tokens and this is not one, so there is no decoration
+   to come apart when a word beside it grows. A rule and then a wash were
+   both tried over the run of changed words and both broke there.
 
-   Every attempt at this was a fix to one of the two boxes, which is why
-   none of them held. Hiding the line under the magnifier only moved the
-   fault into the fade: hovering ANY word in the paragraph, including words
-   before the fork that have nothing to do with the branch, made the whole
-   mark blink out and back.
-
-   A background is one box. It sits behind the glyphs instead of along
-   their baseline, so nothing the magnifier does to a token can reach it;
-   it needs no agreement between two kinds of box to look continuous; and
-   it breaks correctly across a wrapped line by itself. It also says a
-   slightly better thing than a rule under some words: that a stretch of
-   this sentence is held differently from the rest of it. */
-.reply.done .mine{background:var(--clay-wash);border-radius:2px;
-  box-decoration-break:clone;-webkit-box-decoration-break:clone;
-  transition:background-color .2s ease}
+   Nudged up off the baseline because it is punctuation about the sentence
+   rather than part of it, and given a little air on its right so it reads
+   as standing before the word rather than attached to it. */
+.reply .pip{display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:currentColor;flex:0 0 auto;
+  vertical-align:.32em;margin:0 .34em 0 0;opacity:.92;
+  box-shadow:0 0 6px currentColor}
 /* THE WAY BACK, where it can be seen.
 
    Going back was already possible -- the model's own word is still a row in
@@ -1267,6 +1263,9 @@ let CAMR=565, CAMY=0, CAMA=0, CAMB=0, LOOK=new THREE.Vector3(0,0,0);
    on the next run; kept across a pause, since a view somebody chose is not
    something to undo for them. */
 let ORBA=0, ORBP=0, ORBED=false;
+/* the words a step insists on keeping inside the glass, and how much of it
+   they may fill. Empty for every step that does not ask. */
+let FITW=null, FITM=.86, FITR=1;
 /* CAMA and CAMB are AMPLITUDES, not angles: frame() multiplies each by a
    free-running sine, so setting them animates the size of a sway, never a
    direction. A step that wanted to travel from one viewpoint to another got
@@ -1764,6 +1763,56 @@ function frame(now){
                    CAMY+(free?Math.sin(now*.00011)*CAMB:0)+Math.sin(ph)*CAMR,
                    Math.cos(a)*CAMR*cp);
   cam.lookAt(LOOK);
+  /* AND THE CAMERA IS SOLVED AGAINST THE WORDS, NOT AIMED AND HOPED FOR.
+
+     Twice now a step has turned the view and pushed the far end of the
+     question off the side of the glass, and twice the answer was a factor
+     picked to pull the aim back: 0.52 of r*sin(a), which is the right shape
+     and the wrong number, because the sentence is not a point. Swinging the
+     camera round a line of words brings one end of it much closer than the
+     other, and the near end swings across the frame several times faster
+     than the middle does. No single factor describes both ends.
+
+     So nothing is estimated. FITW holds the words that must stay on the
+     glass, they are projected with the camera where it actually is, and the
+     aim and the distance are corrected from the box they land in: shifted
+     by however far off centre that box sits, and pulled back by however much
+     it overflows. One correction a frame, which is a servo rather than a
+     solve, and at these speeds it tracks inside a frame or two and then
+     simply stays on it. The cost is a handful of projections.
+
+     It also fails safe. If the arrangement is already inside the frame the
+     correction is zero and the camera does exactly what the step asked. */
+  if(FITW&&FITW.length){
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,dsum=0;
+    for(let i=0;i<FITW.length;i++){
+      const v=FITW[i].clone().project(cam);
+      if(v.x<x0)x0=v.x; if(v.x>x1)x1=v.x;
+      if(v.y<y0)y0=v.y; if(v.y>y1)y1=v.y;
+      dsum+=cam.position.distanceTo(FITW[i]);
+    }
+    const M=FITM;                      /* how much of the pane they may fill */
+    const cx=(x0+x1)*.5, cy=(y0+y1)*.5;
+    const over=Math.max((x1-x0)/(2*M),(y1-y0)/(2*M),1);
+    if(Math.abs(cx)>.002||Math.abs(cy)>.002){
+      /* the NDC offset, carried back into the world along the camera's own
+         right and up at the mean depth of the words it is about */
+      const d=dsum/FITW.length, t=TANH();
+      const hh=d*t, hw=hh*(VW/VH);
+      const R=new THREE.Vector3(), U=new THREE.Vector3();
+      cam.matrixWorld.extractBasis(R,U,new THREE.Vector3());
+      LOOK.addScaledVector(R,cx*hw*.9);
+      LOOK.addScaledVector(U,cy*hh*.9);
+      cam.lookAt(LOOK);
+    }
+    /* the pull-back is a multiplier the step applies, not a change made to
+       CAMR here: a step that rewrites CAMR every frame from its own easing
+       would throw away a correction written straight into it. Eased in and
+       released slowly so a momentary overflow does not snap the view. */
+    if(over>1.001) FITR=Math.min(FITR*Math.min(over,1.03),1.9);
+    else FITR=Math.max(1,FITR*.994);
+  }
   sync(); renderer.render(scene,cam); labels();
 }
 
@@ -2460,7 +2509,7 @@ async function sequence(){
   KIDUP = cl(band * .86 / (KIDR * .72), 1, 3.0);
   ROWG  = rows > 1 ? band * 2 : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
-  AUTO=false; ORBA=0; ORBP=0;
+  AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -2639,7 +2688,10 @@ async function sequence(){
      the whole picture, which is the second idea on its own: and here is
      where all of them sit in the space. One beat each, in the order the two
      ideas go in. */
-  const APPEAR=(NQ-1)*STEP+620, HOLD=900, SWEEP=900, TINT=620;
+  /* shorter, and with half the camera travel over it, which makes the move
+     itself slower. The step was holding a reader on one arrangement for two
+     and a half seconds to say a thing that is plain within one. */
+  const APPEAR=(NQ-1)*STEP+620, HOLD=760, SWEEP=780, TINT=520;
   /* WHERE EACH WORD SITS ACROSS THE FRAME, 0 at the left edge and 1 at the
      right, so the colour can cross the picture as a wipe rather than come up
      everywhere at once. All at once said the right thing and said it flatly;
@@ -2676,6 +2728,13 @@ async function sequence(){
   });
   if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
+  /* and these are the words the camera is not allowed to lose. frame()
+     projects them every frame and corrects the aim and the distance from
+     where they actually land, which is the only way this has ever held:
+     the sentence is a line, swinging round it brings one end much nearer
+     than the other, and the near end crosses the frame several times
+     faster than the middle. */
+  FITW=words.map(n=>n.h); FITM=.84;
   await clock(HOLD+SWEEP+TINT+180,(_,el)=>{
     /* ONE SWOOP, NOT A SWAY.
 
@@ -2716,30 +2775,14 @@ async function sequence(){
     const sm=s*s*(3-2*s), sm5=k=>k*k*k*(k*(k*6-15)+10);
     const bump=Math.pow(Math.sin(Math.PI*Math.pow(s,.62)),3);
     AUTO=true;
-    /* and it has to end somewhere the sentence can still be read.
-
-       At 35 degrees the far end of the question was off the side of the
-       glass. The move was right and the amount of it was not: a camera that
-       ends where the thing it is looking at has left the frame has stopped
-       being a camera move and become a reason to re-read the step. Halved,
-       to a little over 18 degrees, with the climb and the close cut to
-       match, so the whole path stays inside the pane and the sentence is
-       legible at every point on it.
-
-       The pan is what makes that possible rather than just smaller. Turning
-       about the middle swings the far end of a wide sentence out of frame
-       long before the near end moves much, so the camera tracks sideways as
-       it turns, the way a camera on a dolly does, and keeps the middle of
-       the sentence in the middle of the pane. Without it the only honest
-       choice is a move too small to be worth making. */
-    const AZ=.33;
-    ORBA=AZ*sm-.14*bump;            /* 0 -> -5deg -> +19deg, one traverse */
-    ORBP=.105*sm5(Math.pow(s,.78)); /* climbing the whole way */
-    CAMR=CAM2*(1-.055*sm5(s));      /* and closing, which makes it a spiral */
-    /* track with the turn: the sentence lies along x, so swinging by ORBA
-       walks its far end across the frame by about r*sin(ORBA) and this
-       walks the aim back the other way by most of that */
-    LOOK.set(-Math.sin(ORBA)*CAMR*.52, 0, 0);
+    /* and it has to end somewhere the sentence can still be read. The
+       amount of turn is settled above, in FITW: whatever the swing does,
+       the words of the question stay on the glass because the camera is
+       corrected from where they actually project. */
+    const AZ=.165;
+    ORBA=AZ*sm-.07*bump;            /* 0 -> -2.5deg -> +9.5deg */
+    ORBP=.055*sm5(Math.pow(s,.78)); /* and a little rise */
+    CAMR=CAM2*(1-.028*sm5(s))*FITR;
     CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
@@ -2775,6 +2818,7 @@ async function sequence(){
       });
     });
   });
+  FITW=null; FITR=1;
   if(me!==run) throw ABORT;
   await sleep(900); if(me!==run) throw ABORT;
 
@@ -2904,6 +2948,33 @@ async function sequence(){
       /* and where each word stands in the colour wash, left to right across
          the volume, so the wash has a front rather than being a dimmer */
       HSN.forEach((v,j)=>{ if(nodes[j]) nodes[j].tx=cl(v.x*.5+.5); });
+      /* THE SENTENCE SITS IN THE MIDDLE AND ITS COMPANY MOVES WITH IT.
+
+         The relaxation puts a question word wherever its pulls put it,
+         which is often near the rim, and a step that then turns the volume
+         to look at each of them in turn spends most of its time with the
+         sentence spread across the far edges of the glass and the middle
+         occupied by whatever happened to land there. The words the step is
+         about should be the words you can see.
+
+         Each question word is drawn two thirds of the way in towards the
+         centre, and everything the relaxation put around it is carried the
+         same distance in the same direction. That is a rigid move per
+         neighbourhood, so no word changes its position relative to its own
+         word, the clusters keep their shape and their spacing, and nothing
+         that the layout is claiming is altered: only where each cluster as
+         a whole is parked. What stays out at the rim is the pool that
+         belongs to no word in the sentence, which is what the rim is for.
+         Those are the ones meant to pass in and out of view. */
+      {
+        const own=new Map();            /* node -> the question word it is of */
+        recs.forEach((r,j)=>{ if(r.role===1&&r.parent>=0) own.set(j,r.parent); });
+        const IN=.36;                   /* how far in each cluster is drawn */
+        const sh=qIdx.map(j=>HSN[j].clone().multiplyScalar(-IN));
+        qIdx.forEach((j,i)=>HSN[j].add(sh[i]));
+        own.forEach((par,j)=>{ if(sh[par]) HSN[j].add(sh[par]); });
+        HSN.forEach(v=>v.set(cl(v.x,-1,1), cl(v.y,-1,1), cl(v.z,-1,1)));
+      }
     }
 
     /* ---------- THE SPACE HAS COLOUR IN IT ----------
@@ -4785,7 +4856,13 @@ function rerun(stepTo, turnEl){
   if(window.stopRun) window.stopRun();
   const qi = bt.dataset.qi === undefined ? -1 : +bt.dataset.qi;
   /* everything the finished state put there comes off again */
-  bt.querySelectorAll(".reply, .acts, .branches").forEach(n => n.remove());
+  /* .undo among them. It is a sibling of the answer rather than a child of
+     it, put there so it can sit under the paragraph without being inside
+     the run of words, and it was the one piece of the finished state this
+     list did not name: pressing Replay left the way back to a branch
+     standing over a sequence that had started again from the beginning and
+     had no branch in it. */
+  bt.querySelectorAll(".reply, .acts, .branches, .undo").forEach(n => n.remove());
   bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
   if(w){
@@ -5260,10 +5337,26 @@ function collapse(stage, bot){
            eases shut over half a second once the answer is done, which is
            exactly the half second the doors are closing in: measured live,
            the seam aimed at a line that had already moved. */
-        const lh = (parseFloat(getComputedStyle(q).fontSize) || 15) * 2.05;
-        /* in pixels, measured, not as a share of a box whose height is set
-           in viewport units somewhere else */
-        const d = rb.top + lh * .5 - sb.top;
+        /* THE MIDDLE OF THE WHOLE SENTENCE, WHERE IT IS GOING TO BE.
+
+           Two errors, and they pushed the same way. Half a line height
+           below the top of the paragraph is the middle of its FIRST LINE,
+           which for a two-line answer is a line above the middle of the
+           answer. And rb.top is where the paragraph is at this instant,
+           which is mid-glide: fitGlass has just given it its final seat and
+           it is on a half-second transition towards it, so the measurement
+           is taken from a position it is in the act of leaving.
+
+           Both are already known exactly. The seat it is travelling to is
+           the inline top fitGlass wrote, the lift is the constant transform
+           every answer in the glass carries, and the height is settled by
+           now because the contraction finishes before this runs. So the
+           seam is put at the middle of where the sentence will be standing
+           when the panels arrive, rather than at the top of where it was
+           standing when they set off. */
+        const fs = parseFloat(getComputedStyle(q).fontSize) || 15;
+        const seat = parseFloat(q.style.top) || (rb.top - sb.top);
+        const d = seat - fs * .74 + q.offsetHeight * .5;
         document.documentElement.style.setProperty(
           "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
       }
@@ -6579,7 +6672,7 @@ async function takeFork(p, k, br){
      wrapped for its underline that word is inside the wrapper rather than a
      child of the paragraph: the walk would never find it and would empty the
      paragraph instead. */
-  underline(p, null);
+  markFork(p, null);
   /* and the old way back goes now, not when the new branch has finished
      arriving: it names a word that stopped being the fork the moment this
      one was chosen, and it sat there through the whole rewrite saying so */
@@ -6593,7 +6686,7 @@ async function takeFork(p, k, br){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  underline(p, k);
+  markFork(p, k, br.w);
   inspector(p);
   revert(p, k);
   scroll();
@@ -6664,26 +6757,40 @@ function revert(p, from){
   host.insertBefore(b, p.nextSibling);
 }
 
-/* ONE ELEMENT AROUND THE BRANCH, so one line can be drawn under it.
+/* THE MARK IS THE OPTION'S OWN DOT, MOVED INTO THE SENTENCE.
 
-   Everything from the forked word to the end of the paragraph goes inside a
-   single wrapper and the wrapper carries the underline, which means the
-   browser draws it: continuous under the words and the spaces between them,
-   broken correctly where the sentence wraps, and incapable of overlapping
-   itself. Drawn per word it met itself at every gap and doubled there. */
-function underline(p, from){
-  const old = p.querySelector(".mine");
-  if(old){
-    while(old.firstChild) old.parentNode.insertBefore(old.firstChild, old);
-    old.remove();
-  }
+   Two marks were tried over this and both were the same mistake: a rule and
+   then a wash, each of them a decoration laid over a run of words. A run of
+   words in this paragraph is not a stable thing to lay anything over. Every
+   token here scales about its own centre when the pointer reaches it, which
+   is the magnifier and the point of the magnifier, so a line drawn along
+   their shared baseline comes apart and a box drawn around them breathes.
+   There is no third decoration that survives it.
+
+   There is also no need for one. The field under a word already draws a
+   coloured dot beside every row it offers, in that word's own hue, and that
+   dot is what was clicked. Bringing it into the sentence at the fork says
+   which option this is, in the colour it was chosen in, in one glyph that
+   belongs to no run and is scaled by nothing. The eye that picked a pink
+   dot out of a menu finds a pink dot standing where the sentence turned,
+   directly above the arrow that undoes it.
+
+   And it marks the right thing. The underline and the wash both tried to
+   say "all of this is yours", which needs a length and is why they needed
+   a run. What actually happened is a single event at a single word: here
+   is where the sentence left the model's path. A point, marked at a point. */
+function markFork(p, from, word){
+  const old = p.querySelector(".pip");
+  if(old) old.remove();
   if(from == null) return;
   const toks = [...p.querySelectorAll(".tok")];
   const first = toks[from];
   if(!first) return;
-  const wrap = el("span", "mine");
-  p.insertBefore(wrap, first);
-  while(wrap.nextSibling) wrap.appendChild(wrap.nextSibling);
+  const pip = el("span", "pip");
+  const hue = (word && window.hueOf) ? window.hueOf(word, .62) : null;
+  if(hue) pip.style.color = hue;
+  pip.setAttribute("aria-label", "this is where the sentence was changed");
+  p.insertBefore(pip, first);
 }
 
 /* And back. The model's own word is still a row in that word's field, so
@@ -6695,7 +6802,7 @@ async function unFork(p, k){
   const from = toks[k];
   if(!from || !rest.length) return;
   p.classList.remove("inspect", "ready");
-  underline(p, null);
+  markFork(p, null);
   /* and the way back goes before the rewriting starts, not after it. Going
      back is the one case where it is certainly wrong to still be there: it
      names the fork it is in the middle of undoing. */
@@ -6709,7 +6816,7 @@ async function unFork(p, k){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  underline(p, null);
+  markFork(p, null);
   revert(p, null);
   inspector(p);
   scroll();

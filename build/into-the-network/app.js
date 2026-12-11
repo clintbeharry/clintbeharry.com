@@ -526,7 +526,13 @@ function rerun(stepTo, turnEl){
   if(window.stopRun) window.stopRun();
   const qi = bt.dataset.qi === undefined ? -1 : +bt.dataset.qi;
   /* everything the finished state put there comes off again */
-  bt.querySelectorAll(".reply, .acts, .branches").forEach(n => n.remove());
+  /* .undo among them. It is a sibling of the answer rather than a child of
+     it, put there so it can sit under the paragraph without being inside
+     the run of words, and it was the one piece of the finished state this
+     list did not name: pressing Replay left the way back to a branch
+     standing over a sequence that had started again from the beginning and
+     had no branch in it. */
+  bt.querySelectorAll(".reply, .acts, .branches, .undo").forEach(n => n.remove());
   bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
   if(w){
@@ -1001,10 +1007,26 @@ function collapse(stage, bot){
            eases shut over half a second once the answer is done, which is
            exactly the half second the doors are closing in: measured live,
            the seam aimed at a line that had already moved. */
-        const lh = (parseFloat(getComputedStyle(q).fontSize) || 15) * 2.05;
-        /* in pixels, measured, not as a share of a box whose height is set
-           in viewport units somewhere else */
-        const d = rb.top + lh * .5 - sb.top;
+        /* THE MIDDLE OF THE WHOLE SENTENCE, WHERE IT IS GOING TO BE.
+
+           Two errors, and they pushed the same way. Half a line height
+           below the top of the paragraph is the middle of its FIRST LINE,
+           which for a two-line answer is a line above the middle of the
+           answer. And rb.top is where the paragraph is at this instant,
+           which is mid-glide: fitGlass has just given it its final seat and
+           it is on a half-second transition towards it, so the measurement
+           is taken from a position it is in the act of leaving.
+
+           Both are already known exactly. The seat it is travelling to is
+           the inline top fitGlass wrote, the lift is the constant transform
+           every answer in the glass carries, and the height is settled by
+           now because the contraction finishes before this runs. So the
+           seam is put at the middle of where the sentence will be standing
+           when the panels arrive, rather than at the top of where it was
+           standing when they set off. */
+        const fs = parseFloat(getComputedStyle(q).fontSize) || 15;
+        const seat = parseFloat(q.style.top) || (rb.top - sb.top);
+        const d = seat - fs * .74 + q.offsetHeight * .5;
         document.documentElement.style.setProperty(
           "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
       }
@@ -2320,7 +2342,7 @@ async function takeFork(p, k, br){
      wrapped for its underline that word is inside the wrapper rather than a
      child of the paragraph: the walk would never find it and would empty the
      paragraph instead. */
-  underline(p, null);
+  markFork(p, null);
   /* and the old way back goes now, not when the new branch has finished
      arriving: it names a word that stopped being the fork the moment this
      one was chosen, and it sat there through the whole rewrite saying so */
@@ -2334,7 +2356,7 @@ async function takeFork(p, k, br){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  underline(p, k);
+  markFork(p, k, br.w);
   inspector(p);
   revert(p, k);
   scroll();
@@ -2405,26 +2427,40 @@ function revert(p, from){
   host.insertBefore(b, p.nextSibling);
 }
 
-/* ONE ELEMENT AROUND THE BRANCH, so one line can be drawn under it.
+/* THE MARK IS THE OPTION'S OWN DOT, MOVED INTO THE SENTENCE.
 
-   Everything from the forked word to the end of the paragraph goes inside a
-   single wrapper and the wrapper carries the underline, which means the
-   browser draws it: continuous under the words and the spaces between them,
-   broken correctly where the sentence wraps, and incapable of overlapping
-   itself. Drawn per word it met itself at every gap and doubled there. */
-function underline(p, from){
-  const old = p.querySelector(".mine");
-  if(old){
-    while(old.firstChild) old.parentNode.insertBefore(old.firstChild, old);
-    old.remove();
-  }
+   Two marks were tried over this and both were the same mistake: a rule and
+   then a wash, each of them a decoration laid over a run of words. A run of
+   words in this paragraph is not a stable thing to lay anything over. Every
+   token here scales about its own centre when the pointer reaches it, which
+   is the magnifier and the point of the magnifier, so a line drawn along
+   their shared baseline comes apart and a box drawn around them breathes.
+   There is no third decoration that survives it.
+
+   There is also no need for one. The field under a word already draws a
+   coloured dot beside every row it offers, in that word's own hue, and that
+   dot is what was clicked. Bringing it into the sentence at the fork says
+   which option this is, in the colour it was chosen in, in one glyph that
+   belongs to no run and is scaled by nothing. The eye that picked a pink
+   dot out of a menu finds a pink dot standing where the sentence turned,
+   directly above the arrow that undoes it.
+
+   And it marks the right thing. The underline and the wash both tried to
+   say "all of this is yours", which needs a length and is why they needed
+   a run. What actually happened is a single event at a single word: here
+   is where the sentence left the model's path. A point, marked at a point. */
+function markFork(p, from, word){
+  const old = p.querySelector(".pip");
+  if(old) old.remove();
   if(from == null) return;
   const toks = [...p.querySelectorAll(".tok")];
   const first = toks[from];
   if(!first) return;
-  const wrap = el("span", "mine");
-  p.insertBefore(wrap, first);
-  while(wrap.nextSibling) wrap.appendChild(wrap.nextSibling);
+  const pip = el("span", "pip");
+  const hue = (word && window.hueOf) ? window.hueOf(word, .62) : null;
+  if(hue) pip.style.color = hue;
+  pip.setAttribute("aria-label", "this is where the sentence was changed");
+  p.insertBefore(pip, first);
 }
 
 /* And back. The model's own word is still a row in that word's field, so
@@ -2436,7 +2472,7 @@ async function unFork(p, k){
   const from = toks[k];
   if(!from || !rest.length) return;
   p.classList.remove("inspect", "ready");
-  underline(p, null);
+  markFork(p, null);
   /* and the way back goes before the rewriting starts, not after it. Going
      back is the one case where it is certainly wrong to still be there: it
      names the fork it is in the middle of undoing. */
@@ -2450,7 +2486,7 @@ async function unFork(p, k){
   if(my !== token) return;
   caret.remove();
   p.classList.add("done");
-  underline(p, null);
+  markFork(p, null);
   revert(p, null);
   inspector(p);
   scroll();
