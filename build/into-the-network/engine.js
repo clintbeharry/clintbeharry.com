@@ -210,7 +210,15 @@ function blendAcc(c1,c2,k){
   ACC=(ACCV[0]<<16)|(ACCV[1]<<8)|ACCV[2];
 }
 const mixc=(a,b,k)=>"rgb("+a.map((v,i)=>Math.round(v+(b[i]-v)*k)).join(",")+")";
-const REF=760;
+/* THE DISTANCE AT WHICH A WORD IS DRAWN AT ITS NOMINAL SIZE.
+
+   Apparent size is REF over distance, so every time the volume was widened
+   and the camera pulled back to take it in, every word in it got smaller.
+   That was not a decision anyone made; it is the arithmetic quietly
+   undoing the readability of the step each time the step got bigger. The
+   room is now a good deal larger than it was when this number was chosen,
+   so the number moves with it. */
+const REF=1010;
 /* the way the camera is pointing this frame, and somewhere to do the
    subtraction, both kept out of the per word loop */
 const FWD=new THREE.Vector3(), DTMP=new THREE.Vector3();
@@ -1344,12 +1352,33 @@ async function sequence(){
      before it, which is the whole argument of the opening: this is your
      sentence, this is the surface it is resting on, and here is what is
      behind that surface. */
-  await clock(560,(_,el)=>{
-    const k=io(cl(el/460));
-    words.forEach(n=>{ n.warm=k; });
-  });
-  if(me!==run) throw ABORT;
-  if(window.drawSeam){ await window.drawSeam(); if(me!==run) throw ABORT; }
+  /* AND EACH WORD TAKES THE COLOUR AS THE LINE REACHES IT.
+
+     These were two moves: the sentence warmed, all seven words together,
+     and then the line was struck under it. Two statements of the same fact,
+     one after the other, and the first of them arriving from nowhere -- the
+     words simply became orange, for no reason the screen had given yet, and
+     the line then turned up to explain it after the fact.
+
+     One move. The line is drawn from the left and each word lights as the
+     leading edge arrives at it, so the stroke is visibly what is colouring
+     them. Which means the two have to agree about where that edge is at
+     every instant: the stroke is a CSS transform and this is a clock in
+     here, so the easing on both is linear and the durations are the same
+     number. Anything cleverer and they drift apart, and a word lighting
+     slightly before the line gets there is the whole effect gone. */
+  {
+    const xs=words.map(n=>{
+      const v=(n.to||n.h).clone().project(cam);
+      return cl(v.x*.5+.5);
+    });
+    if(window.drawSeam) window.drawSeam();      /* fired, not awaited */
+    await clock(1180,(_,el)=>{
+      const t=cl(el/540);                        /* matches the stroke */
+      words.forEach((n,i)=>{ n.warm=cl((t-xs[i])/.13); });
+    });
+    if(me!==run) throw ABORT;
+  }
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
   mark(me,2,"2 / 7");
@@ -1444,20 +1473,26 @@ async function sequence(){
   if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
   await clock(HOLD+SWEEP+TINT+180,(_,el)=>{
-    /* AND THE VIEW BREATHES WHILE IT HOLDS.
+    /* ONE SWOOP, NOT A SWAY.
 
-       The lid opens, and then for about two seconds nothing moves. The
-       words have real depth here -- each one is set back or forward by how
-       close it is in the embedding -- and a still camera is the one way of
-       looking at that which cannot show it: everything reads as type lying
-       flat on a pane. A very small, very slow turn is enough. Nothing
-       travels, nothing is reframed, the near words simply pass the far ones
-       and the flat picture becomes a deep one. Two periods that do not
-       divide into each other, so it never visibly repeats in the time
-       anyone is looking at it. */
-    const PAR=.082;
-    CAMA=Math.sin(el/2900*Math.PI*2)*PAR;
-    CAMB=Math.sin(el/4300*Math.PI*2)*PAR*.42;
+       The first version of this was two sine waves, which is a camera
+       rocking: it goes somewhere, comes back, and goes there again, and the
+       coming back is what makes it read as a fidget rather than as a move.
+       Nothing is learned on the return leg that was not learned on the way
+       out, and a view that keeps returning to where it started tells you
+       the thing is being wobbled rather than looked around.
+
+       One pass instead, from one angle to another and no further, mostly
+       around the upright with a little rise and a little tilt: light
+       crossing a landscape rather than a hand jiggling a model. It eases out
+       so it is quickest at the start, when the words have just been
+       uncovered and the depth is the news, and almost still by the end,
+       when the reader is looking at particular words and the movement would
+       be in the way. */
+    const u=1-Math.pow(1-cl(el/(HOLD+SWEEP+TINT)),2.1);
+    CAMA=u*.30;          /* around the upright, and most of it */
+    CAMB=u*-.085;        /* a little above the horizon, falling */
+    CAMY=u*26;           /* and a little rise with it */
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
       /* AND THE QUESTION STAYS ORANGE.

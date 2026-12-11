@@ -97,8 +97,8 @@ same real pulls drawn three ways, with the strongest claim last.</p>
 
 <section class="opt">
   <div class="head"><span class="n">02</span><h2>The lit region</h2></div>
-  <p class="claim">Facets stay dark until the beat is about one of their
-  corners, then the ones touching the focused word light. The surface is not
+  <p class="claim">Facets stay dark until the beat reaches a word, then the
+  region built out of what that word pulls on lights. The surface is not
   a permanent fact about the volume, it is <em>what is acting on this word
   right now</em>, which is the same claim the step already makes with its
   lines and labels, said in a way that has area and therefore reads at a
@@ -221,6 +221,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     str.set(key(e.a, e.b), Math.max(str.get(key(e.a, e.b)) || 0, e.s));
   });
   const tris = [];
+  /* the region each question word lights: the facets built out of the words
+     it pulls on. Lighting only the facets that have the word itself as a
+     corner was the first try and it lights almost nothing, because a
+     question word is a corner of a closed triangle only when two of the
+     things it attends to also attend to each other, which is rare. The
+     claim that has area is the neighbourhood, not the vertex. */
+  const REGION = new Map();
   adj.forEach((ns, a) => {
     const arr = [...ns];
     for(let i = 0; i < arr.length; i++) for(let j = i + 1; j < arr.length; j++){
@@ -232,11 +239,31 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
       tris.push({v: [a, b, c], s});
     }
   });
+  Q.forEach((_, qi) => {
+    const near = new Set([qi]);
+    (adj.get(qi) || new Set()).forEach(n => near.add(n));
+    const set = new Set();
+    tris.forEach((t, i) => { if(t.v.some(v => near.has(v))) set.add(i); });
+    REGION.set(qi, set);
+  });
 
+  /* EACH FACET'S OWN GEOMETRY, SO IT CAN CATCH THE LIGHT.
+
+     A flat fill says a surface is there. What makes it read as glass rather
+     than as a coloured region is that it answers to where you are standing:
+     the same pane is nearly invisible face on and bright at a glancing
+     angle, and somewhere in between it picks up a hard highlight. All of
+     that needs a normal and a centre, so both are worked out once here and
+     the shading is a per-frame lookup against the camera. */
   const tg = new THREE.BufferGeometry(), tp = [], tc = [];
+  const AB = new THREE.Vector3(), AC = new THREE.Vector3();
   tris.forEach(t => {
+    const A = nodes[t.v[0]].p, B = nodes[t.v[1]].p, C = nodes[t.v[2]].p;
     t.v.forEach(i => { const p = nodes[i].p; tp.push(p.x, p.y, p.z); });
     for(let k = 0; k < 3; k++) tc.push(0, 0, 0);
+    t.n = AB.subVectors(B, A).cross(AC.subVectors(C, A)).normalize().clone();
+    t.c = new THREE.Vector3((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3,
+                            (A.z + B.z + C.z) / 3);
   });
   tg.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3));
   tg.setAttribute("color", new THREE.Float32BufferAttribute(tc, 3));
@@ -251,6 +278,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   cv.parentNode.appendChild(ov);
   const ox = ov.getContext("2d");
 
+  /* one light, above and a little to the side, fixed to the world so the
+     solid turns under it rather than carrying it around */
+  const LIGHT = new THREE.Vector3(.36, .86, .38).normalize();
+  const EMPTY = new Set();
   let mode = 0, spin = true, yaw = .3, pit = .12, focus = 0, fT = 0;
   const btns = {m0: 0, m1: 1, m2: 2, m3: 3};
   Object.keys(btns).forEach(id => {
@@ -303,12 +334,38 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
         if(t.v.some(v => v === focus)) grown.add(i); }); }
 
     const col = tg.getAttribute("color");
+    const V = new THREE.Vector3(), H = new THREE.Vector3();
     tris.forEach((t, i) => {
       let a = 0;
       if(mode === 1) a = .13 + t.s * .58;
-      else if(mode === 2) a = t.v.some(v => v === focus) ? (.22 + t.s * .95) : 0;
+      /* the lit region is the one that has to be unmistakable: it is a
+         claim about one word, made for a second and a half, and a reader
+         who has to hunt for it has not been told anything. The strengths
+         behind these are small numbers, so the base carries it and the
+         strength modulates. */
+      else if(mode === 2) a = (REGION.get(focus) || EMPTY).has(i) ? (.62 + t.s * 1.1) : 0;
       else if(mode === 3) a = grown.has(i) ? (.08 + t.s * .40) : 0;
-      const r = a * 0.85, g = a * 0.47, b = a * 0.34;
+      if(a <= 0){ for(let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, 0, 0, 0); return; }
+      /* GLASS: dim face on, bright at a glancing angle, with one hard
+         highlight where the facet happens to be aimed between you and the
+         light. The rim term is what carries it -- it is the reason a sheet
+         of glass is visible at all -- and the specular is what makes the
+         turn feel like a turn, because it sweeps across the solid as facets
+         pass through the angle that catches it. */
+      V.subVectors(cam.position, t.c).normalize();
+      const face = Math.abs(t.n.dot(V));
+      const rim = Math.pow(1 - face, 2.6);
+      H.copy(LIGHT).add(V).normalize();
+      const spec = Math.pow(Math.max(0, Math.abs(t.n.dot(H))), 17);
+      /* .88 rather than .42 for the face-on term. A pane of real glass seen
+         square on is nearly invisible, which is true and useless here: most
+         facets face you most of the time, so a physically tidy rim-only
+         model made the lit region almost unreadable. The rim brightens, it
+         does not gate. */
+      const body = a * (.88 + .95 * rim);
+      const hot = spec * a * 3.1;
+      const r = body * .86 + hot, g = body * .47 + hot * .88,
+            b = body * .34 + hot * .80;
       for(let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, r, g, b);
     });
     col.needsUpdate = true;
