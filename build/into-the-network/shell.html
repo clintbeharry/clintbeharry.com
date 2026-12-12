@@ -344,14 +344,16 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      The words live on a layer above the panels, which is what keeps the
      question visible while the lid is shut. The same thing would keep every
      OTHER word visible too, floating over a closed lid, so the layer is
-     clipped to the opening: a band at the seam, tall enough for the one
-     line sitting on it, which then grows to the full pane on the panels'
+     clipped to the opening: a band at the seam, tall enough for whatever
+     is sitting on it -- one line usually, two when the window is narrow
+     enough to wrap the question, measured either way by the engine that is
+     placing the words -- which then grows to the full pane on the panels'
      own curve and over the panels' own six hundred and twenty
      milliseconds. Each edge of the band travels with the door edge beside
      it, so a word appears at the moment that edge passes it and not
      before. */
-  clip-path:inset(calc(var(--split,7%) - 26px) 0
-                  calc(100% - var(--split,7%) - 26px) 0)}
+  clip-path:inset(calc(var(--split,7%) - var(--leadh,26px)) 0
+                  calc(100% - var(--split,7%) - var(--leadh,26px)) 0)}
 .stage.lead.open #ov{clip-path:inset(0 0 0 0);
   transition:clip-path .62s cubic-bezier(.45,.04,.25,1)}
 /* The glass, and the light in it.

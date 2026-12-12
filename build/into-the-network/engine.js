@@ -1331,7 +1331,30 @@ async function sequence(){
      above the field and a fifth below. The furthest neighbour now reaches a
      stated fraction of the band instead. */
   KIDUP = cl(band * .86 / (KIDR * .72), 1, 3.0);
-  ROWG  = rows > 1 ? band * 2 : 168;
+  /* AND TWO LINES OF ONE SENTENCE SIT LIKE TWO LINES OF ONE SENTENCE.
+
+     This was band*2, and band is a share of the pane's height, so on a
+     narrow window -- where the tray is taller than it is wide and the
+     question is the only thing that wraps -- the two halves of one sentence
+     ended up most of the pane apart. Four hundred pixels of black between
+     "what happens when you" and "heat water", which is not a sentence on
+     two lines, it is two sentences.
+
+     Line spacing in type is set by the type, so it is set here by the type:
+     by what a word of the question actually draws at, which is REF over the
+     standoff, carried back into world units through the same lens. Two and
+     a quarter times the cap height, the way a paragraph is set. GAP was the
+     first thing tried and it is not a measure of type at all -- it is how
+     far apart the words are spread across the width, which on a narrow pane
+     is enormous, and 1.9 of it was still three hundred pixels of black
+     between two halves of one sentence. The share of the pane stays as a
+     ceiling for the wide case. Neighbourhoods may now overlap between rows,
+     which they are expressly allowed to do: that is what the depth is for,
+     and it is what they did before any of this was parameterised. */
+  const TT = TANH();
+  const typePx = 1.15 * 12.5 * (REF / CAM2);   /* a question word, on screen */
+  const perPx = (2 * CAM2 * TT) / VH;          /* and world units per screen px */
+  ROWG  = rows > 1 ? Math.min(band * 2, typePx * 2.25 * perPx) : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
   resize();
@@ -1401,12 +1424,33 @@ async function sequence(){
   /* and the lid's seam goes on the line they are being sent to, now, while
      it is still shut and before they start falling. See aimSeam. */
   if(window.aimSeam){
-    let sy=0, nn=0;
+    /* AND HOW TALL THE GAP HAS TO BE, WHICH IS NOT ALWAYS ONE LINE.
+
+       The text layer is clipped to a band at the seam so that the rest of
+       the words are not seen floating over a shut lid. That band was a
+       fixed 26px either side, which is a line of type and was right for
+       every question that fits on one. Narrow the window until the question
+       wraps and it is wrong in the worst way: the first line sits above the
+       band and the second below it, both clipped to nothing, so the lid
+       looks shut and empty and the sentence simply never arrives. Only the
+       seam itself is visible, sliding across a black pane.
+
+       So the band is measured rather than assumed. The words are being sent
+       to known places, the same projection that gives the seam its height
+       gives their spread around it, and the half-band is whichever of them
+       ends up furthest from the seam plus a glyph's worth of room. One
+       line, and it comes out near enough the old number to be the old
+       behaviour; two, and it opens to hold both. */
+    let sy=0, nn=0; const ys=[];
     for(const w of words){
       if(!w.to) continue;
-      sy+=(-w.to.clone().project(cam).y*.5+.5); nn++;
+      const y=(-w.to.clone().project(cam).y*.5+.5);
+      ys.push(y); sy+=y; nn++;
     }
-    window.aimSeam(nn?sy/nn:.5);
+    const mid=nn?sy/nn:.5;
+    let far=0;
+    for(const y of ys) far=Math.max(far,Math.abs(y-mid));
+    window.aimSeam(mid, far);
   }
   await clock(NQ*110+620,(_,el)=>{
     words.forEach((n,i)=>{
@@ -2347,8 +2391,23 @@ async function sequence(){
            the line with its own gradient rather than as a moving stop on a
            gradient along the whole of it, because the stops have to stay in
            order and at the ends of the travel they will not. */
+        /* AND THE PILE DOES NOT PULSE.
+
+           A beat puts up two or three lines, all of them pointing at the
+           one word the beat is about, and a light running along each tells
+           you which way the push goes. The finale puts up fifteen, pointing
+           every way there is, because that is what it is for. Fifteen
+           lights travelling in fifteen directions at once does not read as
+           fifteen directions. It reads as the whole field pulsing one way,
+           then the other, then stopping -- which is exactly the report, and
+           it is an artifact of several unrelated lights happening to agree
+           for a moment.
+
+           The pile is a still image of everything at once. It gets still
+           lines. The direction is still there to be read in the labels,
+           which say which word suggests which. */
         const w=.16, p0=Math.max(0,u-w), p1=Math.min(1,u+w);
-        if(p1>p0){
+        if(ALLLAB<=0 && p1>p0){
           const x0=ax+(bx-ax)*p0, y0=ay+(by-ay)*p0;
           const x1=ax+(bx-ax)*p1, y1=ay+(by-ay)*p1;
           const g=ctx.createLinearGradient(x0,y0,x1,y1);
@@ -2753,7 +2812,18 @@ async function sequence(){
            the company this sentence brought them are clay, the neighbours
            the embedding had already given them stay grey */
         if(!keep.has(j)) return;
-        if(r.role===0) n.warm=1;
+        /* RAMPED, LIKE EVERYTHING ELSE IN THIS CLOCK.
+
+           Every other property here eases on t. This one was an assignment,
+           so the sentence's own words went from the dimmed treatment the
+           last beat left them in to full clay in a single frame, part way
+           through the gather, while the labels were still up and on their
+           way down. Frame by frame it is a colour change with no cause,
+           landing between two other movements, and it is why the end of
+           this step reads as three things happening rather than one. The
+           company beside it was already lerped from the same captured
+           array on the same t. */
+        if(r.role===0) n.warm=lerp(warm0[j]===undefined?0:warm0[j],1,t);
         else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
       });
       /* and the web thins rather than going, because it is going to be

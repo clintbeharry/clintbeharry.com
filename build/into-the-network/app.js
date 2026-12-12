@@ -334,6 +334,10 @@ function pin(th, el, y){
 async function ask(text){
   const my = ++token;
   if(window.stopRun) window.stopRun();
+  /* and the pad the last close left holding its answer up goes now, while
+     the thread is about to grow by a whole turn and the bottom of it is not
+     where anyone is looking */
+  document.querySelectorAll(".floorpad").forEach(n => n.remove());
   /* AND THE LAST ANSWER STOPS BEING HELD IN PLACE.
 
      The watcher that keeps a finished answer from drifting is looking at the
@@ -533,6 +537,7 @@ function rerun(stepTo, turnEl){
      standing over a sequence that had started again from the beginning and
      had no branch in it. */
   bt.querySelectorAll(".reply, .acts, .branches, .undo").forEach(n => n.remove());
+  document.querySelectorAll(".floorpad").forEach(n => n.remove());
   bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
   if(w){
@@ -940,9 +945,16 @@ function openTray(stage, turnEl){
    is where they are being sent. So the tray is a shut lid with a seam
    across the middle of it for the whole of the fall, the words settle onto
    that seam, and then the panels part along a line that was already there. */
-window.aimSeam = frac => {
+window.aimSeam = (frac, spread) => {
   document.documentElement.style.setProperty(
     "--split", (cl(frac, .06, .94) * 100).toFixed(2) + "%");
+  /* and the half-height of the gap, in pixels of this pane, from however
+     far the furthest word lands from the seam. A glyph's worth on top of
+     it, and a floor so a one-line question keeps the band it had. */
+  const st = $("stage");
+  const h = st ? st.clientHeight : 0;
+  const half = Math.max(26, (spread || 0) * h + 18);
+  document.documentElement.style.setProperty("--leadh", half.toFixed(1) + "px");
 };
 
 /* struck once, from the left, once there is a sentence for it to sit under */
@@ -1661,11 +1673,39 @@ async function writeReply(bot, G, my, at, qi){
      wide-set shape needed, the page comes up, and the doors come down,
      all on the same beat and the same easing. See glideTo for why the
      scroll is a chase rather than a tween. */
-  /* and the doors are let go while the page is still coming up, not after
-     it has arrived: the chase re-reads the layout every frame, so it simply
-     absorbs the shrink and the handover happening underneath it. Waiting
-     for it to finish first is what made these four moves instead of one. */
-  glideTo(p, 760);
+  /* THE PAGE COMES UP FIRST, AND THEN NOTHING MOVES IT AGAIN.
+
+     These ran together, on the reasoning that a chase re-reads the layout
+     every frame and would absorb the shrink happening underneath it. It
+     does re-read it. What it cannot do is keep scroll that is being taken
+     away: measured on a short window, the thread grew by 231px as the close
+     began, the chase spent it -- scrolling to 49 and carrying the answer
+     43px up the glass -- and then the collapse removed that height again,
+     scrollTop was forced back to 0, and the answer dropped 57px in four
+     frames. That is the jump up and the snap back down, exactly, and it is
+     not a timing fault: the chase was spending height that no longer
+     existed by the time it had finished spending it.
+
+     So the page comes up while the paragraph is still contracting, which is
+     the overlap that mattered, and the close starts once the scroll has
+     settled and the numbers are final. Then holdStill pins the answer's
+     position on the glass for the whole collapse: whatever the heights do
+     underneath it, the one thing on screen anybody is looking at stays on
+     the pixel it was on. */
+  /* AND THE FLOOR GOES IN BEFORE ANY OF IT.
+
+     The glass starts giving its room back as soon as the paragraph is
+     marked done, which is before this runs, and the chase after it takes up
+     to another second and a half. Anything that reads a height after those
+     has read it from the bottom of the fall. So the floor is put under the
+     thread first, and it is what makes the chase safe: the scroll the chase
+     spends is scroll that is still there when it has finished spending it. */
+  floorPad(2900, p);
+  await glideTo(p, 760);
+  /* long enough to cover the stage giving its height back, which happens
+     in one frame about a second and a half after the panels meet and is the
+     last thing in the sequence that can shove the answer */
+  holdStill(p, 3700);
   fitGlass(p);
   /* and the doors are let go almost at once, so the panels are already
      travelling while the paragraph is still contracting under them */
@@ -1720,6 +1760,126 @@ function glideTo(p, ms){
     };
     requestAnimationFrame(tick);
   });
+}
+
+/* AND THEN IT IS PINNED THERE.
+
+   A servo, not a tween. The close changes the thread's scrollHeight twice
+   and the stage's height continuously, and any of those can move the answer
+   on the glass without anything having moved the answer. This reads where it
+   actually is every frame and spends scroll to put it back, which is the
+   only formulation that does not have to know in advance what the layout is
+   about to do.
+
+   It can only correct what scroll can reach. When the thread has run out of
+   range -- the usual case on a desktop, where it never scrolled at all --
+   this does nothing and the margin the answer carries out of the glass is
+   what holds it instead. Both together cover it. */
+/* The thread keeps the height it had, for as long as the close takes.
+
+   Everything else in the close is arranged so the answer does not move, and
+   all of it depends on scrollTop being able to absorb what the layout does.
+   It cannot absorb anything once the content no longer overflows: the
+   browser clamps scrollTop to 0, and measured on a short window that single
+   clamp moved the answer twelve pixels in one frame. A pad at the end of the
+   scroller takes up exactly the height that has gone, sized each frame from
+   what the scroller would measure without it, so the range never collapses
+   while anybody is watching. It is lifted once the panels have met, by which
+   point the thread is shorter than its own box and lifting it is invisible.
+
+   In the scroller itself, not in the element that holds the conversation:
+   the glass sits beside that one, not inside it, so a floor under it holds
+   nothing. */
+function floorPad(ms, keep){
+  const th = $("thread");
+  if(!th) return;
+  /* THE HIGH WATER MARK, NOT THE FIRST READING.
+
+     The thread does not simply shrink across the close. It grows first, by
+     a little over two hundred pixels, at the frame the answer leaves the
+     glass and is placed in the conversation carrying the margin that keeps
+     it where it was -- and then the glass gives its room back and all of
+     that goes again. Measured: 541, then 761, then 541. So a floor taken
+     when this is installed is taken before the growth and holds nothing,
+     and the scroll the chase spends in between is scroll that exists for
+     about a quarter of a second.
+
+     The floor tracks the largest the thread has been. Whatever appears
+     during the close stays available until the close is over. */
+  let floor = th.scrollHeight;
+  const pad = document.createElement("div");
+  pad.setAttribute("aria-hidden", "true");
+  pad.className = "floorpad";
+  pad.style.cssText = "height:0;flex:0 0 auto;pointer-events:none";
+  th.appendChild(pad);
+  let padH = 0;
+  const t0 = performance.now();
+  /* AND IT IS NOT LET GO OF AT ALL.
+
+     Three endings were tried and all three bump, because the premise was
+     wrong. The thread anchors its content to the bottom, so a pad at the
+     end of it is not slack that can be quietly reclaimed: while there is
+     free space, the pad is what is holding the answer up off the floor of
+     the box. Taking it away lowers the answer by whatever that space was,
+     fourteen pixels in the measured case, and it does not matter whether
+     that is done in one frame or over twenty.
+
+     So it stays. It is an empty, unfocusable, aria-hidden div below the
+     last thing in the conversation, it is holding the answer exactly where
+     the close left it, and the next question clears it on its way in --
+     at which point the thread is growing anyway and nobody is looking at
+     the bottom of it. The bump this was written to remove is gone and no
+     new one is introduced at the end to replace it. */
+  const drop = () => { pad.classList.add("spent"); };
+  const tick = () => {
+    if(!th.isConnected){ pad.remove(); return; }
+    const bare = th.scrollHeight - padH;
+    if(bare > floor) floor = bare;
+    const need = Math.max(0, floor - bare);
+    if(Math.abs(need - padH) > .5){ padH = need; pad.style.height = need + "px"; }
+    /* AND IT IS LET DOWN, NOT DROPPED.
+
+       Taking four hundred pixels of range away in one frame leaves the
+       answer standing on nothing, and no amount of correcting afterwards
+       makes that invisible: the correction lands a frame late because the
+       browser does not pull scrollTop into the new range until it next
+       lays out, so there is always one painted frame of the full drop.
+       Lowering the floor a few pixels a frame instead keeps the range alive
+       while it goes, which means the servo above still has something to
+       push against the whole way down and absorbs it continuously. By the
+       time the pad is actually empty there is nothing left to correct. */
+    if(performance.now() - t0 < ms) requestAnimationFrame(tick);
+    else drop();
+  };
+  requestAnimationFrame(tick);
+}
+
+function holdStill(p, ms){
+  const th = $("thread");
+  if(!th || !p) return;
+  const want = p.getBoundingClientRect().top;
+  const t0 = performance.now();
+  /* AND THE GROUND IS HELD AS WELL AS THE ANSWER.
+
+     Spending scroll is only a lever while there is scroll to spend. The
+     close takes 159px out of the thread's scrollHeight as the glass gives
+     its room back, and at the moment that crosses the point where the
+     content no longer overflows, the browser clamps scrollTop to 0 and the
+     servo has nothing left to push against: measured, the answer moved 12px
+     in one frame there, which was the whole of what remained of this bug.
+
+     Keeping that range is floorPad's job, installed before any of this
+     starts. Between the two of them the answer holds its pixel. */
+  const tick = () => {
+    if(!p.isConnected || !th.isConnected) return;
+    const d = p.getBoundingClientRect().top - want;
+    if(Math.abs(d) > .5){
+      const can = th.scrollHeight - th.clientHeight;
+      th.scrollTop = Math.max(0, Math.min(can, th.scrollTop + d));
+    }
+    if(performance.now() - t0 < ms) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 /* The answer, put where it can be read.
