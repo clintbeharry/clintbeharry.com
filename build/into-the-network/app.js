@@ -130,7 +130,8 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     row.appendChild(mark);
     const h = $("hud");
-    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
+    if(h){ claim(h, row); h.textContent = ""; }
+    const hs = $("hs"); if(hs) hs.textContent = "";
   }
   log.appendChild(t);
   const pad = $("pad");
@@ -142,23 +143,10 @@ function turn(role){
    thinking mark and the caption element sitting inside it, which is how the
    mark vanished and every later turn found no #hud to write to.
 
-   And the same mistake one level down: #hud is no longer one line of text
-   but a stage heading and a description, and clearing it by text takes both
-   elements out along with the words. The engine rebuilds them when it next
-   writes, so the run recovers, but anything writing a caption mid-run would
-   silently drop the stage heading until the next stage began. Both are
-   found by tag rather than by id, because claim() leaves copies behind with
-   their ids stripped. */
-function hudParts(h){
-  let a = h.querySelector("b"), c = h.querySelector("span");
-  if(!a){ a = document.createElement("b"); a.id = "hs"; h.insertBefore(a, h.firstChild); }
-  if(!c){ c = document.createElement("span"); c.id = "ht"; h.appendChild(c); }
-  return [a, c];
-}
-const who = (t, s) => {
-  const h = t.querySelector("#hud");
-  if(h) hudParts(h)[1].textContent = s;
-};
+   The stage name used to live in here too, which made clearing it by text
+   a trap. It has moved into the steering, where it belongs, so this is one
+   line of text again and the trap is gone with it. */
+const who = (t, s) => { const h = t.querySelector("#hud"); if(h) h.textContent = s; };
 
 /* The two single elements, handed from turn to turn. What they leave behind
    is a copy, so scrolling back still shows what was asked. */
@@ -572,7 +560,8 @@ function rerun(stepTo, turnEl){
        top of each other. Same host, and claim() returns without touching
        anything. */
     if(tr) claim(tr, row);
-    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
+    if(h){ claim(h, row); h.textContent = ""; }
+    const hs = $("hs"); if(hs) hs.textContent = "";
   }
   if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
   runInto(bt, G, qi, my);
@@ -643,6 +632,13 @@ window.transportUI = (at, n) => {
     if(window.setPaused) window.setPaused(!(window.isPaused && window.isPaused()));
     pauseUI();
   };
+  /* and the stage's name does the same thing. It sits inside the control
+     rather than beside it, so a reader who takes it for part of the button
+     is right, and a target eight times the width is worth having on a
+     phone. The button keeps the label for assistive tech; this is the same
+     action reached from the words. */
+  const g = $("midg");
+  if(g) g.addEventListener("click", e => { if(e.target !== b && !b.contains(e.target)) b.click(); });
   /* Stepping back out of the written answer is the one move the engine
      cannot make on its own: by then its sequence has finished and handed the
      caret to the page, and there is nothing in flight to rewind. So the page

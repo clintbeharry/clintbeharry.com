@@ -192,7 +192,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    itself reads as work in progress. */
 /* it wraps rather than truncating: on a phone the line was being cut off
    mid-sentence, which is a poor way to explain anything */
-#ht{letter-spacing:.02em;line-height:1.35;
+#hud{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
     var(--dimmer) 66%, var(--dimmer) 100%);
@@ -272,7 +272,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud,.turn.bot.quiet #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
-  #ht{animation:none;background:none;color:var(--dimmer)}
+  #hud{animation:none;background:none;color:var(--dimmer)}
 }
 .turn.bot .answer{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
 /* A word cools to the page's ink over a couple of seconds after it is taken,
@@ -676,10 +676,31 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    was two things moving where one would do. */
 .hud{font-family:var(--mono);font-size:11.5px;pointer-events:none;
   letter-spacing:.02em;min-width:0}
-#hs{display:block;font-size:14px;font-weight:650;letter-spacing:.01em;
-  color:var(--clay);margin:0 0 3px;line-height:1.2}
+/* THE STAGE IS PART OF THE STEERING, NOT A LABEL ABOVE IT.
+
+   It sat over the description, which put the name of the stage with the
+   sentence about the stage and left the controls to one side as a separate
+   object. That is the wrong grouping: the thing the buttons step through IS
+   the stage, so the stage belongs between the two step buttons, reading as
+   the one it is currently on. Pressing pause now visibly pauses something
+   named.
+
+   Which means the pair has to read as a single control. The two step
+   buttons stay at their usual weight and the middle group is brighter,
+   because the middle is what you are looking at and the arrows are what you
+   reach for. Number and name take exactly the same colour and opacity: a
+   number dimmer than its own title read as a counter stapled to a word,
+   which is two things again. */
+.midg{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  margin:0 7px 0 2px}
+.midg .trb{opacity:.86;margin:0}
+.midg:hover .trb{opacity:1}
+#hs{font-size:12.5px;font-weight:600;letter-spacing:.005em;
+  color:var(--clay);opacity:.86;line-height:1;white-space:nowrap;
+  transition:opacity .18s ease}
+.midg:hover #hs{opacity:1}
 #hs:empty{display:none}
-#hs i{font-style:normal;opacity:.52;margin-right:.5em}
+#hs i{font-style:normal;margin-right:.36em}
 /* parked offscreen until a turn claims it, at a real size so the canvas
    does not have to be resized from zero when it lands */
 #park{position:fixed;left:-10000px;top:0;width:1000px;height:560px}
@@ -1127,7 +1148,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
    another, and they are each under a second and none of them is large-area
    parallax. */
 @media (prefers-reduced-motion:reduce){
-  .sheen,.cast,#ht{animation:none!important}
+  .sheen,.cast,#hud{animation:none!important}
 }
 </style>
 </head>
@@ -1172,17 +1193,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <i class="pane"><i class="sheen"></i></i>
     <i class="door up"><i class="cast"></i></i>
     <i class="door dn"><i class="cast"></i></i>
-    <div class="hud" id="hud"><b id="hs"></b><span id="ht"></span></div>
+    <div class="hud" id="hud"></div>
   </div>
   <span class="tr" id="tr">
     <button class="trb" id="prev" aria-label="Previous step"><svg viewBox="0 0 13 13" aria-hidden="true">
       <path d="M10.2 2.5 4.6 6.5l5.6 4Z"/><rect x="2.6" y="2.5" width="1.7" height="8" rx=".7"/>
     </svg></button>
-    <button class="trb mid" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
+    <span class="midg" id="midg"><button class="trb mid" id="pause" aria-label="Pause"><svg viewBox="0 0 13 13" aria-hidden="true">
       <g class="ps"><rect x="3" y="2.6" width="2.4" height="7.8" rx=".7"/>
                     <rect x="7.6" y="2.6" width="2.4" height="7.8" rx=".7"/></g>
       <path class="pl" d="M3.8 2.6 10.4 6.5 3.8 10.4Z"/>
-    </svg></button>
+    </svg></button><b id="hs"></b></span>
     <button class="trb" id="next" aria-label="Next step"><svg viewBox="0 0 13 13" aria-hidden="true">
       <path d="M2.8 2.5 8.4 6.5l-5.6 4Z"/><rect x="8.7" y="2.5" width="1.7" height="8" rx=".7"/>
     </svg></button>

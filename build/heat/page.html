@@ -57,6 +57,9 @@ h2{font:500 17px/1.35 var(--sans);margin:0;letter-spacing:-.008em}
 .opt .tag{font:400 11px/1 var(--mono);color:var(--clay);letter-spacing:.06em;
   text-transform:uppercase;display:block;margin:0 0 7px}
 .verdict{color:var(--ink);font-weight:500}
+#modes{border-top:0;border-bottom:1px solid var(--hair);padding:11px 12px}
+#modes button{font:400 11.5px/1 var(--mono)}
+.hint{font:400 11px/1.5 var(--mono);color:var(--dimmer);background:#111;max-width:none}
 .note{font:400 12.5px/1.6 var(--mono);color:var(--dimmer);margin:34px 0 0;
   border-top:1px solid var(--hair);padding-top:18px;max-width:72ch}
 .note b{color:var(--dim);font-weight:400}
@@ -84,12 +87,45 @@ open.</p>
 
 <div class="stageWrap">
   <canvas id="c"></canvas>
+  <div class="bar" id="modes"></div>
+  <div class="hint" id="hintv" style="padding:0 12px 12px"></div>
   <div class="bar">
     <label for="t">TEMPERATURE</label>
     <input id="t" type="range" min="0" max="200" value="100">
     <span class="tval" id="tv">1.00</span>
   </div>
   <div class="read" id="read"></div>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 0 &middot; The river</span>
+  <h2>One band of probability, splitting left to right</h2>
+  <p>The Sankey reading, and the one I would now build. A single band enters
+  at the left holding all the probability there is. At each word it splits:
+  what carries on is the chance of the sentence <i>so far</i>, and everything
+  else peels away as a ribbon as thick as it was likely, labelled with the
+  word that would have been.</p>
+  <p>Two things come out of drawing it this way that a row of percentages
+  cannot say. <span class="verdict">The spine thins</span>, because the
+  probability of a sequence is the product of its steps &mdash; so the
+  sentence that actually got written is a narrow thread through a very wide
+  space, and at 1.3 it runs out before the end of its own fourteen words.
+  And the ribbons <span class="verdict">stop</span>. They fade out rather
+  than continuing, which is not a stylistic choice: this capture is one ply
+  deep, and a ribbon that carried on would be the first invented thing in
+  the piece.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 0b &middot; The ladder</span>
+  <h2>A straight rail with spurs</h2>
+  <p>The same data as a left-to-right tree. The spine is a rail, each
+  position throws off its alternatives as spurs at an angle, thickness by
+  probability, with the odds of the word that won printed under it. Clearest
+  of the three about these being <i>decisions</i> taken one after another,
+  and weakest at the thing the river gets for nothing: here every rung is
+  drawn against its own total, so there is no sense of the odds multiplying
+  down the line. Good for a still; worse for the point.</p>
 </div>
 
 <div class="opt">
@@ -219,11 +255,157 @@ function entropy(ps){
   return h;
 }
 
+/* THE THREE SHAPES THIS COULD TAKE.
+
+   All of them are the same fourteen distributions. What changes is what the
+   drawing is a picture OF: a stack is a picture of the alternatives at each
+   position, a river is a picture of the probability of the sentence, and a
+   ladder is a picture of the decisions. They answer different questions, and
+   it is worth seeing which question the piece wants asked. */
+const VIEWS = [
+  ["Stack", "every alternative under its word, lit by its odds at this temperature"],
+  ["River", "one band of probability splitting left to right: the spine is the chance of the sentence so far, and every ribbon that peels off is a road not taken, as thick as it was likely"],
+  ["Ladder", "the same thing as a tree: the spine runs straight, branches leave at an angle, thickness is probability"]
+];
+let view = 1;
+const MB = document.getElementById("modes");
+VIEWS.forEach((v, i) => {
+  const b = document.createElement("button");
+  b.textContent = v[0]; b.setAttribute("aria-pressed", i === view);
+  b.onclick = () => { view = i;
+    [...MB.children].forEach((x, j) => x.setAttribute("aria-pressed", j === i));
+    document.getElementById("hintv").textContent = VIEWS[i][1];
+    paint(); };
+  MB.appendChild(b);
+});
+function mono(){ return getComputedStyle(document.body).getPropertyValue("--mono"); }
+
+/* RIVER. The honest Sankey.
+
+   One band enters at full height: all the probability there is. At each
+   position it splits. The share that continues is the probability of the
+   word actually taken, and everything else leaves as a ribbon whose
+   thickness is its own share of what was there.
+
+   Two things fall out of drawing it this way, both true and neither obvious
+   from a list of percentages. The spine THINS, because the probability of a
+   sequence is the product of its steps, so the sentence that was written is
+   a thin thread through a very wide space. And the ribbons STOP: drawn
+   fading rather than continuing, because this capture is one ply deep. What
+   would have followed "on" instead of "by" was never run, and a ribbon that
+   carried on would be the first invented thing in the piece. */
+function river(T){
+  const n = ST.length, padL = 58, padR = 96;
+  const cw = (W - padL - padR) / n;
+  const top = 46, bot = H - 24, span = bot - top;
+  let y0 = top, h = span, stopped = -1;
+  const m = mono();
+  X.textBaseline = "middle";
+  for(let i = 0; i < n; i++){
+    const hp = heat(ST[i].cands, T);
+    const x = padL + cw * i, x2 = x + cw;
+    const keep = hp[0].p, hk = h * keep;
+    let ly = y0 + hk;
+    for(let k = 1; k < hp.length && k < 24; k++){
+      const hh = h * hp[k].p;
+      if(hh < .5) break;
+      const g = X.createLinearGradient(x, 0, x2, 0);
+      g.addColorStop(0, "rgba(255,255,255,.20)");
+      g.addColorStop(.5, "rgba(255,255,255,.08)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      X.fillStyle = g;
+      const drop = 14 + hh * .8;
+      X.beginPath();
+      X.moveTo(x, ly); X.lineTo(x, ly + hh);
+      X.bezierCurveTo(x + cw * .45, ly + hh, x + cw * .6, ly + hh + drop, x2, ly + hh + drop);
+      X.lineTo(x2, ly + drop);
+      X.bezierCurveTo(x + cw * .6, ly + drop, x + cw * .45, ly, x, ly);
+      X.closePath(); X.fill();
+      if(hh > 8){
+        X.globalAlpha = .66; X.fillStyle = "#ffffff";
+        X.font = "10px " + m; X.textAlign = "left";
+        X.fillText(hp[k].w.trim() || "·", x + 5, ly + hh * .5);
+        X.globalAlpha = 1;
+      }
+      ly += hh;
+    }
+    X.fillStyle = "#d97757a8";
+    X.beginPath();
+    X.moveTo(x, y0); X.lineTo(x, y0 + h);
+    X.bezierCurveTo(x + cw * .45, y0 + h, x + cw * .55, y0 + hk, x2, y0 + hk);
+    X.lineTo(x2, y0);
+    X.bezierCurveTo(x + cw * .55, y0, x + cw * .45, y0, x, y0);
+    X.closePath(); X.fill();
+    X.fillStyle = "#d97757"; X.font = "600 11.5px " + m; X.textAlign = "center";
+    X.fillText(ST[i].cands[0].w.trim() || "·", x + cw * .5, y0 - 11);
+    h = hk;
+    if(h < .7){ stopped = i; break; }
+  }
+  X.fillStyle = "#ffffff52"; X.font = "10px " + m; X.textAlign = "left";
+  X.fillText("all the probability there is", 5, top + 9);
+  /* the tail label, kept inside the frame: at a high temperature the thread
+     runs out early and the note about it was running off the right edge */
+  if(stopped >= 0){
+    const tx = Math.min(padL + cw * (stopped + 1) + 6, W - 250);
+    X.fillText("thinner than a pixel from here", tx, Math.min(H - 8, y0 + 12));
+  } else {
+    X.fillText("the sentence", Math.min(W - padR + 6, W - 86), y0 + h * .5);
+  }
+}
+
+/* LADDER. The tree reading.
+
+   The spine is a straight rail and each position throws off its alternatives
+   as spurs, thickness by probability. Clearest of the three about these
+   being DECISIONS, and the weakest at the thing the river gets for free --
+   that the odds multiply -- because every rung is drawn against its own
+   total rather than against what is left. */
+function ladder(T){
+  const n = ST.length, padL = 40, padR = 40;
+  const cw = (W - padL - padR) / n;
+  const rail = Math.round(H * .30);
+  const m = mono();
+  X.strokeStyle = "#d9775766"; X.lineWidth = 2;
+  X.beginPath(); X.moveTo(padL, rail); X.lineTo(W - padR, rail); X.stroke();
+  X.textBaseline = "middle";
+  for(let i = 0; i < n; i++){
+    const hp = heat(ST[i].cands, T);
+    const x = padL + cw * (i + .5);
+    for(let k = 1; k < hp.length && k < 13; k++){
+      const p = hp[k].p, lw = p * 22;
+      if(lw < .3) break;
+      const len = 30 + Math.min(1, Math.pow(p, .38)) * (H - rail - 60);
+      const ang = .34 + k * .05;
+      const ex = x + Math.sin(ang) * len * .5, ey = rail + Math.cos(ang) * len * .62;
+      X.strokeStyle = "rgba(255,255,255," + Math.min(.52, .09 + p * 1.2).toFixed(3) + ")";
+      X.lineWidth = Math.max(.5, lw);
+      X.beginPath(); X.moveTo(x, rail);
+      X.bezierCurveTo(x + (ex - x) * .3, rail + (ey - rail) * .04,
+                      x + (ex - x) * .62, ey, ex, ey);
+      X.stroke();
+      if(p > .03){
+        X.globalAlpha = Math.min(1, .32 + p * 2);
+        X.fillStyle = "#ffffff"; X.font = "9.5px " + m; X.textAlign = "left";
+        X.fillText(hp[k].w.trim() || "·", ex + 4, ey);
+        X.globalAlpha = 1;
+      }
+    }
+    X.fillStyle = "#d97757"; X.font = "600 12px " + m; X.textAlign = "center";
+    X.fillText(ST[i].cands[0].w.trim() || "·", x, rail - 15);
+    X.fillStyle = "#ffffff44"; X.font = "9px " + m;
+    X.fillText((hp[0].p * 100).toFixed(0) + "%", x, rail + 13);
+  }
+  X.fillStyle = "#ffffff52"; X.font = "10px " + m; X.textAlign = "left";
+  X.fillText("spurs: what was not taken, thickness by probability", padL, 15);
+}
+
 const SHOW = 9;                  /* how many alternatives a column can stack */
 function paint(){
   const T = +SL.value / 100;
   TV.textContent = T.toFixed(2);
   X.clearRect(0, 0, W, H);
+  if(view === 1){ river(T); readout(T); return; }
+  if(view === 2){ ladder(T); readout(T); return; }
   const n = ST.length;
   const padL = 14, padR = 14;
   const cw = (W - padL - padR) / n;
@@ -279,6 +461,20 @@ function paint(){
   X.fillStyle = "#ffffff52"; X.font = "10px " + mono; X.textAlign = "left";
   X.fillText("bars above the line: how undecided that position was", padL, 16);
 
+  readout(T);
+}
+function readout(T){
+  let offTop = 0, hSum = 0, fragile = null;
+  ST.forEach(st => {
+    const hp = heat(st.cands, T);
+    const ent = entropy(hp.map(c => c.p)); hSum += ent;
+    if(!fragile || ent > fragile.h) fragile = { h: ent, w: st.cands[0].w };
+    offTop += 1 - hp[0].p;
+  });
+  /* the one number the river makes unavoidable: the odds of this exact
+     sentence, which is the product of fourteen steps */
+  let seq = 1;
+  ST.forEach(st => { seq *= heat(st.cands, T)[0].p; });
   const cov = ST.map(s => covered(s, T));
   const worst = Math.min.apply(null, cov);
   READ.innerHTML =
@@ -288,10 +484,13 @@ function paint(){
     (hSum / ST.length).toFixed(2) + "</b> bits" +
     "&nbsp;&nbsp;&middot;&nbsp;&nbsp;loosest position &nbsp;<b>" +
     (fragile ? fragile.w.trim() : "") + "</b>" +
+    "&nbsp;&nbsp;&middot;&nbsp;&nbsp;odds of this exact 14 words &nbsp;<b>" +
+    (seq < 1e-4 ? seq.toExponential(1) : (seq * 100).toFixed(2) + "%") + "</b>" +
     "&nbsp;&nbsp;&middot;&nbsp;&nbsp;these 120 candidates still cover &nbsp;<b>" +
     (worst * 100).toFixed(1) + "%</b> of the reheated distribution";
 }
 SL.addEventListener("input", paint);
+document.getElementById("hintv").textContent = VIEWS[view][1];
 paint();
 
 document.getElementById("real").innerHTML =

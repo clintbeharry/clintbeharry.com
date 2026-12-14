@@ -309,6 +309,38 @@ function labels(){
   HOT.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
+  /* THE LIGHTS THEMSELVES, UNDER THE WORDS.
+
+     The falloff alone makes the pools separate but not lit: words simply
+     stop, which reads as them running out rather than as seven things each
+     standing in its own light. A soft disc under each one, sized by that
+     pool's own reach carried through the same lens as the type, does the
+     rest -- and because it is sized by projecting a point at the reach
+     rather than by a number in pixels, it stays right as the camera turns
+     and moves, which a fixed radius would not. */
+  if(SPOT>.01){
+    const RT=new THREE.Vector3(), UP=new THREE.Vector3(), FW=new THREE.Vector3();
+    cam.matrixWorld.extractBasis(RT,UP,FW);
+    for(const n of NODES){
+      if(!n.lamp) continue;
+      const a=n.p.clone().project(cam);
+      if(a.z<-1||a.z>1) continue;
+      const e=n.p.clone().addScaledVector(RT,n.lamp).project(cam);
+      const ax=(a.x*.5+.5)*VW, ay=(-a.y*.5+.5)*VH;
+      const rad=Math.max(30,Math.abs((e.x-a.x)*.5*VW));
+      /* an ellipse, not a disc: the pool itself is stretched upright by
+         KIDUP to use the height the pane has, and a round light under an
+         oval of words lights the wrong shape */
+      const g=ctx.createRadialGradient(0,0,0,0,0,rad);
+      g.addColorStop(0,"rgba(255,244,238,"+(.150*SPOT).toFixed(4)+")");
+      g.addColorStop(.34,"rgba(255,247,243,"+(.074*SPOT).toFixed(4)+")");
+      g.addColorStop(.66,"rgba(255,250,248,"+(.024*SPOT).toFixed(4)+")");
+      g.addColorStop(1,"rgba(255,255,255,0)");
+      ctx.save(); ctx.translate(ax,ay); ctx.scale(1,Math.min(KIDUP,2.1)*.92);
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,rad,0,7); ctx.fill();
+      ctx.restore();
+    }
+  }
   const list=[];
   /* how far the camera is standing off the middle of whatever it is
      looking at, which is what the two fades below are measured against:
@@ -353,8 +385,13 @@ function labels(){
        volume is then a thing moving through a volume, which is what it is. */
     const near=cl((d-CDIST*.26)/(CDIST*.30));
     const far=cl((CDIST*1.62-d)/(CDIST*.34));
+    /* and the spotlight falls off with distance from the word this one
+       belongs to, so a pool has no edge to read a relationship across. Set
+       once when the pool is laid out, since it is a fact about the layout;
+       SPOT decides how much of it is applied. */
+    const sp=n.spot===undefined?1:n.spot;
     list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,
-               s:cl(REF/d,.60,2.1),z:v.z,f:near*far});
+               s:cl(REF/d,.60,2.1),z:v.z,f:near*far*(1-SPOT*(1-sp))});
   }
   list.sort((a,b)=>b.z-a.z);
   ctx.textAlign="center";
@@ -736,6 +773,22 @@ let ROWG=168;               /* and how far apart those rows sit */
    the pane with the rest of it empty. */
 const KID_DEPTH=110;
 let KIDR=66, KIDUP=1.3;
+/* SPOTLIGHTS: HOW SEPARATE THE POOLS ARE, FROM 1 TO 0.
+
+   At the embedding stage nothing has passed between positions yet. Every
+   token is looked up on its own, in one shared table, and no word in the
+   sentence has had any effect on any other: attention is the first moment
+   that happens. Drawing seven neighbourhoods in one open field says the
+   opposite -- that they are arranged relative to each other -- and a reader
+   who takes that at face value has been told something untrue about the
+   only stage where the words are genuinely independent.
+
+   So each one gets its own light, falling off to nothing before it reaches
+   the next. SPOT at 1 is the embedding: seven pools with dark between them.
+   SPOT at 0 is the attention volume: one field, everything reachable. The
+   step from one to the other is not a scene change, it is the claim the
+   next stage makes, so it is animated rather than cut. */
+let SPOT=0; 
 const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
@@ -794,19 +847,8 @@ let CARET=V3(0,LINE_Y,0);
    lines inside the frame narrating the animation; what belongs beside a
    loading indicator is what the machine is doing, not what the picture is
    doing. */
-/* and both of these find their element or make it. The turn machinery hands
-   #hud from turn to turn and clears it between runs, and anything that
-   clears it by text takes the two children with it. */
-function hudBit(which){
-  let e=$(which);
-  if(e) return e;
-  const h=$("hud"); if(!h) return null;
-  e=document.createElement(which==="hs"?"b":"span"); e.id=which;
-  if(which==="hs") h.insertBefore(e,h.firstChild); else h.appendChild(e);
-  return e;
-}
 function hud(main){
-  const h=hudBit("ht"); if(!h) return;
+  const h=$("hud"); if(!h) return;
   h.textContent=main||"";
 }
 /* THE FIVE STAGES, NAMED WHERE THEY HAPPEN.
@@ -824,9 +866,11 @@ function hud(main){
    the stage's, not the mark's, and it holds across however many marks that
    stage takes. */
 function stage(n,name){
-  const h=hudBit("hs"); if(!h) return;
+  const h=$("hs"); if(!h) return;
   h.innerHTML="";
-  const i=document.createElement("i"); i.textContent=n;
+  /* the full stop belongs to the number, not between two elements: it keeps
+     "4." together when the row wraps and it is one fewer node to style */
+  const i=document.createElement("i"); i.textContent=n+".";
   h.appendChild(i); h.appendChild(document.createTextNode(name));
 }
 
@@ -1349,7 +1393,12 @@ async function sequence(){
      each other, which is what depth is for, and what they did before any of
      this was parameterised. */
   const band = halfH * .92 / rows;
-  KIDR = cl(Math.min(band * .55, GAP * .72), 40, 150);
+  /* .72 to .60 of the gap between two words of the question. At .72 two
+     neighbouring pools reach almost exactly to each other, which is fine
+     when they are one field and wrong when each is supposed to be standing
+     in its own light: there was no dark anywhere between them for the
+     falloff to fall off into. */
+  KIDR = cl(Math.min(band * .55, GAP * .60), 40, 150);
   /* and it is an oval, not a column. The height is there to be used, but a
      word whose people are stacked straight up and down reads as a list of
      them rather than as a place. */
@@ -1388,6 +1437,7 @@ async function sequence(){
   ROWG  = rows > 1 ? Math.min(band * 2, typePx * 2.25 * perPx) : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
+  SPOT=0; for(const n of NODES){ n.lamp=0; n.spot=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -1620,11 +1670,25 @@ async function sequence(){
      question itself is at the seam, so it is visible from the first frame
      and never hidden; everything else is revealed in the order the edges
      reach it, outward from the sentence. */
+  /* the embedding stage, lit as seven separate lookups */
+  SPOT=1;
   G.q.forEach((d,i)=>{
     words[i].warm=1;
+    /* the HORIZONTAL reach, because the ellipse below takes the upright
+       stretch from KIDUP itself. kidReach() is already the vertical one, so
+       using it here squared the stretch and spread the light over so much
+       of the pane that none of it was visible anywhere. */
+    words[i].lamp=KIDR*1.28; words[i].spot=1;
     kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
       r.n.op=.17+r.rel*.55; r.n.dr=.40; r.n.am=6.5;
       r.n.size=.88+r.rel*.34;
+      /* the pool's own light. The radius a neighbour sits at is decided by
+         how related it is, so the falloff can be read straight off that
+         rather than measured again: the nearest sit at .38 of the reach and
+         the furthest at .72, and the furthest go out entirely. A square law,
+         which is what a light does. */
+      const u=cl(((.38+(1-r.rel)*.34)/.72-.40)/.60);
+      r.n.spot=Math.max(0,1-Math.pow(u,1.45)*1.06);
       if(r.e2) r.e2.op=0;
     });
   });
@@ -2208,7 +2272,7 @@ async function sequence(){
 
     const base3=nodes.map(n=>n.base3);
     const sizes=nodes.map(n=>n.size);
-    const DRIFTA=.22, TURN=1100, WORK=1600;
+    const TURN=1100, WORK=1600;
     const done=new Set();
     let curA=0, curB=0;
 
@@ -2622,6 +2686,18 @@ async function sequence(){
          everything below solves for a camera on the z axis */
       ORBA=orb0[0]*(1-t); ORBP=orb0[1]*(1-t);
       if(t>=1) AUTO=false;
+      /* AND THE SEVEN LIGHTS BECOME ONE FIELD.
+
+         This is the claim the step is about to make, so it is the move, not
+         a dissolve before the move. The lights go out a little ahead of the
+         words leaving their seats -- a fifth of the way in and finished at
+         three-quarters -- so what a reader sees is the dark between the
+         pools disappearing first and then everything reaching everything
+         else. The other order says the words moved and the lighting changed
+         to suit, which is backwards: nothing moves until the separation
+         that was keeping them apart has gone. */
+      SPOT=1-io(seg(el,260,1100));
+      if(SPOT<=.001) for(const n of NODES) n.lamp=0;
       place(curA,curB,io(seg(el,0,1250)));
       /* THE WEB STAYS UP from here to the end of the step. It is what makes
          the volume a volume: without it the words are a scatter of type at
@@ -2670,14 +2746,37 @@ async function sequence(){
 
     /* ---------- 5 · one word at a time ---------- */
     mark(me,5,"5 / 7");
+    /* carried from one beat into the next: see the note on the turn below */
+    let carA=0, carB=0;
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
       census(i);
       if(!i) light(i,0,0,1);
       if(i){
         const fA=curA, fB=curB, fS=SH.clone();
+        /* THE TURN ARRIVES AND KEEPS GOING, AND IT IS DIFFERENT EVERY TIME.
+
+           Every beat used to ease in, ease out, land on its word and then
+           add the same fixed .22 of drift in the same direction. Seven
+           times. However different the words were, the camera did the
+           identical thing at each of them, which is the surest way to make
+           a reader stop looking: the motion stopped carrying information
+           after the second one.
+
+           It carries two things now. The approach is an ease-OUT rather
+           than an ease-in-out, so it leaves at speed -- picking up exactly
+           where the last beat's drift had got to, which is why there is no
+           stop between them -- and then slows hard into the word. And what
+           follows is not a constant: it is this turn's own direction, at a
+           size set by how far this turn had to come. A word on the far side
+           of the volume arrives with momentum and keeps swinging; a word
+           already nearly in front barely moves. The variety is not styling,
+           it is the geometry of where the words actually are. */
+        const dA=AIM[i][0]-fA, dB=AIM[i][1]-fB;
+        carA=cl(Math.abs(dA)*.40,.045,.26)*(dA<0?-1:1);
+        carB=cl(Math.abs(dB)*.34,.012,.10)*(dB<0?-1:1);
         await clock(TURN,(_,el)=>{
-          const t=io(cl(el/TURN));
+          const t=1-Math.pow(1-cl(el/TURN),2.5);
           curA=lerp(fA,AIM[i][0],t); curB=lerp(fB,AIM[i][1],t);
           SH.lerpVectors(fS,SHA[i],t);     /* and it travels, see SHA */
           CUR=i; CLIT=0;
@@ -2722,7 +2821,11 @@ async function sequence(){
       await clock(WORK,(_,el)=>{
         const lit=io(cl(el/420)), arrive=io(cl((el-280)/1050));
         P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));
-        curA=AIM[i][0]+cl(el/WORK)*DRIFTA;
+        /* and it coasts: the same direction it came in on, slowing the whole
+           way, so the beat is the tail of one movement rather than a stop
+           followed by a nudge */
+        const c=1-Math.pow(1-cl(el/WORK),2.2);
+        curA=AIM[i][0]+c*carA; curB=AIM[i][1]+c*carB;
         CUR=i; CLIT=.42+lit*.58;
         light(i,lit,arrive,1);
         place(curA,curB);
