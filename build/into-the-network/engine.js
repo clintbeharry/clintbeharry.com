@@ -794,9 +794,40 @@ let CARET=V3(0,LINE_Y,0);
    lines inside the frame narrating the animation; what belongs beside a
    loading indicator is what the machine is doing, not what the picture is
    doing. */
+/* and both of these find their element or make it. The turn machinery hands
+   #hud from turn to turn and clears it between runs, and anything that
+   clears it by text takes the two children with it. */
+function hudBit(which){
+  let e=$(which);
+  if(e) return e;
+  const h=$("hud"); if(!h) return null;
+  e=document.createElement(which==="hs"?"b":"span"); e.id=which;
+  if(which==="hs") h.insertBefore(e,h.firstChild); else h.appendChild(e);
+  return e;
+}
 function hud(main){
-  const h=$("hud"); if(!h) return;
+  const h=hudBit("ht"); if(!h) return;
   h.textContent=main||"";
+}
+/* THE FIVE STAGES, NAMED WHERE THEY HAPPEN.
+
+   The piece runs in seven marks because seven is how many places it is worth
+   being able to stop and look. That is a transport concern. The process it
+   is about has five stages, and those are what a reader needs named: four of
+   the seven marks are the attention stage taking its time, and the forward
+   pass and the sampling were happening inside the sixth and seventh without
+   either being called anything.
+
+   Kept apart deliberately. Collapsing the marks to five would cost four
+   useful places to pause, and renumbering the stages to seven would invent
+   two that nobody writing about this would recognise. So the number here is
+   the stage's, not the mark's, and it holds across however many marks that
+   stage takes. */
+function stage(n,name){
+  const h=hudBit("hs"); if(!h) return;
+  h.innerHTML="";
+  const i=document.createElement("i"); i.textContent=n;
+  h.appendChild(i); h.appendChild(document.createTextNode(name));
 }
 
 /* =================================================================== build */
@@ -1412,7 +1443,8 @@ async function sequence(){
 
   /* ---------- 1 · the words come across ---------- */
   mark(me,1,"1 / 7");
-  hud("tokenizing the prompt");
+  stage(1,"Tokenize");
+  hud("splitting the prompt into the pieces the model has words for");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
     const mk=marks.find(b=>b.textContent.trim()===recs[i].w)||marks[i];
@@ -1503,7 +1535,9 @@ async function sequence(){
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
   mark(me,2,"2 / 7");
-  hud("looking up each token's embedding");
+  stage(2,"Embedding");
+  hud("each piece looked up on its own, in a table, with nothing yet "
+     +"passing between them");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
      and then thinned again here, so a phone was showing six of thirteen. A
@@ -1761,6 +1795,7 @@ async function sequence(){
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
   mark(me,3,"3 / 7");
+  stage(3,"Attention");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
@@ -2838,7 +2873,9 @@ async function sequence(){
 
   /* ---------- 4 · compressed into the cursor ---------- */
   
-  hud("32 layers, one forward pass");
+  stage(4,"Prediction");
+  hud("32 layers done, and the last position alone is read for what "
+     +"comes next");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
   const R4=NODES.slice();
@@ -2991,7 +3028,9 @@ async function sequence(){
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
   mark(me,7,"writing");
-  hud("sampling from 49,152 candidates");
+  stage(5,"Sample");
+  hud("one word drawn from 49,152 candidates, then the whole thing "
+     +"run again");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
   return { x:r.left+(v.x*.5+.5)*r.width, y:r.top+(-v.y*.5+.5)*r.height };

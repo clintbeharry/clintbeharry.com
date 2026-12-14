@@ -1,0 +1,309 @@
+<!-- Heat: what a temperature control could show, and what it cannot.
+
+     A scratch page, not part of the piece. The distributions are real: 120
+     candidates per position with their probabilities, captured from the
+     local SmolLM2-360M for the fridge question, out of a top-400 capture
+     that covers 99.8% of the mass at every position. The temperature maths
+     is done here, on those numbers, which is exactly what a sampler does.
+
+     What is NOT here, and is said on the page: the continuations. Picking a
+     different word changes every distribution after it, and this capture
+     has one ply. Anything claiming to show whole alternative sentences
+     would be invented. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Heat</title>
+<style>
+:root{
+  --page:#191919; --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
+  --faint:#ffffff38; --clay:#d97757; --clay-line:#d9775747; --clay-wash:#d9775721;
+  --hair:#ffffff14; --cool:#6c9ad6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 15px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:920px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:52px 90px}
+h1{font:500 25px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
+.sub{color:var(--dim);margin:0 0 26px;max-width:66ch}
+.lede{border-left:2px solid var(--clay-line);padding:2px 0 2px 16px;margin:0 0 34px;
+  color:var(--dim);max-width:68ch}
+.lede b{color:var(--ink);font-weight:500}
+.lede p{margin:0 0 11px}.lede p:last-child{margin:0}
+.stageWrap{border:1px solid var(--hair);border-radius:8px;overflow:hidden;background:#141414}
+canvas{display:block;width:100%;height:clamp(300px,50vh,470px)}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  padding:13px 14px;border-top:1px solid var(--hair);background:#111}
+label{font:400 11.5px/1 var(--mono);color:var(--dimmer);letter-spacing:.05em}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1 1 220px;
+  min-width:180px;height:3px;border-radius:2px;background:#ffffff1f;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+  border-radius:50%;background:var(--clay);cursor:pointer;border:0}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;
+  border-radius:50%;background:var(--clay);cursor:pointer}
+.tval{font:500 14px/1 var(--mono);color:var(--clay);min-width:3.4em}
+.read{display:flex;gap:22px;flex-wrap:wrap;padding:0 14px 13px;background:#111;
+  font:400 11.5px/1.6 var(--mono);color:var(--dimmer)}
+.read b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+h2{font:500 17px/1.35 var(--sans);margin:0;letter-spacing:-.008em}
+.opt{border-top:1px solid var(--hair);padding:30px 0 4px;margin-top:32px}
+.opt p{color:var(--dim);max-width:68ch;margin:9px 0 0}
+.opt .tag{font:400 11px/1 var(--mono);color:var(--clay);letter-spacing:.06em;
+  text-transform:uppercase;display:block;margin:0 0 7px}
+.verdict{color:var(--ink);font-weight:500}
+.note{font:400 12.5px/1.6 var(--mono);color:var(--dimmer);margin:34px 0 0;
+  border-top:1px solid var(--hair);padding-top:18px;max-width:72ch}
+.note b{color:var(--dim);font-weight:400}
+.warn{border-left:2px solid var(--cool);padding:2px 0 2px 16px;margin:26px 0 0;
+  color:var(--dim);max-width:68ch}
+.warn b{color:var(--ink);font-weight:500}
+</style>
+
+<div class="wrap">
+<h1>Heat</h1>
+<p class="sub">What a temperature control could show in the last stage, built
+on the real distributions. Scratch page for <i>Into the network</i>.</p>
+
+<div class="lede">
+<p><b>Temperature is one line of arithmetic, and it is the one place the
+piece can show the whole shape of a decision rather than its winner.</b>
+Every probability is raised to the power 1/T and renormalised. Below 1 the
+big get bigger and everything else is crushed. Above 1 the list flattens, and
+words that were never going to be chosen start being chosen.</p>
+<p>You are right that one branch at a time is the wrong shape for this. A
+branch says <i>it could have said this instead</i>. Temperature says
+something better: <b>here is how wide the net is</b>, and you can watch it
+open.</p>
+</div>
+
+<div class="stageWrap">
+  <canvas id="c"></canvas>
+  <div class="bar">
+    <label for="t">TEMPERATURE</label>
+    <input id="t" type="range" min="0" max="200" value="100">
+    <span class="tval" id="tv">1.00</span>
+  </div>
+  <div class="read" id="read"></div>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 1 &middot; The net, opening</span>
+  <h2>One slider, the whole sentence, every alternative lit by its odds</h2>
+  <p>What is above. The chosen words stay put and everything that could have
+  stood in each place is stacked under it, lit by its probability
+  <i>at this temperature</i>. At 0 it is a bare line of words. At 1 a handful
+  of plausible alternatives glow under each. At 1.6 the stack is deep and
+  faint and full of words that make no sense, and you can see the exact
+  positions where that happens first. <span class="verdict">This is the one
+  I would build.</span> It is a single control, it needs no new capture, and
+  it turns the stage from a result into a distribution.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 2 &middot; Where it breaks</span>
+  <h2>The positions that go first</h2>
+  <p>Not every word is equally at risk. &ldquo;things&rdquo; after
+  &ldquo;keeps&rdquo; is at 96%: it survives any temperature you like.
+  &ldquo;by&rdquo; after &ldquo;cold&rdquo; is at 39%, and at T&nbsp;=&nbsp;1.3
+  it is a coin toss between four prepositions that each send the sentence
+  somewhere different. Colour each position by how fragile it is and the
+  sentence stops looking like a chain and starts looking like a
+  <i>series of decisions of very different weights</i>. The measure is the
+  entropy of the position, which is already in the capture.
+  <span class="verdict">Cheap, and it carries the whole idea of
+  hallucination</span> without using the word: the thin positions are where
+  a model goes wrong, and they are visible before anything goes wrong.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 3 &middot; Roll it</span>
+  <h2>Sample the same position a hundred times</h2>
+  <p>A button that draws from the distribution at the current temperature,
+  a hundred times, and tallies what came out. At 0.7 you get the same word
+  ninety-odd times. At 1.5 you get thirty different words and a long tail of
+  ones that appeared once. It makes the point that this is a
+  <i>random draw</i>, which is the single most commonly missed fact about
+  how these things write, and it makes it with a tally rather than a
+  sentence. Works per position, honestly, with the data already captured.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Idea 4 &middot; The tree, properly</span>
+  <h2>Two plies, and the second one measured</h2>
+  <p>What you are really asking for, and the one that needs more capture.
+  <b>Picking a different word changes every distribution after it</b>, so a
+  tree drawn past one ply has to be run, not inferred: for each alternative
+  worth showing, continue the sentence and record what follows. Three
+  alternatives at each of fourteen positions is forty-two extra generations,
+  which is minutes on the local model and a bigger data file. Worth it only
+  if the second ply earns its place &mdash; and I think it does at exactly
+  one position, the fragile one, where you can show two sentences diverging
+  from a single coin toss and never coming back.</p>
+</div>
+
+<div class="warn">
+<p><b>The thing this page will not do.</b> The stacks under each word are
+real one-ply distributions. They are <i>not</i> alternative sentences. If
+the sampler took &ldquo;on&rdquo; instead of &ldquo;by&rdquo; at position 5,
+every column to the right of it would be different, and this capture does
+not know how. Any version of this that draws a full tree from one ply of
+data is drawing something nobody measured, which is the one thing the piece
+has never done.</p>
+</div>
+
+<p class="note" id="real"></p>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.HEAT, ST = D.steps;
+const C = document.getElementById("c"), X = C.getContext("2d");
+const SL = document.getElementById("t"), TV = document.getElementById("tv");
+const READ = document.getElementById("read");
+let W = 0, H = 0, DPR = 1;
+function size(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = C.clientWidth; H = C.clientHeight;
+  C.width = W * DPR; C.height = H * DPR;
+  X.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", () => { size(); paint(); }); size();
+
+/* THE WHOLE OF TEMPERATURE.
+
+   p^(1/T), renormalised. Done on the recorded probabilities rather than on
+   logits, which is the same thing: dividing a logit by T and dividing a log
+   probability by T differ by a constant that the renormalisation removes.
+
+   T = 0 is the limit, not a value you can put in the formula: everything but
+   the maximum goes to zero. Handled as the special case it is. */
+function heat(cands, T){
+  if(T <= .02){
+    return cands.map((c, i) => ({ w: c.w, p: i === 0 ? 1 : 0 }));
+  }
+  const inv = 1 / T;
+  let tot = 0;
+  const out = cands.map(c => {
+    const v = Math.pow(c.p, inv); tot += v; return { w: c.w, p: v };
+  });
+  for(const o of out) o.p /= tot;
+  return out;
+}
+
+/* How much of the real distribution these 120 candidates still account for
+   once they have been reheated. At T = 1 it is whatever the capture covered.
+   Above 1 the tail that was dropped gets lifted too, so the honest number
+   falls, and the page says so instead of pretending the list is everything. */
+function covered(st, T){
+  if(T <= .02) return 1;
+  const inv = 1 / T;
+  let kept = 0;
+  for(const c of st.cands) kept += Math.pow(c.p, inv);
+  /* the dropped mass, modelled as sitting at the smallest kept probability:
+     an upper bound on what is missing, which is the direction to err in */
+  const floor = st.cands[st.cands.length - 1].p;
+  const miss = (1 - st.covered) / Math.max(floor, 1e-12) * Math.pow(floor, inv);
+  return kept / (kept + miss);
+}
+
+function entropy(ps){
+  let h = 0;
+  for(const p of ps) if(p > 1e-12) h -= p * Math.log2(p);
+  return h;
+}
+
+const SHOW = 9;                  /* how many alternatives a column can stack */
+function paint(){
+  const T = +SL.value / 100;
+  TV.textContent = T.toFixed(2);
+  X.clearRect(0, 0, W, H);
+  const n = ST.length;
+  const padL = 14, padR = 14;
+  const cw = (W - padL - padR) / n;
+  const spine = Math.round(H * .30);
+  const mono = getComputedStyle(document.body).getPropertyValue("--mono");
+
+  let offTop = 0, hSum = 0, fragile = null;
+  ST.forEach((st, i) => {
+    const hp = heat(st.cands, T);
+    const x = padL + cw * (i + .5);
+    const ps = hp.map(c => c.p);
+    const ent = entropy(ps); hSum += ent;
+    if(!fragile || ent > fragile.h) fragile = { h: ent, i: i, w: st.cands[0].w };
+    if(hp[0].p < .999) offTop += 1 - hp[0].p;
+
+    /* the chosen word, on the spine. It is the greedy word at every
+       temperature, because this is a capture of one run and not a new draw:
+       what changes with the slider is how much of the rest is lit, which is
+       the honest thing a recording can show. */
+    X.font = "600 13px " + mono; X.textAlign = "center"; X.textBaseline = "middle";
+    X.fillStyle = "#d97757";
+    X.fillText(st.cands[0].w.trim() || "·", x, spine);
+
+    /* and everything else, stacked under it by its reheated odds */
+    for(let k = 1; k <= SHOW && k < hp.length; k++){
+      const c = hp[k];
+      const y = spine + 20 + (k - 1) * 17;
+      if(y > H - 12) break;
+      const a = Math.min(1, Math.pow(c.p, .42) * 1.5);
+      if(a < .015) continue;
+      X.globalAlpha = a;
+      X.fillStyle = "#ffffff";
+      X.font = (9 + a * 3).toFixed(1) + "px " + mono;
+      X.fillText(c.w.trim() || "·", x, y);
+      X.globalAlpha = a * .5;
+      X.fillStyle = "#d97757";
+      X.fillRect(x - cw * .34, y + 9, cw * .68 * Math.min(1, c.p * 2.2), 1.5);
+      X.globalAlpha = 1;
+    }
+
+    /* a stem whose height is this position's entropy: how undecided it was */
+    const hh = Math.min(spine - 26, ent * 15);
+    X.globalAlpha = .5;
+    X.fillStyle = ent > 2.4 ? "#6c9ad6" : "#ffffff";
+    X.fillRect(x - 1, spine - 15 - hh, 2, hh);
+    X.globalAlpha = 1;
+  });
+
+  X.globalAlpha = .34; X.strokeStyle = "#d97757"; X.lineWidth = 1;
+  X.beginPath(); X.moveTo(padL, spine + 10.5); X.lineTo(W - padR, spine + 10.5);
+  X.stroke(); X.globalAlpha = 1;
+
+  X.fillStyle = "#ffffff52"; X.font = "10px " + mono; X.textAlign = "left";
+  X.fillText("bars above the line: how undecided that position was", padL, 16);
+
+  const cov = ST.map(s => covered(s, T));
+  const worst = Math.min.apply(null, cov);
+  READ.innerHTML =
+    "chance of not taking the top word, summed over 14 positions &nbsp;<b>" +
+    offTop.toFixed(2) + "</b>" +
+    "&nbsp;&nbsp;&middot;&nbsp;&nbsp;mean entropy &nbsp;<b>" +
+    (hSum / ST.length).toFixed(2) + "</b> bits" +
+    "&nbsp;&nbsp;&middot;&nbsp;&nbsp;loosest position &nbsp;<b>" +
+    (fragile ? fragile.w.trim() : "") + "</b>" +
+    "&nbsp;&nbsp;&middot;&nbsp;&nbsp;these 120 candidates still cover &nbsp;<b>" +
+    (worst * 100).toFixed(1) + "%</b> of the reheated distribution";
+}
+SL.addEventListener("input", paint);
+paint();
+
+document.getElementById("real").innerHTML =
+  "<b>What is real here.</b> Every probability is measured: 400 candidates " +
+  "per position captured from the local SmolLM2-360M for &ldquo;" +
+  D.prompt + "&rdquo;, trimmed to the top " + D.kept + " for this page, " +
+  "covering over 99.8% of the mass at every position before reheating. The " +
+  "temperature maths is the real thing, applied to those numbers. The " +
+  "entropy bars and the readout are computed from them. The word on the " +
+  "spine is the greedy word, which is what was recorded; the slider changes " +
+  "what is lit beneath it, not what was chosen, because a recording cannot " +
+  "be re-sampled. Everything to the right of a changed word would differ " +
+  "and this capture does not know how &mdash; see the blue note above.";
+})();
+</script>

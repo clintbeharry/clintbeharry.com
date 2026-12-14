@@ -1,0 +1,343 @@
+<!-- Apart: four ways to show that the tokens are not yet in conversation.
+
+     A scratch page, not part of the piece. The seven words and their
+     neighbour lists are the real recorded ones for the fridge question, and
+     each word's neighbours are laid out in that word's OWN recorded frame,
+     which is the thing this page is about. The divergence table at the
+     bottom is a measurement made for this page: the same token run through
+     four different questions, compared at the embedding and at ten depths.
+     Nothing here is illustrative except where it says so. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Apart</title>
+<style>
+:root{
+  --page:#191919; --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
+  --faint:#ffffff38; --clay:#d97757; --clay-line:#d9775747; --clay-wash:#d9775721;
+  --hair:#ffffff14;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 15px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:920px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:52px 90px}
+h1{font:500 25px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
+.sub{color:var(--dim);margin:0 0 26px;max-width:66ch}
+.lede{border-left:2px solid var(--clay-line);padding:2px 0 2px 16px;margin:0 0 34px;
+  color:var(--dim);max-width:68ch}
+.lede b{color:var(--ink);font-weight:500}
+.lede p{margin:0 0 11px}
+.lede p:last-child{margin:0}
+.stageWrap{position:relative;border:1px solid var(--hair);border-radius:8px;
+  overflow:hidden;background:#141414}
+canvas{display:block;width:100%;height:clamp(380px,58vh,560px)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;padding:11px 12px;border-top:1px solid var(--hair);
+  background:#111}
+button{appearance:none;cursor:pointer;font:400 11.5px/1 var(--mono);
+  color:var(--dim);background:#ffffff0a;border:1px solid var(--hair);
+  border-radius:4px;padding:8px 11px;transition:all .16s ease}
+button:hover{color:var(--ink);border-color:#ffffff2e}
+button[aria-pressed="true"]{color:var(--clay);border-color:var(--clay-line);
+  background:var(--clay-wash)}
+.hint{font:400 11px/1.5 var(--mono);color:var(--dimmer);padding:0 12px 12px;background:#111}
+h2{font:500 17px/1.35 var(--sans);margin:0;letter-spacing:-.008em}
+.opt{border-top:1px solid var(--hair);padding:30px 0 4px;margin-top:32px}
+.opt p{color:var(--dim);max-width:68ch;margin:9px 0 0}
+.opt .tag{font:400 11px/1 var(--mono);color:var(--clay);letter-spacing:.06em;
+  text-transform:uppercase;display:block;margin:0 0 7px}
+.verdict{color:var(--ink);font-weight:500}
+table{border-collapse:collapse;width:100%;margin:18px 0 0;
+  font:400 12.5px/1.5 var(--mono)}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--hair)}
+th{color:var(--dimmer);font-weight:400;letter-spacing:.04em}
+td.n{color:var(--ink);font-variant-numeric:tabular-nums}
+.barcell{width:46%}
+.bg{display:block;height:7px;border-radius:3px;background:var(--clay);opacity:.82}
+.note{font:400 12.5px/1.6 var(--mono);color:var(--dimmer);margin:34px 0 0;
+  border-top:1px solid var(--hair);padding-top:18px;max-width:72ch}
+.note b{color:var(--dim);font-weight:400}
+.qs{font:400 12.5px/1.8 var(--mono);color:var(--dim);margin:14px 0 0}
+.qs span{color:var(--clay)}
+</style>
+
+<div class="wrap">
+<h1>Apart</h1>
+<p class="sub">Four ways of drawing the embedding stage so that it stops
+implying something that is not true yet. Scratch page for
+<i>Into the network</i>.</p>
+
+<div class="lede">
+<p><b>The premise needs one correction, and it makes the point stronger.</b>
+The tokens are not in separate spaces. There is one embedding table,
+49,152&nbsp;&times;&nbsp;960, and every token in the vocabulary is a row of
+it. They could not be each other's neighbours otherwise, and the whole
+stage is about who is near whom.</p>
+<p>What is separate is not the space. It is the <b>computation</b>. At this
+stage each token is looked up on its own and nothing passes between
+positions: no word in the sentence has yet had any effect on any other.
+Attention is the first moment that happens, which is exactly the
+story &mdash; apart, then pulled together.</p>
+<p>So the current picture is misleading, but for a better reason than
+shared coordinates. Drawing seven neighbourhoods in one frame says
+<i>these are arranged relative to each other</i>, and at this stage nothing
+is arranged relative to anything.</p>
+</div>
+
+<div class="stageWrap">
+  <canvas id="c"></canvas>
+  <div class="bar" id="bar"></div>
+  <div class="hint" id="hint"></div>
+</div>
+
+<div class="opt">
+  <span class="tag">Option 1 &middot; Spotlights</span>
+  <h2>Each token lit, the rest falling off into nothing</h2>
+  <p>Your first suggestion. Every word keeps its own pool of neighbours and
+  the pool fades to invisible at its edge, so there is no boundary to read a
+  relationship across. <span class="verdict">Strongest for the video:</span>
+  it needs no new furniture on screen, it survives the camera move already in
+  the step, and the pools can drift closer and merge on the way into
+  attention without anything having to be dismantled first. Weakest at saying
+  <i>these are genuinely independent</i> &mdash; a soft edge reads as
+  atmosphere, not as a claim.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Option 2 &middot; Frames</span>
+  <h2>Each token in its own ruled rectangle</h2>
+  <p>Your second suggestion. A hairline box per token, each with the word on
+  its own and its neighbours inside. <span class="verdict">Strongest at
+  making the claim</span>, because a drawn edge is unambiguous in a way a
+  fade is not, and it reads at a glance on a phone. The cost is that it is
+  flat furniture in a piece that is otherwise all depth, and seven boxes have
+  to go somewhere when attention begins &mdash; either they dissolve, which
+  undoes the claim, or they fly together, which is a second animation to get
+  right.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Option 3 &middot; Sheets</span>
+  <h2>Each token on its own plane, stacked in depth</h2>
+  <p>The frames idea, in 3D. Each token's neighbourhood lives on its own
+  card, the cards sit parallel at different depths, and the camera move the
+  step already has reveals that they are separate sheets rather than one
+  cloud. Attention then rotates them into a single volume, which is a
+  <i>true</i> picture of what happens next and the only option here that
+  animates into the next stage for free. The risk is legibility: seven
+  parallel planes seen near edge-on is a hard thing to read, and the move
+  into attention has to be slow enough to follow.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Option 4 &middot; One at a time</span>
+  <h2>Only ever one token's neighbourhood on screen</h2>
+  <p>The honest extreme: show <i>How</i> and its neighbours, then only
+  <i>does</i> and its neighbours, and so on. Nothing is ever side by side, so
+  nothing can imply a relationship. <span class="verdict">Truest, and
+  probably too slow</span> &mdash; seven beats before attention has started,
+  in a piece whose problem is already length. Worth keeping as the behaviour
+  when someone <i>pauses</i> on this step and taps a word.</p>
+</div>
+
+<div class="opt">
+  <span class="tag">Measured</span>
+  <h2>How separate, and for how long</h2>
+  <p>The same word, <span style="color:var(--clay)">fridge</span>, token
+  28,867, in four different questions, at four different positions in the
+  prompt. Cosine similarity between its four vectors, at the embedding and
+  then at ten depths through the stack. Run for this page on the local
+  SmolLM2-360M.</p>
+  <p class="qs" id="qs"></p>
+  <table id="tbl"><thead><tr><th>depth</th><th>mean cosine</th>
+    <th class="barcell"></th></tr></thead><tbody></tbody></table>
+  <p style="margin-top:16px">At the embedding the four vectors are not
+  similar, they are <b style="color:var(--ink);font-weight:500">identical</b>
+  &mdash; cosine 1.0000, from four different positions in four different
+  sentences. There is nothing for them to differ about: the lookup is a
+  table, and this architecture applies position inside attention rather than
+  adding it here, so the vector is the token's identity and nothing else.
+  Then they come apart, slowly at first and hardest between layers 16 and 28.
+  That curve is the argument for drawing this stage apart and the next one
+  together.</p>
+</div>
+
+<p class="note" id="real"></p>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.APART, S = D.sep;
+const C = document.getElementById("c"), X = C.getContext("2d");
+const BAR = document.getElementById("bar"), HINT = document.getElementById("hint");
+
+const MODES = [
+  ["Together", "what the piece draws now: seven neighbourhoods in one frame, which says they are arranged relative to each other"],
+  ["Spotlights", "each pool lit at its centre and falling off to nothing, so there is no edge to read a relationship across"],
+  ["Frames", "a ruled box per token: unambiguous, and flat furniture in a piece made of depth"],
+  ["Sheets", "each on its own plane at its own depth, which is the only one that rotates into the attention volume for free"],
+  ["One at a time", "nothing beside anything, so nothing to infer; seven beats long"]
+];
+let mode = 1, solo = 0, t0 = performance.now();
+MODES.forEach((m, i) => {
+  const b = document.createElement("button");
+  b.textContent = m[0]; b.setAttribute("aria-pressed", i === mode);
+  b.onclick = () => { mode = i; solo = 0;
+    [...BAR.children].forEach((x, j) => x.setAttribute("aria-pressed", j === i));
+    HINT.textContent = MODES[i][1]; };
+  BAR.appendChild(b);
+});
+HINT.textContent = MODES[mode][1];
+
+let W = 0, H = 0, DPR = 1;
+function size(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = C.clientWidth; H = C.clientHeight;
+  C.width = W * DPR; C.height = H * DPR;
+  X.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", size); size();
+
+const N = D.q.length;
+/* where each token's own frame is parked. One row on a wide canvas, two on a
+   narrow one, because seven boxes across a phone is four pixels each. */
+function seats(){
+  /* Never one long row. Seven frames across a canvas gives each of them a
+     sixth of the width and a whole height it cannot use, so every pool ends
+     up a tall thin smear and the neighbours of one word sit on top of the
+     neighbours of the next -- which is the exact confusion the page is
+     about. Two rows, and the seat is as square as it can be. */
+  const cols = W < 560 ? 2 : (W < 820 ? 3 : 4);
+  const rows = Math.ceil(N / cols);
+  const cw = W / cols, ch = H / rows;
+  return D.q.map((_, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    /* the last row is short, so centre it rather than leaving a gap */
+    const inRow = Math.min(cols, N - r * cols);
+    const off = (cols - inRow) * cw * .5;
+    return { x: off + cw * (c + .5), y: ch * (r + .5),
+             r: Math.min(cw, ch) * .47 };
+  });
+}
+
+function draw(now){
+  const el = (now - t0) / 1000;
+  X.clearRect(0, 0, W, H);
+  const st = seats();
+  /* MODE 0 is the current picture: one frame, so every neighbourhood is
+     placed relative to every other and the eye reads that as meaning. The
+     rest are the four options, and each is drawn from the same recorded
+     neighbour lists so the only thing changing is the claim. */
+  const ASSOC = mode === 0 ? 24 : 12;   /* crowded is the point of mode 0 */
+  D.q.forEach((word, i) => {
+    const s = st[i];
+    let alpha = 1, cx = s.x, cy = s.y, rad = s.r;
+    if(mode === 0){
+      /* all of them crushed into one shared frame */
+      const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+      cx = W / 2 + Math.cos(a) * W * .27;
+      cy = H / 2 + Math.sin(a) * H * .30;
+      rad = Math.min(W * .30, H * .40);
+    }
+    if(mode === 4){
+      const who = Math.floor(el / 1.5) % N;
+      alpha = i === who ? 1 : 0;
+      cx = W / 2; cy = H / 2; rad = Math.min(W, H) * .40;
+    }
+    if(alpha <= .01) return;
+    X.save(); X.globalAlpha = alpha;
+
+    if(mode === 2){
+      X.strokeStyle = "#ffffff1f"; X.lineWidth = 1;
+      X.strokeRect(Math.round(cx - rad) + .5, Math.round(cy - rad * .92) + .5,
+                   Math.round(rad * 2), Math.round(rad * 1.84));
+    }
+    if(mode === 3){
+      /* a plane seen at an angle: the same box, sheared and squashed, with
+         the ones behind drawn smaller and dimmer */
+      const k = 1 - i * .055;
+      X.globalAlpha = alpha * (1 - i * .07);
+      X.strokeStyle = "#ffffff17"; X.lineWidth = 1;
+      X.beginPath();
+      const w2 = rad * 1.5 * k, h2 = rad * 1.5 * k, sx = rad * .5 * k;
+      X.moveTo(cx - w2 + sx, cy - h2 * .5);
+      X.lineTo(cx + w2 + sx, cy - h2 * .5);
+      X.lineTo(cx + w2 - sx, cy + h2 * .5);
+      X.lineTo(cx - w2 - sx, cy + h2 * .5);
+      X.closePath(); X.stroke();
+    }
+    if(mode === 1){
+      /* the spotlight: a radial wash that reaches zero inside the seat, so
+         nothing of this pool is visible where the next pool begins */
+      const g = X.createRadialGradient(cx, cy, 0, cx, cy, rad * 1.08);
+      g.addColorStop(0, "#ffffff0e"); g.addColorStop(.55, "#ffffff06");
+      g.addColorStop(1, "#ffffff00");
+      X.fillStyle = g; X.beginPath(); X.arc(cx, cy, rad * 1.08, 0, 7); X.fill();
+    }
+
+    const sc = mode === 3 ? (1 - i * .055) : 1;
+    word.assoc.slice(0, ASSOC).forEach(a => {
+      const px = cx + a.xy[0] * rad * .80 * (mode === 3 ? sc : 1);
+      const py = cy + a.xy[1] * rad * (mode === 3 ? sc * .5 : .80);
+      let o = .50;
+      if(mode === 1){
+        const d = Math.hypot(a.xy[0], a.xy[1]);
+        o = .62 * Math.max(0, 1 - d * d * .92);   /* to nothing at the rim */
+      }
+      X.globalAlpha = alpha * o * (mode === 3 ? (1 - i * .07) : 1);
+      X.fillStyle = "#ffffff";
+      X.font = (mode === 3 ? 9.5 * sc : 10.8) + "px " +
+        getComputedStyle(document.body).getPropertyValue("--mono");
+      X.textAlign = "center"; X.textBaseline = "middle";
+      X.fillText(a.w, px, py);
+    });
+
+    X.globalAlpha = alpha;
+    X.fillStyle = "#d97757";
+    X.font = "600 " + (mode === 3 ? 13 * sc : 14) + "px " +
+      getComputedStyle(document.body).getPropertyValue("--sans");
+    X.fillText(word.w, cx, cy);
+    X.restore();
+  });
+
+  if(mode === 0){
+    X.globalAlpha = 1; X.fillStyle = "#ffffff5c";
+    X.font = "11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    X.textAlign = "center";
+    X.fillText("one frame, so everything looks placed relative to everything else",
+               W / 2, H - 14);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* the measurement */
+document.getElementById("qs").innerHTML = S.questions
+  .map(q => q.replace(/fridge/i, "<span>fridge</span>")).join("<br>");
+const tb = document.querySelector("#tbl tbody");
+S.rows.forEach(r => {
+  const tr = document.createElement("tr");
+  const lo = .80, k = Math.max(0, (r.mean - lo) / (1 - lo));
+  tr.innerHTML = "<td>" + r.depth + "</td><td class='n'>" + r.mean.toFixed(4) +
+    "</td><td class='barcell'><i class='bg' style='width:" +
+    (6 + k * 94).toFixed(1) + "%'></i></td>";
+  tb.appendChild(tr);
+});
+
+document.getElementById("real").innerHTML =
+  "<b>What is real here.</b> The seven words and their neighbour lists are " +
+  "the recorded ones for &ldquo;" + D.prompt + "&rdquo;, and each word's " +
+  "neighbours are drawn in that word's own recorded frame &mdash; which is " +
+  "the point of the page, so it would be self-defeating to fake it. The " +
+  "cosine table was measured for this page: four prompts, one forward pass " +
+  "each, hidden states tapped at ten layers. Where the neighbourhoods are " +
+  "<i>parked</i> on the canvas is a layout choice and carries no claim: " +
+  "that is the whole argument above.";
+})();
+</script>

@@ -192,14 +192,14 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    itself reads as work in progress. */
 /* it wraps rather than truncating: on a phone the line was being cut off
    mid-sentence, which is a poor way to explain anything */
-#hud{letter-spacing:.02em;line-height:1.35;
+#ht{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
     var(--dimmer) 66%, var(--dimmer) 100%);
   background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
-  transition:opacity .5s ease}
+  transition:opacity .5s ease;display:block}
 /* ONE WAVE, CROSSING THE PAGE.
 
    Not one wave per element. Three elements each running a wave across its
@@ -272,7 +272,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud,.turn.bot.quiet #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
-  #hud{animation:none;background:none;color:var(--dimmer)}
+  #ht{animation:none;background:none;color:var(--dimmer)}
 }
 .turn.bot .answer{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
 /* A word cools to the page's ink over a couple of seconds after it is taken,
@@ -658,8 +658,28 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* The caption used to be pinned inside the stage. It lives in the message's
    own line now, beside the thinking mark, so it is laid out rather than
    placed: absolute positioning left it stuck to the corner of the window. */
+/* FIVE NAMED STAGES, AND WHAT IS HAPPENING IN EACH.
+
+   This line used to say only what the machine was doing at that instant,
+   which is the interesting half and useless on its own: a reader watching
+   "every direction in this space is a kind of meaning" has no idea whether
+   that is the beginning, the middle or the end of anything, or what the
+   thing is called that they would have to look up to read more. The process
+   has five named stages and the piece knew all five internally and showed
+   none of them.
+
+   So the stage goes above its own description: the number and the name in
+   the accent, the sentence underneath in the same grey it always was. The
+   travelling sheen stays on the description only. On the heading it read as
+   decoration, because a heading that is three words long does not need to
+   announce that work is in progress, and the two of them sweeping at once
+   was two things moving where one would do. */
 .hud{font-family:var(--mono);font-size:11.5px;pointer-events:none;
   letter-spacing:.02em;min-width:0}
+#hs{display:block;font-size:14px;font-weight:650;letter-spacing:.01em;
+  color:var(--clay);margin:0 0 3px;line-height:1.2}
+#hs:empty{display:none}
+#hs i{font-style:normal;opacity:.52;margin-right:.5em}
 /* parked offscreen until a turn claims it, at a real size so the canvas
    does not have to be resized from zero when it lands */
 #park{position:fixed;left:-10000px;top:0;width:1000px;height:560px}
@@ -1107,7 +1127,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
    another, and they are each under a second and none of them is large-area
    parallax. */
 @media (prefers-reduced-motion:reduce){
-  .sheen,.cast,#hud{animation:none!important}
+  .sheen,.cast,#ht{animation:none!important}
 }
 </style>
 </head>
@@ -1152,7 +1172,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <i class="pane"><i class="sheen"></i></i>
     <i class="door up"><i class="cast"></i></i>
     <i class="door dn"><i class="cast"></i></i>
-    <div class="hud" id="hud"></div>
+    <div class="hud" id="hud"><b id="hs"></b><span id="ht"></span></div>
   </div>
   <span class="tr" id="tr">
     <button class="trb" id="prev" aria-label="Previous step"><svg viewBox="0 0 13 13" aria-hidden="true">
@@ -1972,9 +1992,40 @@ let CARET=V3(0,LINE_Y,0);
    lines inside the frame narrating the animation; what belongs beside a
    loading indicator is what the machine is doing, not what the picture is
    doing. */
+/* and both of these find their element or make it. The turn machinery hands
+   #hud from turn to turn and clears it between runs, and anything that
+   clears it by text takes the two children with it. */
+function hudBit(which){
+  let e=$(which);
+  if(e) return e;
+  const h=$("hud"); if(!h) return null;
+  e=document.createElement(which==="hs"?"b":"span"); e.id=which;
+  if(which==="hs") h.insertBefore(e,h.firstChild); else h.appendChild(e);
+  return e;
+}
 function hud(main){
-  const h=$("hud"); if(!h) return;
+  const h=hudBit("ht"); if(!h) return;
   h.textContent=main||"";
+}
+/* THE FIVE STAGES, NAMED WHERE THEY HAPPEN.
+
+   The piece runs in seven marks because seven is how many places it is worth
+   being able to stop and look. That is a transport concern. The process it
+   is about has five stages, and those are what a reader needs named: four of
+   the seven marks are the attention stage taking its time, and the forward
+   pass and the sampling were happening inside the sixth and seventh without
+   either being called anything.
+
+   Kept apart deliberately. Collapsing the marks to five would cost four
+   useful places to pause, and renumbering the stages to seven would invent
+   two that nobody writing about this would recognise. So the number here is
+   the stage's, not the mark's, and it holds across however many marks that
+   stage takes. */
+function stage(n,name){
+  const h=hudBit("hs"); if(!h) return;
+  h.innerHTML="";
+  const i=document.createElement("i"); i.textContent=n;
+  h.appendChild(i); h.appendChild(document.createTextNode(name));
 }
 
 /* =================================================================== build */
@@ -2590,7 +2641,8 @@ async function sequence(){
 
   /* ---------- 1 · the words come across ---------- */
   mark(me,1,"1 / 7");
-  hud("tokenizing the prompt");
+  stage(1,"Tokenize");
+  hud("splitting the prompt into the pieces the model has words for");
   const sr=stageEl.getBoundingClientRect();
   words.forEach((n,i)=>{
     const mk=marks.find(b=>b.textContent.trim()===recs[i].w)||marks[i];
@@ -2681,7 +2733,9 @@ async function sequence(){
 
   /* ---------- 2 · each word inside its neighbourhood ---------- */
   mark(me,2,"2 / 7");
-  hud("looking up each token's embedding");
+  stage(2,"Embedding");
+  hud("each piece looked up on its own, in a table, with nothing yet "
+     +"passing between them");
   /* The whole neighbourhood, not the ten closest. This was the second cap on
      the same thing: the recorded set was being thinned to fit a narrow screen
      and then thinned again here, so a phone was showing six of thirteen. A
@@ -2939,6 +2993,7 @@ async function sequence(){
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
   mark(me,3,"3 / 7");
+  stage(3,"Attention");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
     const QW=G.q.map(d=>d.w);
@@ -4016,7 +4071,9 @@ async function sequence(){
 
   /* ---------- 4 · compressed into the cursor ---------- */
   
-  hud("32 layers, one forward pass");
+  stage(4,"Prediction");
+  hud("32 layers done, and the last position alone is read for what "
+     +"comes next");
   /* whatever is on screen, which is the company step's words when there was
      one and the cloud and its frame when there was not */
   const R4=NODES.slice();
@@ -4169,7 +4226,9 @@ async function sequence(){
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
   mark(me,7,"writing");
-  hud("sampling from 49,152 candidates");
+  stage(5,"Sample");
+  hud("one word drawn from 49,152 candidates, then the whole thing "
+     +"run again");
   const v=CARET.clone().project(cam);
   const r=stageEl.getBoundingClientRect();
   return { x:r.left+(v.x*.5+.5)*r.width, y:r.top+(-v.y*.5+.5)*r.height };
@@ -4532,7 +4591,7 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     row.appendChild(mark);
     const h = $("hud");
-    if(h){ claim(h, row); h.textContent = ""; }
+    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
   }
   log.appendChild(t);
   const pad = $("pad");
@@ -4542,8 +4601,25 @@ function turn(role){
 }
 /* The caption, not the whole line. Setting textContent on .who wiped out the
    thinking mark and the caption element sitting inside it, which is how the
-   mark vanished and every later turn found no #hud to write to. */
-const who = (t, s) => { const h = t.querySelector("#hud"); if(h) h.textContent = s; };
+   mark vanished and every later turn found no #hud to write to.
+
+   And the same mistake one level down: #hud is no longer one line of text
+   but a stage heading and a description, and clearing it by text takes both
+   elements out along with the words. The engine rebuilds them when it next
+   writes, so the run recovers, but anything writing a caption mid-run would
+   silently drop the stage heading until the next stage began. Both are
+   found by tag rather than by id, because claim() leaves copies behind with
+   their ids stripped. */
+function hudParts(h){
+  let a = h.querySelector("b"), c = h.querySelector("span");
+  if(!a){ a = document.createElement("b"); a.id = "hs"; h.insertBefore(a, h.firstChild); }
+  if(!c){ c = document.createElement("span"); c.id = "ht"; h.appendChild(c); }
+  return [a, c];
+}
+const who = (t, s) => {
+  const h = t.querySelector("#hud");
+  if(h) hudParts(h)[1].textContent = s;
+};
 
 /* The two single elements, handed from turn to turn. What they leave behind
    is a copy, so scrolling back still shows what was asked. */
@@ -4957,7 +5033,7 @@ function rerun(stepTo, turnEl){
        top of each other. Same host, and claim() returns without touching
        anything. */
     if(tr) claim(tr, row);
-    if(h){ claim(h, row); h.textContent = ""; }
+    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
   }
   if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
   runInto(bt, G, qi, my);

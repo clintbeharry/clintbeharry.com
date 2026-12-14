@@ -130,7 +130,7 @@ function turn(role){
     mark.innerHTML = "<b></b><b></b><b></b>";
     row.appendChild(mark);
     const h = $("hud");
-    if(h){ claim(h, row); h.textContent = ""; }
+    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
   }
   log.appendChild(t);
   const pad = $("pad");
@@ -140,8 +140,25 @@ function turn(role){
 }
 /* The caption, not the whole line. Setting textContent on .who wiped out the
    thinking mark and the caption element sitting inside it, which is how the
-   mark vanished and every later turn found no #hud to write to. */
-const who = (t, s) => { const h = t.querySelector("#hud"); if(h) h.textContent = s; };
+   mark vanished and every later turn found no #hud to write to.
+
+   And the same mistake one level down: #hud is no longer one line of text
+   but a stage heading and a description, and clearing it by text takes both
+   elements out along with the words. The engine rebuilds them when it next
+   writes, so the run recovers, but anything writing a caption mid-run would
+   silently drop the stage heading until the next stage began. Both are
+   found by tag rather than by id, because claim() leaves copies behind with
+   their ids stripped. */
+function hudParts(h){
+  let a = h.querySelector("b"), c = h.querySelector("span");
+  if(!a){ a = document.createElement("b"); a.id = "hs"; h.insertBefore(a, h.firstChild); }
+  if(!c){ c = document.createElement("span"); c.id = "ht"; h.appendChild(c); }
+  return [a, c];
+}
+const who = (t, s) => {
+  const h = t.querySelector("#hud");
+  if(h) hudParts(h)[1].textContent = s;
+};
 
 /* The two single elements, handed from turn to turn. What they leave behind
    is a copy, so scrolling back still shows what was asked. */
@@ -555,7 +572,7 @@ function rerun(stepTo, turnEl){
        top of each other. Same host, and claim() returns without touching
        anything. */
     if(tr) claim(tr, row);
-    if(h){ claim(h, row); h.textContent = ""; }
+    if(h){ claim(h, row); hudParts(h).forEach(e => { e.textContent = ""; }); }
   }
   if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
   runInto(bt, G, qi, my);

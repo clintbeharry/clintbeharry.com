@@ -192,14 +192,14 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    itself reads as work in progress. */
 /* it wraps rather than truncating: on a phone the line was being cut off
    mid-sentence, which is a poor way to explain anything */
-#hud{letter-spacing:.02em;line-height:1.35;
+#ht{letter-spacing:.02em;line-height:1.35;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
     var(--dimmer) 66%, var(--dimmer) 100%);
   background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
-  transition:opacity .5s ease}
+  transition:opacity .5s ease;display:block}
 /* ONE WAVE, CROSSING THE PAGE.
 
    Not one wave per element. Three elements each running a wave across its
@@ -272,7 +272,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 @keyframes sweep{0%{background-position:-132vw 0}100%{background-position:32vw 0}}
 .turn.bot.spoken #hud,.turn.bot.quiet #hud{opacity:0}
 @media (prefers-reduced-motion:reduce){
-  #hud{animation:none;background:none;color:var(--dimmer)}
+  #ht{animation:none;background:none;color:var(--dimmer)}
 }
 .turn.bot .answer{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
 /* A word cools to the page's ink over a couple of seconds after it is taken,
@@ -658,8 +658,28 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* The caption used to be pinned inside the stage. It lives in the message's
    own line now, beside the thinking mark, so it is laid out rather than
    placed: absolute positioning left it stuck to the corner of the window. */
+/* FIVE NAMED STAGES, AND WHAT IS HAPPENING IN EACH.
+
+   This line used to say only what the machine was doing at that instant,
+   which is the interesting half and useless on its own: a reader watching
+   "every direction in this space is a kind of meaning" has no idea whether
+   that is the beginning, the middle or the end of anything, or what the
+   thing is called that they would have to look up to read more. The process
+   has five named stages and the piece knew all five internally and showed
+   none of them.
+
+   So the stage goes above its own description: the number and the name in
+   the accent, the sentence underneath in the same grey it always was. The
+   travelling sheen stays on the description only. On the heading it read as
+   decoration, because a heading that is three words long does not need to
+   announce that work is in progress, and the two of them sweeping at once
+   was two things moving where one would do. */
 .hud{font-family:var(--mono);font-size:11.5px;pointer-events:none;
   letter-spacing:.02em;min-width:0}
+#hs{display:block;font-size:14px;font-weight:650;letter-spacing:.01em;
+  color:var(--clay);margin:0 0 3px;line-height:1.2}
+#hs:empty{display:none}
+#hs i{font-style:normal;opacity:.52;margin-right:.5em}
 /* parked offscreen until a turn claims it, at a real size so the canvas
    does not have to be resized from zero when it lands */
 #park{position:fixed;left:-10000px;top:0;width:1000px;height:560px}
@@ -1107,7 +1127,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
    another, and they are each under a second and none of them is large-area
    parallax. */
 @media (prefers-reduced-motion:reduce){
-  .sheen,.cast,#hud{animation:none!important}
+  .sheen,.cast,#ht{animation:none!important}
 }
 </style>
 </head>
@@ -1152,7 +1172,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     <i class="pane"><i class="sheen"></i></i>
     <i class="door up"><i class="cast"></i></i>
     <i class="door dn"><i class="cast"></i></i>
-    <div class="hud" id="hud"></div>
+    <div class="hud" id="hud"><b id="hs"></b><span id="ht"></span></div>
   </div>
   <span class="tr" id="tr">
     <button class="trb" id="prev" aria-label="Previous step"><svg viewBox="0 0 13 13" aria-hidden="true">
