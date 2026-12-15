@@ -309,38 +309,20 @@ function labels(){
   HOT.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,VW,VH);
   cam.getWorldDirection(FWD);
-  /* THE LIGHTS THEMSELVES, UNDER THE WORDS.
+  /* NO LIGHT IS DRAWN. THE WORDS ARE THE LIGHT.
 
-     The falloff alone makes the pools separate but not lit: words simply
-     stop, which reads as them running out rather than as seven things each
-     standing in its own light. A soft disc under each one, sized by that
-     pool's own reach carried through the same lens as the type, does the
-     rest -- and because it is sized by projecting a point at the reach
-     rather than by a number in pixels, it stays right as the camera turns
-     and moves, which a fixed radius would not. */
-  if(SPOT>.01){
-    const RT=new THREE.Vector3(), UP=new THREE.Vector3(), FW=new THREE.Vector3();
-    cam.matrixWorld.extractBasis(RT,UP,FW);
-    for(const n of NODES){
-      if(!n.lamp) continue;
-      const a=n.p.clone().project(cam);
-      if(a.z<-1||a.z>1) continue;
-      const e=n.p.clone().addScaledVector(RT,n.lamp).project(cam);
-      const ax=(a.x*.5+.5)*VW, ay=(-a.y*.5+.5)*VH;
-      const rad=Math.max(30,Math.abs((e.x-a.x)*.5*VW));
-      /* an ellipse, not a disc: the pool itself is stretched upright by
-         KIDUP to use the height the pane has, and a round light under an
-         oval of words lights the wrong shape */
-      const g=ctx.createRadialGradient(0,0,0,0,0,rad);
-      g.addColorStop(0,"rgba(255,244,238,"+(.150*SPOT).toFixed(4)+")");
-      g.addColorStop(.34,"rgba(255,247,243,"+(.074*SPOT).toFixed(4)+")");
-      g.addColorStop(.66,"rgba(255,250,248,"+(.024*SPOT).toFixed(4)+")");
-      g.addColorStop(1,"rgba(255,255,255,0)");
-      ctx.save(); ctx.translate(ax,ay); ctx.scale(1,Math.min(KIDUP,2.1)*.92);
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,rad,0,7); ctx.fill();
-      ctx.restore();
-    }
-  }
+     There was a soft grey disc under each pool, which is what a spotlight
+     looks like and the wrong thing to put on this screen. The words here
+     are grey on near-black and the dimmer ones are the whole point: laying
+     a pale wash behind them lifts the floor under exactly the type that had
+     the least contrast to spare, so the faintest associations -- the ones
+     the reveal below is working to show you -- got harder to read the
+     moment they were lit.
+
+     The pool's own type carries it instead. Near the word it is at full
+     strength, further out it fades, and past the edge it is not there at
+     all. A gradient made of the thing being looked at rather than of
+     lighting over the top of it. */
   const list=[];
   /* how far the camera is standing off the middle of whatever it is
      looking at, which is what the two fades below are measured against:
@@ -385,11 +367,18 @@ function labels(){
        volume is then a thing moving through a volume, which is what it is. */
     const near=cl((d-CDIST*.26)/(CDIST*.30));
     const far=cl((CDIST*1.62-d)/(CDIST*.34));
-    /* and the spotlight falls off with distance from the word this one
-       belongs to, so a pool has no edge to read a relationship across. Set
-       once when the pool is laid out, since it is a fact about the layout;
-       SPOT decides how much of it is applied. */
-    const sp=n.spot===undefined?1:n.spot;
+    /* and how visible it is at this moment: how far out it sits in its own
+       pool, against how far the reveal has got. Two terms. The front edge
+       is where the reveal has reached, with a soft band on it so words
+       arrive rather than switch on; the falloff is permanent, so even once
+       everything is out the near ones are still the bright ones and the
+       pool reads from its middle. SPOT decides how much of either applies,
+       which is how the whole thing dissolves into the attention volume. */
+    let sp=1;
+    if(SPOT>0&&n.rad!==undefined){
+      const edge=cl((REVEAL*1.14-n.rad)/.19);
+      sp=edge*Math.max(0,1-Math.pow(n.rad,1.75)*.94);
+    }
     list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,
                s:cl(REF/d,.60,2.1),z:v.z,f:near*far*(1-SPOT*(1-sp))});
   }
@@ -788,7 +777,7 @@ let KIDR=66, KIDUP=1.3;
    SPOT at 0 is the attention volume: one field, everything reachable. The
    step from one to the other is not a scene change, it is the claim the
    next stage makes, so it is animated rather than cut. */
-let SPOT=0; 
+let SPOT=0, REVEAL=1; 
 const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
@@ -1437,7 +1426,7 @@ async function sequence(){
   ROWG  = rows > 1 ? Math.min(band * 2, typePx * 2.25 * perPx) : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
-  SPOT=0; for(const n of NODES){ n.lamp=0; n.spot=undefined; }
+  SPOT=0; REVEAL=1; for(const n of NODES){ n.rad=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -1678,77 +1667,50 @@ async function sequence(){
        stretch from KIDUP itself. kidReach() is already the vertical one, so
        using it here squared the stretch and spread the light over so much
        of the pane that none of it was visible anywhere. */
-    words[i].lamp=KIDR*1.28; words[i].spot=1;
+    words[i].rad=0;          /* the word itself is always out */
     kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
       r.n.op=.17+r.rel*.55; r.n.dr=.40; r.n.am=6.5;
       r.n.size=.88+r.rel*.34;
-      /* the pool's own light. The radius a neighbour sits at is decided by
-         how related it is, so the falloff can be read straight off that
-         rather than measured again: the nearest sit at .38 of the reach and
-         the furthest at .72, and the furthest go out entirely. A square law,
-         which is what a light does. */
-      const u=cl(((.38+(1-r.rel)*.34)/.72-.40)/.60);
-      r.n.spot=Math.max(0,1-Math.pow(u,1.45)*1.06);
+      /* how far out in its own pool this one sits, from 0 at the word to 1
+         at the rim. The radius a neighbour is placed at is decided by how
+         related it is, so this is read straight off that rather than
+         measured again. Everything the drawing does with it is in the draw,
+         because it changes every frame while the reveal expands. */
+      r.n.rad=cl(((.38+(1-r.rel)*.34)-.38)/.34);
       if(r.e2) r.e2.op=0;
     });
   });
   if(window.partDoors){ await window.partDoors(); if(me!==run) throw ABORT; }
 
-  /* and these are the words the camera is not allowed to lose. frame()
-     projects them every frame and corrects the aim and the distance from
-     where they actually land, which is the only way this has ever held:
-     the sentence is a line, swinging round it brings one end much nearer
-     than the other, and the near end crosses the frame several times
-     faster than the middle. */
+  /* and these are the words the camera is not allowed to lose. The camera
+     no longer moves in this step, so there is nothing here for the servo to
+     correct -- which is the point of leaving it in: it costs a handful of
+     projections a frame and it is the only thing standing between a narrow
+     window, or a long question, and a word off the side of the glass. */
   FITW=words.map(n=>n.h); FITM=.84;
   await clock(HOLD+SWEEP+TINT+180,(_,el)=>{
-    /* ONE SWOOP, NOT A SWAY.
+        /* THE REVEAL IS THE ANIMATION, AND THE CAMERA HOLDS STILL.
 
-       The first version of this was two sine waves, which is a camera
-       rocking: it goes somewhere, comes back, and goes there again, and the
-       coming back is what makes it read as a fidget rather than as a move.
-       Nothing is learned on the return leg that was not learned on the way
-       out, and a view that keeps returning to where it started tells you
-       the thing is being wobbled rather than looked around.
+       There was a camera move here: a spiral, out and around and down. It
+       was a good move and it was describing the wrong thing. A camera
+       travelling around an arrangement says LOOK AT THE SHAPE OF THIS, and
+       the shape is the one part of this stage that carries no claim --
+       where a neighbourhood is parked on the screen is a layout decision,
+       and the piece says so. The move was selling the invented half.
 
-       One pass instead, from one angle to another and no further, mostly
-       around the upright with a little rise and a little tilt: light
-       crossing a landscape rather than a hand jiggling a model. It eases out
-       so it is quickest at the start, when the words have just been
-       uncovered and the depth is the news, and almost still by the end,
-       when the reader is looking at particular words and the movement would
-       be in the way. */
-    /* ONE SPIRAL, AND NO POSITION VISITED TWICE.
+       What is actually happening here is a lookup, and a lookup has a
+       natural shape of its own: nearest first, then further out. So the
+       word arrives with the handful of things closest to it and the circle
+       widens from there, in every pool at once. A reader watches each word
+       acquire its company in order of how close it is, which is the order
+       the table itself is in, and the thing that moves is the thing the
+       measurement is about.
 
-       Three things move at once and none of them returns: the camera swings
-       around the upright, climbs, and closes in. Because the climb and the
-       close are monotonic the path is a spiral, so no point on it is ever
-       occupied again even where the swing crosses back through the middle.
-       That crossing is the point. A move that only leans to one side shows
-       one oblique view of a flat arrangement and leaves you wondering what
-       the other side looked like. This one starts square on, falls away to
-       the left, travels right across the whole field and ends well round
-       the other side, so the sentence has been seen from four or five
-       genuinely different places by the time it settles.
-
-       The swing is a smoothstep with a bump taken out of its first third,
-       which is what gives the early fall to the left. Both ends have zero
-       slope, so it neither jerks into motion nor stops dead. The climb runs
-       a fifth-order ease against s^.78, which peaks earlier than the swing,
-       so heading and height are never in lockstep and the path never
-       flattens into an arc on one plane. */
-    const s=cl(el/(HOLD+SWEEP+TINT+180));
-    const sm=s*s*(3-2*s), sm5=k=>k*k*k*(k*(k*6-15)+10);
-    const bump=Math.pow(Math.sin(Math.PI*Math.pow(s,.62)),3);
-    AUTO=true;
-    /* and it has to end somewhere the sentence can still be read. The
-       amount of turn is settled above, in FITW: whatever the swing does,
-       the words of the question stay on the glass because the camera is
-       corrected from where they actually project. */
-    const AZ=.165;
-    ORBA=AZ*sm-.07*bump;            /* 0 -> -2.5deg -> +9.5deg */
-    ORBP=.055*sm5(Math.pow(s,.78)); /* and a little rise */
-    CAMR=CAM2*(1-.028*sm5(s))*FITR;
+       It also sets up the next stage properly. Seven circles widening at
+       once and never touching, then the walls coming down: that reads as
+       the moment the words start reaching each other, which is exactly
+       what attention is and exactly when it happens. */
+    REVEAL=.14+.86*io(cl(el/(HOLD+SWEEP+TINT)));
     CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
@@ -2697,7 +2659,6 @@ async function sequence(){
          to suit, which is backwards: nothing moves until the separation
          that was keeping them apart has gone. */
       SPOT=1-io(seg(el,260,1100));
-      if(SPOT<=.001) for(const n of NODES) n.lamp=0;
       place(curA,curB,io(seg(el,0,1250)));
       /* THE WEB STAYS UP from here to the end of the step. It is what makes
          the volume a volume: without it the words are a scatter of type at
@@ -2746,48 +2707,21 @@ async function sequence(){
 
     /* ---------- 5 · one word at a time ---------- */
     mark(me,5,"5 / 7");
-    /* carried from one beat into the next: see the note on the turn below */
-    let carA=0, carB=0;
+    /* where the beat below starts its single movement from, handed over by
+       the frame that used to run the turn */
+    let FRA=null, FRB=null, FRS=null;
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
       census(i);
       if(!i) light(i,0,0,1);
       if(i){
         const fA=curA, fB=curB, fS=SH.clone();
-        /* THE TURN ARRIVES AND KEEPS GOING, AND IT IS DIFFERENT EVERY TIME.
-
-           Every beat used to ease in, ease out, land on its word and then
-           add the same fixed .22 of drift in the same direction. Seven
-           times. However different the words were, the camera did the
-           identical thing at each of them, which is the surest way to make
-           a reader stop looking: the motion stopped carrying information
-           after the second one.
-
-           It carries two things now. The approach is an ease-OUT rather
-           than an ease-in-out, so it leaves at speed -- picking up exactly
-           where the last beat's drift had got to, which is why there is no
-           stop between them -- and then slows hard into the word. And what
-           follows is not a constant: it is this turn's own direction, at a
-           size set by how far this turn had to come. A word on the far side
-           of the volume arrives with momentum and keeps swinging; a word
-           already nearly in front barely moves. The variety is not styling,
-           it is the geometry of where the words actually are. */
-        const dA=AIM[i][0]-fA, dB=AIM[i][1]-fB;
-        carA=cl(Math.abs(dA)*.40,.045,.26)*(dA<0?-1:1);
-        carB=cl(Math.abs(dB)*.34,.012,.10)*(dB<0?-1:1);
-        await clock(TURN,(_,el)=>{
-          const t=1-Math.pow(1-cl(el/TURN),2.5);
-          curA=lerp(fA,AIM[i][0],t); curB=lerp(fB,AIM[i][1],t);
-          SH.lerpVectors(fS,SHA[i],t);     /* and it travels, see SHA */
-          CUR=i; CLIT=0;
-          /* the old network breaks and the new one forms DURING the turn, so
-             the rotation is what rebuilds the volume rather than something
-             that happens to it */
-          CLIT=io(t)*.5;
-          light(i,0,0,io(cl(el/(TURN*.86))));
-          place(curA,curB);
-        });
-        if(me!==run) throw ABORT;
+        /* where this beat's single movement sets off from, and at what
+           speed: wherever the last one had drifted to, which is what makes
+           the string of them continuous. The movement itself, and the
+           overshoot that keeps it from stopping on the word, are worked out
+           below where the whole leg is timed. */
+        FRA=fA; FRB=fB; FRS=fS;   /* the beat below is one movement, see there */
       }
       /* SAY WHAT THE LINES ARE, NOT JUST WHAT ONE OF THEM MEANS.
 
@@ -2809,7 +2743,7 @@ async function sequence(){
          meaning rather than grammar. So most lines have no caption, and the
          reason is worth a clause rather than a silence. */
       const N=P.adds.length;
-      hud(N
+      const LINE=(N
         ? (P.pull
             ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
               +" the sentence put in reach. Take “"+QW[P.pull.i]
@@ -2818,19 +2752,55 @@ async function sequence(){
               +" the sentence put in reach, none of them traceable to one "
               +"other word")
         : "“"+P.w+"”, and the neighbourhood it arrived with");
-      await clock(WORK,(_,el)=>{
-        const lit=io(cl(el/420)), arrive=io(cl((el-280)/1050));
-        P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));
-        /* and it coasts: the same direction it came in on, slowing the whole
-           way, so the beat is the tail of one movement rather than a stop
-           followed by a nudge */
-        const c=1-Math.pow(1-cl(el/WORK),2.2);
-        curA=AIM[i][0]+c*carA; curB=AIM[i][1]+c*carB;
-        CUR=i; CLIT=.42+lit*.58;
-        light(i,lit,arrive,1);
+      /* ONE MOVEMENT PER BEAT, WITH THE WORD IN THE MIDDLE OF IT.
+
+         This was two clocks and that is what the stopping was. The first
+         eased OUT, so by its last frame the camera was barely moving; the
+         second eased IN from nothing, so it set off again from a standstill.
+         Between them the velocity went to zero and back, once per word,
+         seven times, and no amount of tuning either curve separately fixes
+         a seam that is made by there being two of them.
+
+         One clock, one curve, decelerating the whole way. It is aimed past
+         the word rather than at it -- 43% past, which is the fraction that
+         puts the word exactly under the camera at the moment the labels
+         appear, worked out from where this ease is at that instant. So the
+         camera is still travelling when the beat's claim arrives, it is
+         travelling slowly, and it keeps going. Nothing stops. The next beat
+         picks it up wherever it has drifted to and sets off again, which is
+         an acceleration away from a word rather than a start from a dead
+         stop, and that is what makes the string of them read as one pass
+         through a space instead of seven visits. */
+      const LEG=TURN+WORK, HIT=1-Math.pow(1-TURN/LEG,2.3);
+      const tA=FRA===null?curA:FRA, tB=FRB===null?curB:FRB;
+      const gA=AIM[i][0]+(AIM[i][0]-tA)*(1/HIT-1);
+      const gB=AIM[i][1]+(AIM[i][1]-tB)*(1/HIT-1);
+      const sS=FRS||SH.clone();
+      let said=false;
+      await clock(LEG,(_,el)=>{
+        const e=1-Math.pow(1-cl(el/LEG),2.3);
+        curA=lerp(tA,gA,e); curB=lerp(tB,gB,e);
+        if(el<TURN){
+          /* still arriving: the web rebuilds during the turn, so the
+             rotation is what makes the new volume rather than something
+             that happens to it */
+          const t=cl(el/TURN);
+          SH.lerpVectors(sS,SHA[i],1-Math.pow(1-t,2.3));
+          CUR=i; CLIT=io(t)*.5;
+          light(i,0,0,io(cl(el/(TURN*.86))));
+        }else{
+          if(!said){ said=true; hud(LINE); }
+          const w=el-TURN;
+          const lit=io(cl(w/420)), arrive=io(cl((w-280)/1050));
+          P.adds.forEach(o=>HSN[o.j].lerpVectors(o.from,o.to,arrive));
+          SH.copy(SHA[i]);
+          CUR=i; CLIT=.42+lit*.58;
+          light(i,lit,arrive,1);
+        }
         place(curA,curB);
       });
       if(me!==run) throw ABORT;
+      FRA=null; FRB=null; FRS=null;
     }
 
     /* ---------- 6 · all of it, then into the cursor ---------- */

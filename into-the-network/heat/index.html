@@ -263,11 +263,12 @@ function entropy(ps){
    ladder is a picture of the decisions. They answer different questions, and
    it is worth seeing which question the piece wants asked. */
 const VIEWS = [
+  ["Branches", "the answer set as running text, with each word's alternatives hanging under it on a trunk that thins as they leave: straight down, a corner, and out to the word"],
   ["Stack", "every alternative under its word, lit by its odds at this temperature"],
   ["River", "one band of probability splitting left to right: the spine is the chance of the sentence so far, and every ribbon that peels off is a road not taken, as thick as it was likely"],
   ["Ladder", "the same thing as a tree: the spine runs straight, branches leave at an angle, thickness is probability"]
 ];
-let view = 1;
+let view = 0;
 const MB = document.getElementById("modes");
 VIEWS.forEach((v, i) => {
   const b = document.createElement("button");
@@ -279,6 +280,107 @@ VIEWS.forEach((v, i) => {
   MB.appendChild(b);
 });
 function mono(){ return getComputedStyle(document.body).getPropertyValue("--mono"); }
+
+/* BRANCHES. The answer as running text, with its roads not taken under it.
+
+   The ladder had everything at an angle and everything curved, which turns
+   a set of decisions into a drawing of a plant. This is the same data set
+   like type: the fourteen words run left to right and wrap the way a
+   sentence does, and under each one its alternatives hang on a single trunk
+   -- straight down, a small corner, straight out to the word.
+
+   The trunk carries information rather than just joining things up. Between
+   one spur and the next it is as thick as everything still below it, so it
+   thins on the way down exactly as the alternatives peel off, and a word
+   whose second choice was nearly as good has a trunk that stays fat for two
+   rungs. The spur itself is as thick as that one word's own probability.
+   Nothing here is at an angle, which is the point: these are not forces,
+   they are entries in a list that was sorted.
+
+   Wrapping is the reason to build it this way at all. Thirteen words is one
+   line on a desktop and three on a phone, and the thing has to still be
+   readable as a sentence when it breaks -- which an angled tree never is,
+   because its branches cross the line below. */
+function branches(T){
+  const m = mono();
+  const padL = 18, padR = 14;
+  const ROW = 15, HEAD = 26, GAP = 20;
+  const MAXK = 6;
+  X.textBaseline = "alphabetic";
+  X.font = "600 13px " + m;
+  /* how deep each word's stack is at this temperature, so a line of text
+     knows how much room to leave under it before the next one starts */
+  const cols = ST.map(st => {
+    const hp = heat(st.cands, T);
+    const keep = [];
+    for(let k = 1; k < hp.length && keep.length < MAXK; k++){
+      if(hp[k].p < .004) break;
+      keep.push(hp[k]);
+    }
+    /* the column is as wide as its widest thing, not as its heading. Sized
+       on the spine word alone, a column headed "a" whose alternatives
+       include "refrigeration" laid that word straight across the next
+       column's trunk. */
+    const w = X.measureText(st.cands[0].w.trim() || "·").width;
+    X.font = "10px " + m;
+    let aw = 0;
+    keep.forEach(k => { aw = Math.max(aw, X.measureText(k.w.trim() || "·").width); });
+    X.font = "600 13px " + m;
+    return { w: Math.max(w, aw + 15, 26), top: hp[0].p, alt: keep,
+             word: st.cands[0].w.trim() || "·" };
+  });
+  /* break into lines */
+  const lines = [];
+  let cur = [], x = padL;
+  cols.forEach(c => {
+    const adv = c.w + 24;
+    if(x + adv > W - padR && cur.length){ lines.push(cur); cur = []; x = padL; }
+    c.x = x; cur.push(c); x += adv;
+  });
+  if(cur.length) lines.push(cur);
+
+  let y = HEAD;
+  lines.forEach(ln => {
+    const deep = Math.max.apply(null, ln.map(c => c.alt.length));
+    ln.forEach(c => {
+      X.fillStyle = "#d97757"; X.font = "600 13px " + m; X.textAlign = "left";
+      X.fillText(c.word, c.x, y);
+      X.fillStyle = "#ffffff3d"; X.font = "9px " + m;
+      X.fillText((c.top * 100).toFixed(0) + "%", c.x + 11, y + 11);
+      if(!c.alt.length) return;
+      const tx = c.x + 2.5;                      /* the trunk */
+      let below = 0;
+      c.alt.forEach(a => { below += a.p; });
+      let run = below;
+      c.alt.forEach((a, k) => {
+        const ry = y + 24 + k * ROW;
+        X.strokeStyle = "#ffffff30";
+        X.lineWidth = Math.max(.6, Math.min(7, run * 13));
+        X.beginPath();
+        X.moveTo(tx, k === 0 ? y + 5 : y + 24 + (k - 1) * ROW);
+        X.lineTo(tx, ry - 4);
+        X.stroke();
+        /* the corner and the spur, at this one word's own thickness */
+        X.strokeStyle = "rgba(255,255,255," + Math.min(.44, .11 + a.p * 1.3).toFixed(3) + ")";
+        X.lineWidth = Math.max(.6, Math.min(7, a.p * 13));
+        X.beginPath();
+        X.moveTo(tx, ry - 4);
+        X.quadraticCurveTo(tx, ry, tx + 5, ry);
+        X.lineTo(tx + 9, ry);
+        X.stroke();
+        X.globalAlpha = Math.min(1, .34 + a.p * 1.8);
+        X.fillStyle = "#ffffff"; X.font = "10px " + m;
+        X.fillText(a.w.trim() || "·", tx + 13, ry + 3.2);
+        X.globalAlpha = 1;
+        run -= a.p;
+      });
+    });
+    y += 24 + deep * ROW + GAP;
+  });
+  X.fillStyle = "#ffffff52"; X.font = "10px " + m; X.textAlign = "left";
+  X.fillText("trunk: everything still to come. spur: that word's own odds.",
+             padL, H - 7);
+}
 
 /* RIVER. The honest Sankey.
 
@@ -404,8 +506,9 @@ function paint(){
   const T = +SL.value / 100;
   TV.textContent = T.toFixed(2);
   X.clearRect(0, 0, W, H);
-  if(view === 1){ river(T); readout(T); return; }
-  if(view === 2){ ladder(T); readout(T); return; }
+  if(view === 0){ branches(T); readout(T); return; }
+  if(view === 2){ river(T); readout(T); return; }
+  if(view === 3){ ladder(T); readout(T); return; }
   const n = ST.length;
   const padL = 14, padR = 14;
   const cw = (W - padL - padR) / n;

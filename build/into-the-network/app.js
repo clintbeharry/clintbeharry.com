@@ -2734,32 +2734,34 @@ function actions(t){
      Put where the transport was, the change reads as what it is: five
      controls becoming two, in the same row, at the same size. Nothing is
      added under the sentence, so nothing below the sentence moves. */
+  /* INTO THE ROW THE STEERING WAS IN.
+
+     Not above the answer and not below it: the same row, so five controls
+     becoming two is a filtering of something already on screen rather than
+     a new object appearing somewhere else. The row belongs to the turn,
+     unlike the transport itself, so each answer keeps its own working pair
+     once the next question has taken the steering away.
+
+     That row has been holding the stepper all along, so putting these in it
+     usually changes nothing about its height. Usually is not always, and
+     the one thing this sequence may not do is move the sentence: measured
+     before and after, and whatever it cost comes off the margin the answer
+     carries out of the glass. */
   const rep = t.querySelector(".reply");
-  if(!rep){ t.appendChild(a); return; }
-  t.insertBefore(a, rep);
-  /* AND THE SENTENCE STILL DOES NOT MOVE.
-
-     The answer is carrying a margin above it, put there when it came out of
-     the glass so that it would land on the exact pixel it was standing on
-     when the doors met. Inserting anything before it adds to that margin
-     and pushes it down, and simply dropping the margin would drop the
-     sentence by the height of the room the glass used to take.
-
-     So the margin is divided rather than added to: the controls take all of
-     it but the last few pixels, which the sentence keeps as the air between
-     the two. The total above the answer is unchanged to the pixel, the
-     answer stays where it was, and the controls end up where the eye is
-     already looking instead of stranded under the question. */
-  const g = parseFloat(rep.style.marginTop) || 0;
-  const ah = a.offsetHeight || 22, keep = 12;
-  if(g > ah + keep){
+  const row = t.querySelector(".who .wrow");
+  if(!row){ if(rep) t.insertBefore(a, rep); else t.appendChild(a); return; }
+  const y0 = rep && rep.isConnected ? rep.getBoundingClientRect().top : null;
+  row.appendChild(a);
+  if(y0 === null) return;
+  const d = rep.getBoundingClientRect().top - y0;
+  if(Math.abs(d) > .5){
+    const m = parseFloat(rep.style.marginTop) || 0;
     const tr0 = rep.style.transition;
     rep.style.transition = "none";
-    a.style.marginTop = (g - ah - keep) + "px";
-    rep.style.marginTop = keep + "px";
+    rep.style.marginTop = (m - d) + "px";
+    rep.__gap = m - d;
     void rep.offsetHeight;
     rep.style.transition = tr0;
-    rep.__gap = keep;
   }
 }
 
