@@ -595,7 +595,14 @@ function clock(ms,onTick){
   });
 }
 const sleep=ms=>clock(ms,()=>{});
+/* A frame number, so a thing drawn on the overlay can tell whether it was
+   also drawn on the frame before. A label uses it to know the difference
+   between moving and appearing: one eases, the other does not. */
+let FRAME=0;
+/* where each label was drawn last, against the pair of words it names */
+const PLATEAT=new Map();
 function frame(now){
+  FRAME++;
   requestAnimationFrame(frame);
   if(!paused) GT=now;
   for(const n of NODES){
@@ -2772,22 +2779,113 @@ async function sequence(){
            if every seat is taken does it stand down, which with eighteen
            already placed is a fair reason. */
         {
+          /* A LABEL MOVES. IT DOES NOT TELEPORT.
+
+             The seat was chosen fresh every frame by walking a list of
+             offsets and taking the first one nothing else had claimed, and
+             the volume is turning the whole time: a plate two pixels from
+             another plate's corner would lose its seat on one frame, take
+             the next one down the list, and get its old one back a frame
+             later. From the outside that is a word flicking between two
+             places several times a second while the cloud rotates
+             peacefully behind it. The algorithm was right and what it did
+             was unreadable.
+
+             Two changes, and the second matters more than the first.
+
+             IT REMEMBERS. The seat the search picks is a TARGET; where the
+             plate is drawn is its own position easing toward that target a
+             fraction of the distance each frame. A seat change becomes a
+             short slide. The memory hangs off the pull itself, so it
+             survives for as long as the label has anything to say, and a
+             label appearing for the first time starts at its target rather
+             than sliding in from wherever it was last time.
+
+             IT IS LESS FUSSY. Touching used to be enough to give up a
+             seat, which in a field of twenty plates means nearly every
+             plate is contesting with somebody on nearly every frame. They
+             are small, white on dark, and set across the line they belong
+             to: two of them sharing a corner is legible, and the eye
+             sorts it out faster than it sorts out a word that will not
+             stay still. A seat is only refused now when more than half of
+             it is buried, which leaves the search doing what it is for --
+             keeping a plate off the middle of another one -- and not much
+             else. */
+          /* A LABEL MOVES. IT DOES NOT TELEPORT.
+
+             The seat was chosen fresh every frame by walking a list of
+             offsets and taking the first one nothing else had claimed, and
+             the volume is turning the whole time: a plate two pixels from
+             another plate's corner lost its seat on one frame, took the
+             next one down the list, and got its old one back a frame
+             later. From the outside that is a word flicking between two
+             places several times a second while the cloud rotates
+             peacefully behind it.
+
+             WHAT IS EASED IS THE SEAT, NOT THE POSITION. A plate has two
+             reasons to move and only one of them is a fault. It slides
+             along its line all the time because the line's ends are moving
+             as the camera turns, and that has to be followed exactly or
+             the label comes loose from the thing it names. The jump is the
+             other reason: the search handing back a different offset. So
+             the offset is what carries over between frames -- the fraction
+             along the line and the step to one side of it, both eased
+             toward whatever the search just asked for -- and the position
+             is worked out from the eased offset against this frame's
+             geometry. Camera motion is exact, a change of mind is a short
+             glide, and the two no longer have to be told apart after the
+             fact.
+
+             AND IT KEEPS ITS SEAT WHERE IT CAN. The seat it already has is
+             tried first and kept unless it has become genuinely bad, so
+             two plates drifting past each other do not trade places and
+             trade back.
+
+             IT IS ALSO LESS FUSSY. Touching used to be enough to give a
+             seat up, which in a field of twenty plates means nearly every
+             plate is contesting with somebody on nearly every frame. They
+             are small, white on dark, and set across the line they belong
+             to: two sharing a corner is legible, and the eye sorts that
+             out faster than it sorts out a word that will not stay still.
+             A seat is refused now only when more than half of it is
+             buried. */
           const SEATS=[0,.13,-.10,.26,-.20,.40];
           const PERP=[0,0,0,-1,1,0];
-          let put=null;
-          for(let si=0;si<SEATS.length;si++){
-            const ff=cl(f+SEATS[si],.10,.86);
-            const px=-(ty-sy), py=(tx-sx);
-            const pl=Math.max(1,Math.hypot(px,py));
-            const off=PERP[si]*(hh+5);
+          const px=-(ty-sy), py=(tx-sx);
+          const pl=Math.max(1,Math.hypot(px,py));
+          const area=Math.max(1,(hw*2)*(hh*2));
+          const seatAt=(sf,sp)=>{
+            const ff=cl(f+sf,.10,.86), off=sp*(hh+5);
             const cx2=cl(sx+(tx-sx)*ff+px/pl*off, hw+2, Math.max(hw+2,VW-hw-2));
             const cy2=cl(sy+(ty-sy)*ff+py/pl*off, hh+2, Math.max(hh+2,VH-hh-2));
-            const box=[cx2-hw, cy2-hh, cx2+hw, cy2+hh];
-            if(!plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])){
-              put=[cx2,cy2,box]; break;
+            return [cx2,cy2,[cx2-hw,cy2-hh,cx2+hw,cy2+hh]];
+          };
+          const buried=box=>{
+            let ov=0;
+            for(const q of plates){
+              const w=Math.min(box[2],q[2])-Math.max(box[0],q[0]);
+              const h=Math.min(box[3],q[3])-Math.max(box[1],q[1]);
+              if(w>0&&h>0) ov+=w*h;
             }
+            return ov/area;
+          };
+          const pk=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
+          const was=PLATEAT.get(pk), live=was&&was.f===FRAME-1;
+          let want=-1;
+          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.5) want=was.si;
+          if(want<0){
+            let bestOv=1e9, bestSi=0;
+            for(let si=0;si<SEATS.length;si++){
+              const ov=buried(seatAt(SEATS[si],PERP[si])[2]);
+              if(ov<bestOv){ bestOv=ov; bestSi=si; }
+              if(ov<=.5){ bestSi=si; break; }
+            }
+            want=bestSi;
           }
-          if(!put) return;
+          const sf = live ? was.sf+(SEATS[want]-was.sf)*.13 : SEATS[want];
+          const sp = live ? was.sp+(PERP[want]-was.sp)*.13 : PERP[want];
+          PLATEAT.set(pk,{si:want,sf,sp,f:FRAME});
+          const put=seatAt(sf,sp);
           plates.push(put[2]);
           mx=put[0]; my=put[1];
         }

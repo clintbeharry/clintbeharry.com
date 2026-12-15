@@ -367,6 +367,15 @@ function pin(th, el, y){
 async function ask(text){
   const my = ++token;
   if(window.stopRun) window.stopRun();
+  /* AND ANY BRANCH VIEW STANDING OPEN ON AN OLDER ANSWER SHUTS.
+
+     It belongs to that answer and it hides it while it is up, so a question
+     asked with one open left the previous turn as a tree floating over a
+     paragraph that had been taken out of the flow: the old answer gone, its
+     glass still open above the new one, and nothing in the new turn with
+     any reason to tidy up after it. The view is a way of looking at an
+     answer, and asking something else is done looking. */
+  if(window.closeBranchView) closeBranchView();
   /* and the pad the last close left holding its answer up goes now, while
      the thread is about to grow by a whole turn and the bottom of it is not
      where anyone is looking */
@@ -1694,8 +1703,7 @@ async function writeReply(bot, G, my, at, qi){
      couple of orange numbers rising out of it, which reads as a fault
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
-  p.classList.add("done");
-  rails(p);                    /* .done, so this clears the tree rather than redrawing it */
+  settle(p);
   /* AND THE CAPTION GOES QUIET BEFORE THE DOORS MOVE, not after them.
 
      The mark and the caption are both alive: three dots pulsing on a loop
@@ -2168,6 +2176,37 @@ function fitGlass(p){
    not a spine. Redrawn after every word and on every reflow: the line breaks
    move as the sentence grows, and a rail drawn to where a word used to be is
    worse than no rail. */
+/* FINISHING A SENTENCE IS ONE OPERATION, not a class and a reminder.
+
+   .done was added in three places and the tree was taken down in one of
+   them, so forking from the hover panel left the whole canvas standing --
+   rails, trunks and spurs drawn around alternatives the stylesheet had
+   already hidden. Branches with no words beside them, which is exactly what
+   it looked like. The class and the clearing are the same act and they are
+   now the same call. */
+/* The clock for one segment of the spine. Per token rather than one loop
+   over all of them: only one is ever running, and it ends by itself when
+   the word it belongs to has arrived or the paragraph it was drawn in has
+   been cut away underneath it. */
+function growSpine(p, tok, ms){
+  tok.dataset.grow = "0";
+  const t0 = performance.now();
+  const tick = now => {
+    if(!tok.isConnected || !p.isConnected) return;
+    const t = Math.min(1, (now - t0) / Math.max(1, ms));
+    tok.dataset.grow = (1 - Math.pow(1 - t, 2.1)).toFixed(3);
+    rails(p);
+    if(t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function settle(p){
+  if(!p) return;
+  p.classList.add("done");
+  rails(p);
+}
+
 function rails(p){
   if(!p) return;
   let cv = p.__rails;
@@ -2220,15 +2259,33 @@ function rails(p){
        two words goes, rather than across the middle of them */
     wb.rail = Math.round(wb.by - wb.h * .30);
     const alts = [...t.querySelectorAll(".fan i.keep")]
-      .map(e => ({ b: box(e), p: +(e.dataset.p || 0) }))
+      .map(e => ({ b: box(e), p: +(e.dataset.p || 0),
+                   w: (e.firstChild && e.firstChild.nodeValue || "").trim() }))
       .sort((m, n) => m.b.y - n.b.y);
-    return { b, wb, alts, top: +(t.dataset.top || 0) };
+    return { b, wb, alts, top: +(t.dataset.top || 0),
+             grow: t.dataset.grow === undefined ? 1 : +t.dataset.grow };
   });
 
-  /* the spine first and under everything */
+  /* THE SPINE GROWS INTO ITS WORD.
+
+     A segment used to appear whole the instant the word it ran to had
+     settled, so a sentence being written was a rail flicking into
+     existence a piece at a time, and the one thing a spine is for -- the
+     sense of a single line being drawn through the answer from left to
+     right -- was the thing the drawing of it destroyed. Each segment now
+     reaches from the word behind it toward the word ahead, and arrives
+     exactly as that word does: the growth is started by the word landing
+     and runs for as long as the word's own settling does, so the line
+     touches the word at the moment the word is there.
+
+     Held per column rather than per frame, because the paragraph reflows
+     as it fills: a segment half drawn when the line breaks under it must
+     carry on from where it is in the NEW geometry, not restart. */
   X.lineCap = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
+    const g = c.grow;
+    if(g <= 0) continue;
     /* and lighter than the branch view's, because there the rail runs
        across wide columns and here it runs through short gaps between
        words, where six pixels of it reads as a strikethrough */
@@ -2245,11 +2302,18 @@ function rails(p){
     X.beginPath();
     if(c.wb.x > a.wb.x){
       const y = (ay + cy) / 2;
-      X.moveTo(a.wb.x + a.wb.w + 2, y);
-      X.lineTo(c.wb.x - 2, y);
+      const x0 = a.wb.x + a.wb.w + 2, x1 = c.wb.x - 2;
+      X.moveTo(x0, y);
+      X.lineTo(x0 + (x1 - x0) * g, y);
     }else{
-      X.moveTo(a.wb.x + a.wb.w + 2, ay); X.lineTo(W - 2, ay);
-      X.moveTo(2, cy); X.lineTo(c.wb.x - 2, cy);
+      /* across a break it is one run in two pieces, so the growth is spent
+         on the first piece and then the second, not on both at once */
+      const x0 = a.wb.x + a.wb.w + 2, e0 = W - 2;
+      const x1 = 2, e1 = c.wb.x - 2;
+      const l0 = Math.max(1, e0 - x0), l1 = Math.max(1, e1 - x1);
+      const run = (l0 + l1) * g;
+      X.moveTo(x0, ay); X.lineTo(x0 + Math.min(run, l0), ay);
+      if(run > l0){ X.moveTo(x1, cy); X.lineTo(x1 + (run - l0), cy); }
     }
     X.stroke();
   }
@@ -2263,18 +2327,38 @@ function rails(p){
     const tx = c.wb.x + 1.5;
     let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, k) => {
+      /* ONE BRANCH, ONE STROKE, ONE COLOUR.
+
+         The drop and the corner were two different greys at two different
+         alphas: a flat #ffffff26 down and an alpha that climbed with the
+         odds out, so the turn was routinely brighter than the thing it
+         turned off, and a branch read as two unrelated marks that happened
+         to meet. Drawn as one path now, from the point on the trunk where
+         this branch leaves it, round the corner, out to its word.
+
+         And in that word's own colour, at the alpha its odds earn. The
+         colour in this piece means where a word sits in the attention head
+         the cloud is drawn in, and the line running to a word is part of
+         that word: a grey rail beside a green word was the only place
+         where a line and the thing it pointed at disagreed about what they
+         were. The part of the trunk above the branch stays neutral,
+         because up there it is carrying all of them. */
       const ry = a.b.y + a.b.h / 2;
       const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
-      X.strokeStyle = "#ffffff26";
+      const al = Math.min(.46, .22 + a.p * 1.1);
+      X.strokeStyle = "rgba(255,255,255," + (al * .62).toFixed(3) + ")";
       X.lineWidth = Math.max(.5, Math.min(5, run * 11));
       X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry - 3); X.stroke();
-      X.strokeStyle = "rgba(255,255,255," + Math.min(.40, .10 + a.p * 1.3).toFixed(3) + ")";
+      const hue = window.hueOf ? window.hueOf(a.w || "", .60) : null;
+      X.globalAlpha = al;
+      X.strokeStyle = hue || "#ffffff";
       X.lineWidth = Math.max(.5, Math.min(5, a.p * 11));
       X.beginPath();
       X.moveTo(tx, ry - 3);
       X.quadraticCurveTo(tx, ry, tx + 4, ry);
       X.lineTo(Math.max(tx + 6, a.b.x - 2), ry);
       X.stroke();
+      X.globalAlpha = 1;
       run -= a.p;
     });
   });
@@ -2297,6 +2381,12 @@ async function writeWords(p, caret, steps, my, rate){
     tok.appendChild(caret);
     growGlass(p);
     scroll();
+    /* and the spine sets off for it. The run is the whole time between the
+       field opening and the word taking its place on the line, so the rail
+       is still travelling while the candidates are up and lands with the
+       one that wins: the line is drawn through the answer at the speed the
+       answer is being decided, rather than catching up afterwards. */
+    growSpine(p, tok, 315 * rate);
 
     const w = wires(tok, fan, field, wi);
     fan.classList.add("in");
@@ -2701,14 +2791,31 @@ function inspector(p){
        e.relatedTarget.closest(".fan")) return;
     clearGhost();
   });
+  /* THE PANEL SHOWS. IT DOES NOT CHOOSE.
+
+     A row used to be takeable where it stood, which made two ways of doing
+     the same thing and they did not behave the same. The panel is a few
+     rows wide and gone when the pointer moves, so a branch taken from it
+     was taken out of a glimpse: no sight of what the rest of the sentence
+     was offering, no sight of what the branch would cost, and the answer
+     rewritten underneath a panel that had already closed. It also had the
+     thinner end of the plumbing -- the stale rails and the way back that
+     stayed pointing at a word nobody had chosen were both found down this
+     path and nowhere else, because this was the path the rest of the piece
+     was not built around.
+
+     So the gesture is split by what it means, not by where the pointer is.
+     Hovering is looking: the field under the word, free, no commitment, and
+     it costs nothing to run the pointer along the whole line reading them.
+     Clicking is choosing, and choosing happens where you can see what the
+     choice is: the doors open and the whole tree is in there. One way in,
+     the same way every time, whichever word the pointer is on. */
   p.addEventListener("click", e => {
     const row = e.target.closest(".fan i");
     if(!row || at < 0) return;
     e.stopPropagation();
-    const k = at, br = branchAt(k, row);
-    if(br){ clearGhost(); takeFork(p, k, br); return; }
-    const back = row.firstChild.nodeValue.trim();
-    if(p.__forks.length && back === origAt(k)) { clearGhost(); unFork(p, k); }
+    clearGhost();
+    openBranchView(p, at);
   }, true);
 
   /* every row the file can actually follow says so, quietly */
@@ -2872,18 +2979,34 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     const tx = c.x + 2.5;
     let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, i) => {
+      /* ONE BRANCH, ONE STROKE, ONE COLOUR -- the same rule the writing
+         draws itself by. The drop and the corner were two greys at two
+         alphas, so the turn was routinely brighter than the thing it
+         turned off and a branch read as two unrelated marks that happened
+         to meet. The corner carries its word's own colour: the line
+         running to a word is part of that word, and a grey rail beside a
+         green one was the only place in the piece where a line and the
+         thing it pointed at disagreed about what they were. */
       const ry = a.by;
-      X.strokeStyle = "#ffffff2e";
+      /* the floor is .24 rather than .15: the WIDTH carries the odds, and
+         it already goes down to a hairline, so a branch at one part in a
+         thousand does not also need to be invisible. It needs to be thin
+         and present, which is what long odds look like. */
+      const al = Math.min(.5, .24 + a.p * 1.1) * (a.go ? 1 : .55);
+      X.strokeStyle = "rgba(255,255,255," + (al * .62).toFixed(3) + ")";
       X.lineWidth = Math.max(.6, Math.min(7, run * 13));
       X.beginPath();
       X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
       X.lineTo(tx, ry - 4); X.stroke();
-      X.strokeStyle = "rgba(255,255,255," + Math.min(.44, .11 + a.p * 1.3).toFixed(3) + ")";
+      const rh = window.hueOf ? window.hueOf(a.w, .60) : null;
+      X.globalAlpha = al;
+      X.strokeStyle = rh || "#ffffff";
       X.lineWidth = Math.max(.6, Math.min(7, a.p * 13));
       X.beginPath();
       X.moveTo(tx, ry - 4);
       X.quadraticCurveTo(tx, ry, tx + 5, ry);
       X.lineTo(tx + 9, ry); X.stroke();
+      X.globalAlpha = 1;
       const hot = c.k === hotK && i === hotI && a.go;
       if(hot){
         X.fillStyle = "#ffffff12";
@@ -2944,7 +3067,11 @@ function closeBranchView(then){
     v.el.classList.add("sweep", "rev");
     setTimeout(() => v.el.classList.remove("open"), 150);
     setTimeout(() => {
+      v.el.classList.remove("seamed");
       v.el.style.height = "0px";
+      /* the paragraph comes back before the pane has finished shutting, so
+         the line it is standing on is already there behind the panels as
+         they meet on it */
       if(v.p) v.p.classList.remove("editing");
     }, 150);
     setTimeout(() => {
@@ -2984,6 +3111,12 @@ async function openBranchView(p, k){
   const forks = {};
   if(d && d.at) for(const j in d.at) if(+j < stop) forks[j] = d.at[j];
 
+  /* WHERE THE WORD IS. Measured before anything moves, because everything
+     after this is arranged so that this point on the screen does not. */
+  const tokEl = p.querySelectorAll(".tok")[k];
+  const wr = (tokEl || p).getBoundingClientRect();
+  const keepY = wr.top + wr.height * .5;
+
   const el = document.createElement("div");
   el.className = "stage bglass";
   const cv = document.createElement("canvas");
@@ -2996,6 +3129,17 @@ async function openBranchView(p, k){
     '<i class="door up"><i class="cast"></i></i>'
     + '<i class="door dn"><i class="cast"></i></i>');
   host.insertBefore(el, p);
+  /* THE SENTENCE GOES BACK BEHIND THE GLASS, it does not get a panel put
+     above it.
+
+     It opened upward from the answer and left the answer sitting under it,
+     dimmed, which read as a second thing arriving rather than as this thing
+     opening -- and the word asked about, the one the whole view is about,
+     ended up somewhere below the bottom edge. The tree already contains
+     that sentence, every word of it, on the spine: showing the paragraph
+     as well was showing it twice. It stands down while the glass is up and
+     comes back when the glass goes, which is the same trade the close
+     made in the other direction. */
   p.classList.add("editing");
 
   el.style.transition = "none";
@@ -3020,38 +3164,56 @@ async function openBranchView(p, k){
       + "nearly said, with nothing recorded after them."
     : "nothing recorded past this answer.";
 
-  /* the seam goes on the line of the word being asked about, so the panels
-     part from the sentence rather than from the middle of a box */
-  const at = L.cols[k] || L.cols[0];
-  const split = Math.round(Math.max(18, Math.min(H - 18, (at ? at.y : H / 2) - 5)));
-  document.documentElement.style.setProperty("--split", split + "px");
+  /* THE SEAM IS THE LINE THE WORD IS ON.
 
+     Not the middle of the pane and not its top: the clay rule comes up
+     along the line that word is standing on, and the panels part from
+     exactly there. That is what the close did in reverse -- it shut over
+     the line the finished sentence had just been written on -- and it is
+     the reason this reads as the same glass reopening rather than as a
+     drawer. The tree is laid out so the word's own row in it falls on
+     that line, so the sentence is uncovered where it already was and the
+     rest of the answer grows away from it in both directions. */
+  const at = L.cols[k] || L.cols[0];
+  const split = Math.round(Math.max(14, Math.min(H - 14, (at ? at.y : H / 2) - 5)));
+  document.documentElement.style.setProperty("--split", split + "px");
+  el.style.setProperty("--seam", split + "px");
+
+  /* the rule first, then the panels. One beat between them, so what opens
+     the glass is plainly the line the word is on and not the pane itself. */
   el.style.transition = "";
   requestAnimationFrame(() => {
     el.style.height = H + "px";
-    el.classList.add("sweep");
-    requestAnimationFrame(() => el.classList.add("open"));
+    el.classList.add("sweep", "seamed");
+    setTimeout(() => el.classList.add("open"), 190);
     setTimeout(() => el.classList.remove("sweep"), 1150);
   });
 
-  /* AND IT IS BROUGHT INTO VIEW AS IT GROWS.
+  /* AND THE WORD STAYS WHERE IT WAS WHILE ALL OF THIS HAPPENS.
 
-     The pane opens where the answer is, which for any answer but the newest
-     is somewhere up the thread, and it opens UPWARD from the sentence by
-     however tall the tree is. Five hundred pixels of it were therefore
-     above the top of the window before a single door had moved: the
-     sentence dimmed, something clearly happened, and what happened was off
-     the screen. Followed while it grows rather than scrolled to once, since
-     where its top ends up is not known until the height transition has
-     finished taking the room. */
+     The pane takes the sentence's place and then grows by however tall the
+     tree is, almost all of it above the line in question, so left alone the
+     word would be shoved down the screen -- or, for an answer partway up
+     the thread, straight off the top of it. The thread is spent against
+     the growth, frame by frame, to hold the seam at the exact point on the
+     screen where the word was standing when it was clicked.
+
+     A servo rather than one scroll at the end, for the same reason the
+     close uses one: the height is on a transition, the tree's own line
+     breaks depend on a width that is not final until it has been laid out,
+     and the paragraph coming out of the flow moves everything under it. The
+     only thing that is known is where the word has to stay, so that is the
+     thing that is held, and the arithmetic is left to look after itself. */
   const th = $("thread");
   if(th){
     let n = 0;
     (function follow(){
-      const tb = th.getBoundingClientRect(), eb = el.getBoundingClientRect();
-      const over = (tb.top + 16) - eb.top;
-      if(over > 1) th.scrollTop = Math.max(0, th.scrollTop - over);
-      if(++n < 44) requestAnimationFrame(follow);
+      if(!el.isConnected) return;
+      const eb = el.getBoundingClientRect();
+      const seamNow = eb.top + split;
+      const d = seamNow - keepY;
+      if(Math.abs(d) > .5) th.scrollTop = Math.max(0, th.scrollTop + d);
+      if(++n < 50) requestAnimationFrame(follow);
     })();
   }
 
@@ -3123,7 +3285,7 @@ async function takeFork(p, k, br){
   await writeWords(p, caret, br.reply, my, .55);
   if(my !== token) return;
   caret.remove();
-  p.classList.add("done");
+  settle(p);
   markFork(p, k, br.w);
   inspector(p);
   revert(p, k);
@@ -3253,7 +3415,7 @@ async function unFork(p, k){
   await writeWords(p, caret, rest, my, .45);
   if(my !== token) return;
   caret.remove();
-  p.classList.add("done");
+  settle(p);
   markFork(p, null);
   revert(p, null);
   inspector(p);

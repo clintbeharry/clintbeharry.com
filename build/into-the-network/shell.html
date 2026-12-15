@@ -887,9 +887,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   padding:7px 20px 9px;font-family:var(--mono);font-size:10.5px;
   line-height:1.45;color:var(--dimmer);
   background:linear-gradient(180deg,rgba(0,0,0,0),var(--page) 42%)}
-/* the sentence it belongs to steps back while it is up, so the tree is what
-   you are reading and the line below is the thing it is about */
-.reply.editing{opacity:.42;transition:opacity .34s ease}
+/* the sentence it belongs to steps out of the flow while the glass is up:
+   the tree holds every word of it on the spine, so leaving the paragraph
+   there as well was printing the answer twice and pushing the word being
+   asked about off the bottom of the pane */
+.reply.editing{display:none}
+
+/* THE CLAY RULE ON THE SEAM, which is the line the word is standing on. It
+   arrives before the panels move, the way it does when the glass closes,
+   so the opening reads from that line outwards. */
+.stage.bglass::after{content:"";position:absolute;left:0;right:0;
+  top:var(--seam,50%);height:1px;background:var(--clay);opacity:0;
+  z-index:3;pointer-events:none;
+  box-shadow:0 0 14px 1px rgba(217,119,87,.42);
+  transition:opacity .3s ease}
+.stage.bglass.seamed::after{opacity:.9}
+.stage.bglass.open::after{opacity:.22;transition:opacity .7s ease .1s}
 
 /* AN EDIT CURSOR ON A FINISHED ANSWER. The sentence is not type on a page,
    it is a path through a tree, and every word of it is a place the path
