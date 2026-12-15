@@ -293,7 +293,19 @@ function buildHues(lay, qIdx){
   for(let j=0;j<n;j++){
     const x=nx(j), z=nz(j);
     HUEA[j]=Math.atan2(x,z)*DEG+HOFF;
-    SATA[j]=cl(Math.hypot(x,z)*.80,.12,.64);
+    /* MORE COLOUR IN THE COLOUR.
+
+       .80 of the distance out, floored at .12 and capped at .64, which on a
+       dark ground at 61% lightness is a grey with a suggestion in it. The
+       whole claim of this step is that a word's place in the space is
+       legible as its colour, and at that range two words a long way apart
+       were two slightly different greys: true, measured, and not visible
+       across a room or in a video at any sensible bitrate. The MAPPING is
+       unchanged -- hue is still the direction, saturation is still how far
+       out -- it is only driven harder: a word near the middle still reads
+       as barely characterised, a word at the edge now actually says where
+       it is. */
+    SATA[j]=cl(Math.hypot(x,z)*1.02,.28,.88);
   }
 }
 /* and the short way round from clay, so a word crossing from one to the
@@ -1516,7 +1528,8 @@ async function sequence(){
      and it is what they did before any of this was parameterised. */
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
-  SPOT=0; REVEAL=1; ALLLAB=0; for(const n of NODES){ n.rad=undefined; }
+  SPOT=0; REVEAL=1; ALLLAB=0;
+for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -2009,9 +2022,23 @@ async function sequence(){
         return Math.max(1e-3,a[Math.floor(a.length*.92)]); };
       const mx=m("x"), my=m("y"), mz=m("z");
       HSN.forEach(v=>v.set(cl(v.x/mx,-1,1), cl(v.y/my,-1,1), cl(v.z/mz,-1,1)));
-      /* and where each word stands in the colour wash, left to right across
-         the volume, so the wash has a front rather than being a dimmer */
-      HSN.forEach((v,j)=>{ if(nodes[j]) nodes[j].tx=cl(v.x*.5+.5); });
+      /* AND WHERE EACH WORD STANDS IN THE COLOUR WASH: ROUND THE WHEEL,
+         NOT ACROSS THE PICTURE.
+
+         The front used to run left to right, which gives the wash an edge
+         -- better than a dimmer -- but puts no meaning in the direction it
+         travels. A word's hue is its direction round the axis the camera
+         orbits, so ordering the front by hue makes sweeping the spectrum
+         and sweeping the volume the same sweep: colour turns through the
+         space, starting at clay, where the first needle's own region is
+         seated and so where the sentence already is, and running once
+         round the wheel. The thing a reader watches cross the volume is
+         then a true statement about the volume -- these words are over
+         here and those are over there, in the one direction the space is
+         organised in -- rather than a decorative front moving across it. */
+      HSN.forEach((v,j)=>{ if(!nodes[j]) return;
+        const h=HUEA[j];
+        nodes[j].tx = h===undefined ? .5 : ((h-CLAY_H)%360+360)%360/360; });
       /* THE SENTENCE SITS IN THE MIDDLE AND ITS COMPANY MOVES WITH IT.
 
          The relaxation puts a question word wherever its pulls put it,
@@ -3009,7 +3036,9 @@ async function sequence(){
         n.op=lerp(op00[j],base3[j]*(r.role===0?.55:.26),t);
         /* the colour is already on the neighbours, put there as they
            arrived in the step before; this brings the rest of the volume up
-           to meet them over the same move that puts everything in place */
+           to meet them over the same move that puts everything in place.
+           Whether any of it is PAINTED is the wash's business, a step
+           later: every word has a hue long before the wash reaches it. */
         if(r.role!==0){ n.hue=HUE[j]; n.hueS=lerp(n.hueS||0,SAT[j],t); }
         n.size=sz00[j]; n.dr=r.role===0?0:.2*t; });
       recs.forEach(r=>{ if(r.e2) r.e2.op=lerp(r.e2.op,.07,t); });
@@ -3021,9 +3050,35 @@ async function sequence(){
     mark(me,4,"4 / 7");
     hud("every direction in this space is a kind of meaning");
     await clock(2700,(_,el)=>{
-      TK=io(cl(el/1900));
+      /* 1900ms to 1000. The wash is one event and it was taking long enough
+         to read as a state the picture was slowly entering. */
+      TK=io(cl(el/1000));
+      /* AND EACH WORD POPS AS THE FRONT REACHES IT.
+
+         The wash alone is a gradient crossing the volume, and a gradient
+         has no edge you can point at: a word three-quarters tinted and a
+         word fully tinted differ by very little, so what you see is the
+         picture getting more colourful rather than colour arriving at
+         particular words at particular moments. A word is brightest in the
+         frame its colour lands and settles back over the third of a second
+         after, which gives the front something travelling along it.
+
+         Longer falling than rising, like a struck note: the arrival is the
+         event and the rest of it is the event finishing. The moment of
+         arrival is read off the wash itself rather than worked out again
+         here, so the two can never drift apart -- tintOf is the one place
+         that decides when a word is painted, and this asks it. */
+      for(const n of NODES){
+        const k=tintOf(n);
+        if(k<=0){ n.__ka=undefined; n.hueL=undefined; continue; }
+        if(k<1){ n.hueL=.61+.30*k; n.__ka=undefined; continue; }
+        if(n.__ka===undefined) n.__ka=el;
+        const f=Math.exp(-(el-n.__ka)/330);
+        n.hueL = f>.004 ? .61+.30*f : undefined;
+      }
       place(curA,curB);
     });
+    for(const n of NODES){ n.hueL=undefined; n.__ka=undefined; }
     if(me!==run) throw ABORT;
 
     /* ---------- 5 · one word at a time ---------- */
