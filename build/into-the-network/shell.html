@@ -107,13 +107,18 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the stepper, the mark, the caption. Including the dead copy claim() leaves
    behind when the next question takes the transport, which is why this is
    written as everything-except rather than naming them. */
+/* on .spoken only, which is after the panels have met. .quiet is added the
+   moment the last word lands, half a second before the close begins, and it
+   is there to take the caption down -- hanging the steering off it too meant
+   the controls vanished while the doors were still shutting and nothing
+   stood in that row until back and replay arrived. They hand over now: the
+   stepper is there for the whole close, for anyone who wants to press for
+   it, and goes when the pair that replaces it appears. */
 .turn.bot.spoken .wrow > *:not(.acts),
-.turn.bot.quiet .wrow > *:not(.acts),
 /* and the caption by name. It carries an id, which outranks any number of
    classes, so the everything-except rule left it laid out at its full width
    and pushed the two controls five hundred pixels along the row. */
-.turn.bot.spoken .wrow > #hud,
-.turn.bot.quiet .wrow > #hud{display:none}
+.turn.bot.spoken .wrow > #hud{display:none}
 .turn.bot .wrow .acts{margin:0}
 
 /* AND THEY STAY ON ONE CENTRE LINE AT EVERY WIDTH.

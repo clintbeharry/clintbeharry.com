@@ -107,13 +107,18 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    the stepper, the mark, the caption. Including the dead copy claim() leaves
    behind when the next question takes the transport, which is why this is
    written as everything-except rather than naming them. */
+/* on .spoken only, which is after the panels have met. .quiet is added the
+   moment the last word lands, half a second before the close begins, and it
+   is there to take the caption down -- hanging the steering off it too meant
+   the controls vanished while the doors were still shutting and nothing
+   stood in that row until back and replay arrived. They hand over now: the
+   stepper is there for the whole close, for anyone who wants to press for
+   it, and goes when the pair that replaces it appears. */
 .turn.bot.spoken .wrow > *:not(.acts),
-.turn.bot.quiet .wrow > *:not(.acts),
 /* and the caption by name. It carries an id, which outranks any number of
    classes, so the everything-except rule left it laid out at its full width
    and pushed the two controls five hundred pixels along the row. */
-.turn.bot.spoken .wrow > #hud,
-.turn.bot.quiet .wrow > #hud{display:none}
+.turn.bot.spoken .wrow > #hud{display:none}
 .turn.bot .wrow .acts{margin:0}
 
 /* AND THEY STAY ON ONE CENTRE LINE AT EVERY WIDTH.
@@ -2617,13 +2622,21 @@ async function sequence(){
   let widest = 0;
   for(let i=0;i<NQ;i++) widest = Math.max(widest, ctx.measureText(G.q[i].w).width);
   const pitch = widest + Math.max(22, TYPE * 1.5);
-  COLS = cl(Math.floor(VW * .9 / pitch), 1, NQ);
+  /* a narrow pane takes fewer words to a row than it can strictly fit. The
+     limit here is where the WORDS collide, and a row packed to that limit
+     leaves each of them a share barely wider than itself -- so on a phone
+     the question came out in a knot with every neighbourhood standing in
+     the next one's place. Asking each word for about half as much room
+     again breaks the line sooner, which costs nothing: a question over
+     three rows reads as a question, a question in a knot does not. */
+  const narrow = (VW/VH) < 1.2;
+  COLS = cl(Math.floor(VW * .9 / (pitch * (narrow ? 1.55 : 1))), 1, NQ);
   /* and two lines rather than three where two will hold, because a sentence
      somebody reads in one go should not arrive as a block of text. Only
      where they fit: words running into each other is the worse fault, and
      the one this was. */
   const two = Math.ceil(NQ/2);
-  if(Math.ceil(NQ/COLS) > 2 && two * pitch <= VW * .95) COLS = two;
+  if(!narrow && Math.ceil(NQ/COLS) > 2 && two * pitch <= VW * .95) COLS = two;
   const rows = Math.ceil(NQ/COLS);
   /* AND THEN IT FILLS THE GLASS.
 
@@ -2647,8 +2660,17 @@ async function sequence(){
   /* a narrow pane keeps a little more margin, because the neighbourhoods
      reach the same distance either side whatever the pane is and on a phone
      that is most of the way to the edge already */
-  const spread = (VW/VH) >= 1.2 ? 1.84 : 1.66;
-  GAP  = Math.max(pitch / PPU, spread * halfW / COLS);
+  /* AND THE ROW IS MEASURED FROM ITS ENDS, NOT FROM A SHARE EACH.
+
+     spread*halfW/COLS gives a row spanning (COLS-1) of those, which
+     approaches the full width only when COLS is large: at three to a row it
+     filled about half the pane and left a quarter empty either side, which
+     is exactly where a narrow pane lands. Solved from what it is meant to
+     be instead -- the outermost words sit FILL of the way to the edges --
+     so a row of three and a row of seven both reach. */
+  const FILL = (VW/VH) >= 1.2 ? .90 : .84;
+  GAP = Math.max(pitch / PPU,
+                 COLS > 1 ? FILL * 2 * halfW / (COLS - 1) : pitch / PPU);
   /* A neighbourhood is sized by the height its row has been given, and then
      held back by the gap so one word's people do not stand in the middle of
      the next word's. Held back, not fenced in: on a phone the row is barely
@@ -2668,7 +2690,50 @@ async function sequence(){
      physically past the halfway line to the next and no amount of fading
      makes a word that is standing over there look like it belongs here.
      At .42 the whole pool, both rings, is inside its own half. */
-  KIDR = cl(Math.min(band * .55, GAP * .42), 40, 150);
+  /* AND THE ROWS ARE SPACED BEFORE THE POOLS ARE SIZED, because the pool has
+     to fit between them. Worked out the other way round, a pool took its
+     height from the row's share of the glass while the rows themselves sat
+     at type spacing, and on a phone -- three rows, tight leading, pools
+     sized for a third of the pane each -- every neighbourhood was standing
+     in the two next to it. That is the knot.
+
+     A wide pane keeps type spacing: two lines of one sentence read as one
+     sentence, and were four hundred pixels apart when this was a share of
+     the pane. A narrow pane is tall, has the room and needs it, so there
+     the type spacing is a floor rather than a ceiling and the rows open out
+     to their share of the height. */
+  const TT = TANH();
+  const typePx = 1.15 * 12.5 * (REF / CAM2);   /* a question word, on screen */
+  const perPx = (2 * CAM2 * TT) / VH;          /* and world units per screen px */
+  ROWG = rows > 1
+    ? (narrow ? cl(typePx * 2.6 * perPx, band * 1.42, band * 2)
+              : Math.min(band * 2, typePx * 2.25 * perPx))
+    : 168;
+  /* .55 to .78 of the band: with the words further apart there is room for
+     a pool as tall as it is wide, which is the shape a neighbourhood should
+     be. Held under .42 of the gap so two in a row cannot touch, and under
+     .46 of the row spacing so two in a column cannot either -- that second
+     limit only where there IS a second row: at one row ROWG is a leftover
+     placeholder of 168 and nothing to size a pool against. */
+  const VLIM = rows > 1 ? ROWG * .46 : Infinity;
+  KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+  /* AND THEN THE ROW IS PULLED IN UNTIL THE OUTERMOST POOL FITS.
+
+     The spread above places the WORDS, and a word at the far end of the row
+     has a neighbourhood reaching a pool's radius past it -- so a row spread
+     to the edges hangs half of its first and last neighbourhoods off the
+     side of the glass. It cannot be solved in one pass, because the radius
+     is itself held down by the spacing, so it is solved in two: place them,
+     size the pools, and if the outside edge of the outside pool is past the
+     pane, close the row up by exactly the overlap and re-size. */
+  if(COLS > 1){
+    const edge = GAP * (COLS - 1) / 2 + KIDR, lim = halfW * .97;
+    if(edge > lim){
+      GAP *= Math.max(.45, (lim - KIDR) / Math.max(1, edge - KIDR));
+      GAP = Math.max(GAP, pitch / PPU);
+      KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+    }
+  }
   /* and it is an oval, not a column. The height is there to be used, but a
      word whose people are stacked straight up and down reads as a list of
      them rather than as a place. */
@@ -2708,10 +2773,6 @@ async function sequence(){
      ceiling for the wide case. Neighbourhoods may now overlap between rows,
      which they are expressly allowed to do: that is what the depth is for,
      and it is what they did before any of this was parameterised. */
-  const TT = TANH();
-  const typePx = 1.15 * 12.5 * (REF / CAM2);   /* a question word, on screen */
-  const perPx = (2 * CAM2 * TT) / VH;          /* and world units per screen px */
-  ROWG  = rows > 1 ? Math.min(band * 2, typePx * 2.25 * perPx) : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
   SPOT=0; REVEAL=1; ALLLAB=0; for(const n of NODES){ n.rad=undefined; }
@@ -2953,7 +3014,11 @@ async function sequence(){
      opening, and then collapsed to their innermost ring the instant the
      clock below took over and set REVEAL to .14. Appear, vanish, come back:
      three events where there is one. */
-  SPOT=1; REVEAL=.14;
+  /* and fully out before the panels move. The doors already wipe the text
+     layer open from the seam, which IS the reveal and is the reason the
+     doors are there; a second reveal expanding inside the first just took
+     the pools away again and handed them back. */
+  SPOT=1; REVEAL=1;
   G.q.forEach((d,i)=>{
     words[i].warm=1;
     /* the HORIZONTAL reach, because the ellipse below takes the upright
@@ -2990,7 +3055,14 @@ async function sequence(){
     const dist=new Map();
     let far=1;
     mine.forEach(r=>{
-      const dz=r.p2.z*.42, dy=(r.p2.y-sp0.y)/Math.max(KIDUP,1), dx=r.p2.x-sp0.x;
+      /* .42 to .15. Depth is in the layout to give the pool a front and a
+         back, not to say how related anything is -- that is the radius's
+         job and the radius is doing it. At .42 a word beside its question
+         word but parked at the back measured as far, so it was drawn small
+         and faint while visibly close, which is the one reading this pool
+         must never give. Nineteen parts of the distance in twenty are now
+         the two axes the relatedness can actually be seen in. */
+      const dz=r.p2.z*.15, dy=(r.p2.y-sp0.y)/Math.max(KIDUP,1), dx=r.p2.x-sp0.x;
       const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
       dist.set(r,d); if(d>far) far=d;
     });
@@ -3033,7 +3105,6 @@ async function sequence(){
        once and never touching, then the walls coming down: that reads as
        the moment the words start reaching each other, which is exactly
        what attention is and exactly when it happens. */
-    REVEAL=.14+.86*io(cl(el/(HOLD+SWEEP+TINT)));
     CAMA=0; CAMB=0; CAMY=0;
     G.q.forEach((d,i)=>{
       const t0=0, k=1;
@@ -3275,14 +3346,31 @@ async function sequence(){
         nodes[j].hc={r:v[0]/255,g:v[1]/255,b:v[2]/255};
       }
       const SX=HNX?RX/HNX:1, SZ=HNZ?RZ/HNZ:1, AXH=HUEAX, HI3=HUEHVI*3;
+      /* and a word is looked up by its letters, not by its capitals. The
+         cloud's table holds the word as the recording spelled it, and the
+         same word opens a sentence in a branch: "Steam" and "steam" are one
+         position in the space and must be one colour. */
+      const LOW={};
+      const relow=()=>{ for(const k in AXH){ const l=k.toLowerCase();
+        if(!(l in LOW)) LOW[l]=AXH[k]; } };
+      relow();
       window.hueOf=(w,li)=>{
-        const a=AXH&&(AXH[w]||AXH[(w||"").trim()]);
+        const t=(w||"").trim();
+        const a=AXH&&(AXH[w]||AXH[t]||LOW[t.toLowerCase()]);
         if(!a||a.length<HI3+3) return null;
         const x=cl(a[HI3]*SX,-1,1), z=cl(a[HI3+2]*SZ,-1,1);
         const h=Math.atan2(x,z)*DEG+off;
         const sa=cl(Math.hypot(x,z)*.80,.12,.64);
         return "rgb("+hsl(h,sa,li===undefined?.62:li).join(",")+")";
       };
+      /* and the branch vocabulary joins the same table when it arrives, so
+         there is one colour rule in the piece rather than two that agree. A
+         word already measured here is left alone: the cloud's own numbers
+         are the ones the layout is built from. */
+      window.addHues=ax=>{ if(!AXH||!ax) return;
+        for(const w in ax) if(!AXH[w]) AXH[w]=ax[w];
+        relow(); };
+      if(window.PENDHUE) window.addHues(window.PENDHUE);
     }
     /* wider than the pane, so the sides are a crop and not an edge. Safe to
        do now in a way it was not before: with 2.5x the words in the room,
@@ -3751,9 +3839,29 @@ async function sequence(){
 
          After the finale the per-beat list is simply gone. The pile fades
          to nothing and nothing is what follows it. */
+      /* ADDITIVE. The beat's own labels keep their seats and the rest
+         arrive around them.
+
+         This used to swap one list for the other the instant ALLLAB went
+         above zero, and the new list comes up from an alpha of nothing --
+         so the two or three claims the last beat had been making vanished
+         in a frame and the whole pile faded in behind them. Read as a
+         clear-down and a redraw, which is the opposite of what the moment
+         is for: the finale is supposed to say "and all of this, as well".
+         The beat's rows go in first so they hold their positions while
+         everything else finds a seat around them. */
+      /* and FIN alone does not empty them, which is what made this
+         subtractive in the first place: FIN goes up at the top of the
+         finale, so the beat's own rows were dropped in the same frame the
+         pile began fading in. They are dropped once the pile is going down
+         again -- ALLLAB back at zero through the fold -- and not before, so
+         the last thing the step says is added to rather than replaced. */
+      const mineRows=((FIN && ALLLAB<=0) ? [] : (P.infl||[]))
+        .map(o=>({...o, keep:1}));
       const rows=ALLLAB>0
-        ? plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
+        ? mineRows.concat(plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
             .map(o=>({...o, qj:P2.qj}))),[])
+            .filter(o=>!mineRows.some(k=>k.i===o.i&&k.via===o.via))
             /* THE STRONGEST OF THEM, NOT ALL OF THEM. Every one of them at
                once was the right instinct and the wrong number: at a dozen
                and more the pile stops reading as "all of this happened" and
@@ -3764,12 +3872,14 @@ async function sequence(){
                cut to nine, it is still visibly many more than a beat shows,
                and every one of them is one you would defend. */
             .sort((x,y)=>(y.c===undefined?1:y.c)-(x.c===undefined?1:x.c))
-            .slice(0,9)
-        : (FIN ? [] : (P.infl||[]));
+            .slice(0,9))
+        : mineRows;
       rows.forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
-        const a=(ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
+        /* a label already on screen does not dim because the pile is
+           arriving; it is the pile that arrives */
+        const a=(o.keep?Math.max(CLIT,ALLLAB):ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
@@ -4496,7 +4606,14 @@ async function sequence(){
      page coordinates, so the writing can begin from exactly the spot the
      network became. */
   mark(me,7,"writing");
-  stage(5,"Sample");
+  /* NO FIFTH STAGE. Prediction carries through to the end.
+
+     Reading the last position and drawing from what it says are not two
+     stages, they are one sentence: the distribution IS the prediction, and
+     sampling is how you get a word out of it. Splitting them put a stage
+     change in the middle of the one continuous thing the piece does -- the
+     answer arriving -- and the heading changed under a reader watching a
+     word appear. The caption carries the sampling; the stage stays put. */
   hud("one word drawn from 49,152 candidates, then the whole thing "
      +"run again");
   const v=CARET.clone().project(cam);
@@ -4922,11 +5039,39 @@ window.onBranches = (i, data) => {
   BRANCH[i] = data;
   (WAITING[i] || []).forEach(r => r(data)); delete WAITING[i];
 };
+/* AND WHERE EACH OF THOSE WORDS STANDS.
+
+   A branch offers words the recorded answer never reached, and the colour in
+   this piece means one thing: where a word sits in the attention head the
+   cloud is drawn in. A word with no measured position therefore has no
+   colour it is entitled to, and the alternative would have been a second
+   scheme that merely looks like the first.
+
+   So they were measured. capture-branch-hue.py reads the three heads back
+   out of the recording, re-runs the cloud's own words to rebuild each head's
+   frame -- its centre, its directions and its scale, reproducing the
+   recording's numbers to the last decimal -- and projects the branch
+   vocabulary through that same frame. 1,874 words across the five questions,
+   about 30KB each, fetched beside the branches and merged into the table the
+   colour rule already reads. Nothing in the cloud moves: the frame was fixed
+   before these words were put in it. */
+/* Kept in a bag of their own as well as handed over, because the table the
+   colour rule reads is rebuilt for each question and a hue that arrived
+   during the last one would otherwise be gone by the next. */
+window.PENDHUE = window.PENDHUE || {};
+window.onBranchHue = (i, ax) => {
+  for(const w in ax) window.PENDHUE[w] = ax[w];
+  if(window.addHues) window.addHues(ax);
+};
 function loadBranches(i){
   if(BRANCH[i]) return Promise.resolve(BRANCH[i]);
   return new Promise(resolve => {
     (WAITING[i] = WAITING[i] || []).push(resolve);
     if(WAITING[i].length > 1) return;          /* already on its way */
+    const h = document.createElement("script");
+    h.src = "branches/h" + i + ".js";
+    h.onerror = () => {};          /* the branches still work without colour */
+    document.head.appendChild(h);
     const s = document.createElement("script");
     s.src = "branches/b" + i + ".js";
     s.onerror = () => window.onBranches(i, null);

@@ -191,11 +191,39 @@ window.onBranches = (i, data) => {
   BRANCH[i] = data;
   (WAITING[i] || []).forEach(r => r(data)); delete WAITING[i];
 };
+/* AND WHERE EACH OF THOSE WORDS STANDS.
+
+   A branch offers words the recorded answer never reached, and the colour in
+   this piece means one thing: where a word sits in the attention head the
+   cloud is drawn in. A word with no measured position therefore has no
+   colour it is entitled to, and the alternative would have been a second
+   scheme that merely looks like the first.
+
+   So they were measured. capture-branch-hue.py reads the three heads back
+   out of the recording, re-runs the cloud's own words to rebuild each head's
+   frame -- its centre, its directions and its scale, reproducing the
+   recording's numbers to the last decimal -- and projects the branch
+   vocabulary through that same frame. 1,874 words across the five questions,
+   about 30KB each, fetched beside the branches and merged into the table the
+   colour rule already reads. Nothing in the cloud moves: the frame was fixed
+   before these words were put in it. */
+/* Kept in a bag of their own as well as handed over, because the table the
+   colour rule reads is rebuilt for each question and a hue that arrived
+   during the last one would otherwise be gone by the next. */
+window.PENDHUE = window.PENDHUE || {};
+window.onBranchHue = (i, ax) => {
+  for(const w in ax) window.PENDHUE[w] = ax[w];
+  if(window.addHues) window.addHues(ax);
+};
 function loadBranches(i){
   if(BRANCH[i]) return Promise.resolve(BRANCH[i]);
   return new Promise(resolve => {
     (WAITING[i] = WAITING[i] || []).push(resolve);
     if(WAITING[i].length > 1) return;          /* already on its way */
+    const h = document.createElement("script");
+    h.src = "branches/h" + i + ".js";
+    h.onerror = () => {};          /* the branches still work without colour */
+    document.head.appendChild(h);
     const s = document.createElement("script");
     s.src = "branches/b" + i + ".js";
     s.onerror = () => window.onBranches(i, null);
