@@ -576,7 +576,8 @@ function rerun(stepTo, turnEl){
      list did not name: pressing Replay left the way back to a branch
      standing over a sequence that had started again from the beginning and
      had no branch in it. */
-  bt.querySelectorAll(".reply, .acts, .branches, .undo").forEach(n => n.remove());
+  if(window.closeBranchView) closeBranchView();
+  bt.querySelectorAll(".reply, .acts, .branches, .undo, .bglass").forEach(n => n.remove());
   document.querySelectorAll(".floorpad").forEach(n => n.remove());
   bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
@@ -2550,10 +2551,26 @@ function inspector(p){
     const i = hit(x, y);
     apply(i < 0 ? pinned : i);
   };
+  /* CLICKING A WORD OPENS THE GLASS ON IT.
+
+     It used to pin the word so its panel stayed put, which is a way of
+     making one field readable and not a way of reading the sentence. The
+     panel is still what a pointer moving along the line gets: a look at the
+     word under it, free, no commitment. A click is the other gesture, and it
+     asks the bigger question -- what else could this sentence have been --
+     so it gets the bigger answer: the doors open and the whole tree is in
+     there, every word's field at once, with the ones that have a recorded
+     continuation ready to be taken.
+
+     Which is also the rule the rest of the piece runs on. Nothing that is
+     more than the finished text is shown in the thread; it is shown through
+     the glass. The sentence shut that glass over itself when it was done,
+     and editing it opens the same glass back up. */
   const pin = (x, y) => {
     const i = hit(x, y);
-    pinned = (i < 0 || i === pinned) ? -1 : i;
-    apply(pinned < 0 ? i : pinned);
+    if(i < 0){ pinned = -1; apply(-1); return; }
+    pinned = -1; apply(-1);
+    openBranchView(p, i);
   };
 
   /* A POINTER IN THE OPEN PANEL IS REACHING FOR A ROW IN IT.
@@ -2731,6 +2748,345 @@ function inspector(p){
   if(BRANCH[p.__q]) mark(); else loadBranches(p.__q).then(mark);
 }
 
+
+/* ---------------------------------------------------------------------------
+   THE BRANCH VIEW. The whole answer as a tree, behind the glass.
+
+   The finished sentence carries every field it was chosen from, and until
+   now the only way to see one was to put the pointer on a word and read the
+   panel that opened under it: one word at a time, and the panel gone the
+   moment you looked away. That is a magnifier, and what this step wants at
+   the end is a map -- all of it at once, the way the writing drew it, so the
+   shape of the whole decision is there to be read rather than assembled from
+   fourteen separate looks.
+
+   It opens behind the doors, because everything in this piece that is more
+   than the finished text is behind the doors. The sentence closed the glass
+   over itself when it was done; asking to edit it opens that same glass back
+   up, the tree expands into the room, and taking a branch shuts it again.
+   There is one rule for where the machinery lives and this follows it.
+
+   What is takeable and what is only visible. The recording holds, for every
+   word of every recorded answer, three alternatives AND the whole
+   continuation the model wrote when it was forced down each of them: 435 of
+   them across the five questions. Those are takeable. Every word's full
+   field is eight deep, and the five without a recorded continuation are
+   drawn too, because what the model nearly said is worth seeing whether or
+   not this page can follow it -- but they are drawn as what they are, and
+   the view says so in words rather than letting a reader find out by
+   clicking something that does nothing. */
+const TREE = { pad:20, row:16, head:30, gap:22, maxk:6 };
+
+function treeCols(X, steps, forks, W){
+  const sans = getComputedStyle(document.body).fontFamily;
+  const mono = getComputedStyle(document.documentElement)
+                 .getPropertyValue("--mono") || "monospace";
+  const SP = "600 14px " + sans, AL = "11.5px " + mono, SH = "9.5px " + mono;
+  const cols = steps.map((st, k) => {
+    const word = (st.tok || "").trim() || "·";
+    X.font = SP;
+    const ww = X.measureText(word).width;
+    const ranked = (st.cands || []).slice().sort((a, b) => b.p - a.p);
+    const taken = (forks && forks[k]) || [];
+    const tw = new Set(taken.map(b => b.w));
+    /* the takeable ones first, then the rest of the field, so what you can
+       actually do is at the top of the stack rather than scattered down it */
+    const alts = [];
+    ranked.forEach(c => { if(c.w !== st.tok && tw.has(c.w))
+      alts.push({ w:c.w, p:c.p, go:taken.find(b => b.w === c.w) }); });
+    taken.forEach(b => { if(b.w !== st.tok && !alts.some(a => a.w === b.w))
+      alts.push({ w:b.w, p:b.p, go:b }); });
+    ranked.forEach(c => { if(c.w !== st.tok && !tw.has(c.w) && alts.length < TREE.maxk)
+      alts.push({ w:c.w, p:c.p, go:null }); });
+    const keep = alts.slice(0, TREE.maxk);
+    let aw = 0;
+    keep.forEach(a => {
+      X.font = AL; const x1 = X.measureText(a.w.trim() || "·").width;
+      X.font = SH; const x2 = X.measureText(share(a.p)).width;
+      aw = Math.max(aw, x1 + 6 + x2);
+    });
+    return { word, k, wSpine:ww, w:Math.max(ww, aw + 15, 28),
+             top: (st.cands || []).find(c => c.w === st.tok),
+             alts:keep };
+  });
+  cols.forEach(c => { c.top = c.top ? c.top.p : 0; });
+  /* break into lines, the way a sentence breaks */
+  let x = TREE.pad, lines = [], cur = [];
+  cols.forEach(c => {
+    const adv = c.w + 22;
+    if(x + adv > W - TREE.pad && cur.length){ lines.push(cur); cur = []; x = TREE.pad; }
+    c.x = x; cur.push(c); x += adv;
+  });
+  if(cur.length) lines.push(cur);
+  let y = TREE.head;
+  lines.forEach(ln => {
+    const deep = Math.max.apply(null, ln.map(c => c.alts.length));
+    ln.forEach(c => { c.y = y; });
+    y += 26 + deep * TREE.row + TREE.gap;
+  });
+  cols.forEach(c => {
+    c.alts.forEach((a, i) => {
+      a.bx = c.x + 15; a.by = c.y + 26 + i * TREE.row;
+      a.bw = c.w - 15; a.bh = TREE.row;
+    });
+  });
+  return { cols, H: y + 14 };
+}
+
+function drawTree(X, L, W, H, atK, hotK, hotI){
+  const sans = getComputedStyle(document.body).fontFamily;
+  const mono = getComputedStyle(document.documentElement)
+                 .getPropertyValue("--mono") || "monospace";
+  const SP = "600 14px " + sans, AL = "11.5px " + mono, SH = "9.5px " + mono;
+  X.clearRect(0, 0, W, H);
+  X.textBaseline = "alphabetic"; X.textAlign = "left";
+  const cols = L.cols;
+  /* the spine, first and under everything */
+  X.lineCap = "round";
+  for(let i = 1; i < cols.length; i++){
+    const a = cols[i - 1], c = cols[i];
+    X.strokeStyle = "#d9775752";
+    X.lineWidth = Math.max(1, Math.min(6, c.top * 7));
+    const ay = a.y - 4, cy = c.y - 4;
+    X.beginPath();
+    if(c.x > a.x){ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(c.x - 4, cy); }
+    else{ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(W - TREE.pad + 6, ay);
+          X.moveTo(TREE.pad - 6, cy); X.lineTo(c.x - 4, cy); }
+    X.stroke();
+  }
+  X.lineCap = "butt";
+  cols.forEach(c => {
+    /* the word itself, on the spine. The one asked about is in clay like the
+       rest and carries a rule under it, because a sentence where one word is
+       a different colour from the others reads as that word being different
+       rather than as that word being the one in hand. */
+    X.font = SP; X.fillStyle = "#d97757";
+    X.fillText(c.word, c.x, c.y);
+    if(c.k === atK){
+      X.fillStyle = "#d9775788";
+      X.fillRect(c.x, c.y + 4, c.wSpine, 1.5);
+    }
+    X.font = SH; X.fillStyle = "#ffffff3d";
+    X.fillText(share(c.top), c.x + c.wSpine + 5, c.y);
+    if(!c.alts.length) return;
+    const tx = c.x + 2.5;
+    let run = c.alts.reduce((t, a) => t + a.p, 0);
+    c.alts.forEach((a, i) => {
+      const ry = a.by;
+      X.strokeStyle = "#ffffff2e";
+      X.lineWidth = Math.max(.6, Math.min(7, run * 13));
+      X.beginPath();
+      X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
+      X.lineTo(tx, ry - 4); X.stroke();
+      X.strokeStyle = "rgba(255,255,255," + Math.min(.44, .11 + a.p * 1.3).toFixed(3) + ")";
+      X.lineWidth = Math.max(.6, Math.min(7, a.p * 13));
+      X.beginPath();
+      X.moveTo(tx, ry - 4);
+      X.quadraticCurveTo(tx, ry, tx + 5, ry);
+      X.lineTo(tx + 9, ry); X.stroke();
+      const hot = c.k === hotK && i === hotI && a.go;
+      if(hot){
+        X.fillStyle = "#ffffff12";
+        X.fillRect(a.bx - 4, ry - 10, a.bw, TREE.row - 1);
+      }
+      /* THE COLOUR IS WHERE THE WORD SITS, measured, like everywhere else.
+         Every alternative in here has a position in the same attention head
+         the cloud was drawn in, including the ones the recorded answer never
+         reached: they were put there by projecting them through the frame
+         that head was already using. */
+      const ch = window.hueOf ? window.hueOf(a.w, a.go ? .70 : .52) : null;
+      X.globalAlpha = a.go ? 1 : .5;
+      X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
+      X.font = AL;
+      X.fillText(a.w.trim() || "·", a.bx - 2, ry + 3.5);
+      const aw = X.measureText(a.w.trim() || "·").width;
+      X.font = SH; X.fillStyle = "#ffffff42";
+      X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      X.globalAlpha = 1;
+      run -= a.p;
+    });
+  });
+}
+
+function hitTree(L, x, y){
+  for(const c of L.cols)
+    for(let i = 0; i < c.alts.length; i++){
+      const a = c.alts[i];
+      if(x >= a.bx - 8 && x <= a.bx + a.bw && y >= a.by - 11 && y <= a.by + 5)
+        return { k:c.k, i, a };
+    }
+  return null;
+}
+
+/* OPENING THE GLASS BACK UP.
+
+   The close was: the sentence comes to the surface, the light sweeps the
+   pane, the panels shut over the line it is standing on, and the glass goes.
+   This is that run backwards. A pane appears at no height with its seam on
+   the sentence's own line, grows to the height the tree needs, and the two
+   panels retract from that seam to uncover it.
+
+   It is a second pane rather than the one the engine runs in. The engine's
+   glass is a singleton holding two canvases and a WebGL context that cannot
+   be cloned, it is parked between turns, and bringing it back around an old
+   answer would mean unwinding every measurement the close made of where
+   that answer was going to stand. This one is the same element with the
+   same doors and the same stylesheet, holding one canvas of its own, and it
+   can be built in front of any answer in the thread -- including an answer
+   from four questions ago, which the engine's glass could never be. */
+let TREEVIEW = null;
+
+window.closeBranchView = closeBranchView;
+function closeBranchView(then){
+  const v = TREEVIEW; if(!v) return Promise.resolve();
+  TREEVIEW = null;
+  return new Promise(r => {
+    v.el.classList.add("sweep", "rev");
+    setTimeout(() => v.el.classList.remove("open"), 150);
+    setTimeout(() => {
+      v.el.style.height = "0px";
+      if(v.p) v.p.classList.remove("editing");
+    }, 150);
+    setTimeout(() => {
+      v.el.remove();
+      if(then) then();
+      r();
+    }, 820);
+  });
+}
+
+async function openBranchView(p, k){
+  if(TREEVIEW) await closeBranchView();
+  const host = p.parentNode; if(!host) return;
+  const d = BRANCH[p.__q];
+  /* THE SENTENCE ON SCREEN, NOT THE ONE THAT WAS RECORDED.
+
+     __base is the model's own answer and never changes, which is right: it
+     is what every branch index is counted from. Once a fork has been taken
+     the words after it are the branch's, so a tree built from __base drew a
+     sentence the reader was no longer looking at. It is assembled the same
+     way the paragraph was: the recorded steps up to the fork, then the
+     branch's own. */
+  const fork = (p.__forks && p.__forks.length) ? p.__forks[0] : null;
+  const steps = fork && fork.reply
+    ? p.__base.slice(0, fork.at).concat(fork.reply) : p.__base;
+  if(!steps || !steps.length) return;
+  /* AND WHERE IT CAN STILL GO.
+
+     The recording knows what else the model nearly said at each point of
+     ITS answer, and nothing at all about the inside of a branch: that is
+     where the recording stops and the model would have to start. So every
+     word BEFORE the fork is live -- it is still the model's, still at its
+     original index, and taking one simply replaces the branch currently
+     being shown -- and every word from the fork on is drawn without one.
+     The same rule the panel has always used, said here in one place. */
+  const stop = fork ? fork.at : Infinity;
+  const forks = {};
+  if(d && d.at) for(const j in d.at) if(+j < stop) forks[j] = d.at[j];
+
+  const el = document.createElement("div");
+  el.className = "stage bglass";
+  const cv = document.createElement("canvas");
+  cv.className = "btree";
+  el.appendChild(cv);
+  const cap = document.createElement("div");
+  cap.className = "bcap";
+  el.appendChild(cap);
+  el.insertAdjacentHTML("beforeend",
+    '<i class="door up"><i class="cast"></i></i>'
+    + '<i class="door dn"><i class="cast"></i></i>');
+  host.insertBefore(el, p);
+  p.classList.add("editing");
+
+  el.style.transition = "none";
+  el.style.height = "0px";
+  void el.offsetHeight;
+
+  const W = Math.max(280, Math.round(el.getBoundingClientRect().width));
+  const X = cv.getContext("2d");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  X.setTransform(1, 0, 0, 1, 0, 0);
+  const L = treeCols(X, steps, forks, W);
+  const H = Math.max(140, Math.min(L.H + 26, Math.round(innerHeight * .74)));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(L.H * dpr);
+  cv.style.width = W + "px"; cv.style.height = L.H + "px";
+  X.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawTree(X, L, W, L.H, k, -1, -1);
+
+  const nGo = L.cols.reduce((t, c) => t + c.alts.filter(a => a.go).length, 0);
+  cap.textContent = nGo
+    ? "the brighter words are recorded: the model was made to take each one "
+      + "and the rest of its answer was written down. the dim ones it also "
+      + "nearly said, with nothing recorded after them."
+    : "nothing recorded past this answer.";
+
+  /* the seam goes on the line of the word being asked about, so the panels
+     part from the sentence rather than from the middle of a box */
+  const at = L.cols[k] || L.cols[0];
+  const split = Math.round(Math.max(18, Math.min(H - 18, (at ? at.y : H / 2) - 5)));
+  document.documentElement.style.setProperty("--split", split + "px");
+
+  el.style.transition = "";
+  requestAnimationFrame(() => {
+    el.style.height = H + "px";
+    el.classList.add("sweep");
+    requestAnimationFrame(() => el.classList.add("open"));
+    setTimeout(() => el.classList.remove("sweep"), 1150);
+  });
+
+  /* AND IT IS BROUGHT INTO VIEW AS IT GROWS.
+
+     The pane opens where the answer is, which for any answer but the newest
+     is somewhere up the thread, and it opens UPWARD from the sentence by
+     however tall the tree is. Five hundred pixels of it were therefore
+     above the top of the window before a single door had moved: the
+     sentence dimmed, something clearly happened, and what happened was off
+     the screen. Followed while it grows rather than scrolled to once, since
+     where its top ends up is not known until the height transition has
+     finished taking the room. */
+  const th = $("thread");
+  if(th){
+    let n = 0;
+    (function follow(){
+      const tb = th.getBoundingClientRect(), eb = el.getBoundingClientRect();
+      const over = (tb.top + 16) - eb.top;
+      if(over > 1) th.scrollTop = Math.max(0, th.scrollTop - over);
+      if(++n < 44) requestAnimationFrame(follow);
+    })();
+  }
+
+  TREEVIEW = { el, cv, L, p, k };
+
+  let hotK = -1, hotI = -1;
+  const at2 = e => {
+    const r = cv.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  cv.addEventListener("pointermove", e => {
+    const [x, y] = at2(e);
+    const h = hitTree(L, x, y);
+    const nk = h && h.a.go ? h.k : -1, ni = h && h.a.go ? h.i : -1;
+    cv.style.cursor = nk >= 0 ? "pointer" : "default";
+    if(nk !== hotK || ni !== hotI){
+      hotK = nk; hotI = ni; drawTree(X, L, W, L.H, k, hotK, hotI);
+    }
+  });
+  cv.addEventListener("pointerleave", () => {
+    if(hotK >= 0){ hotK = hotI = -1; drawTree(X, L, W, L.H, k, -1, -1); }
+  });
+  cv.addEventListener("click", e => {
+    const [x, y] = at2(e);
+    const h = hitTree(L, x, y);
+    if(!h || !h.a.go) return;
+    closeBranchView(() => takeFork(p, h.k, h.a.go));
+  });
+  addEventListener("keydown", function esc(ev){
+    if(ev.key !== "Escape") return;
+    removeEventListener("keydown", esc);
+    closeBranchView();
+  });
+}
+
 /* Take the fork: everything the sentence said after that word goes, and the
    other one writes itself in its place at twice the speed. The words before
    the fork are untouched, so the paragraph above it does not move. */
@@ -2760,7 +3116,7 @@ async function takeFork(p, k, br){
      one was chosen, and it sat there through the whole rewrite saying so */
   revert(p, null);
   cutAfter(p, from);
-  p.__forks = [{ at:k, w:br.w }];
+  p.__forks = [{ at:k, w:br.w, reply:br.reply }];
   const caret = el("span", "caret");
   p.appendChild(caret);
   p.classList.remove("done");
