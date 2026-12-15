@@ -717,8 +717,14 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    stage's name is inside it. A stroke around the pair says that without a
    word, and it gives the whole pill a border to be clicked on rather than a
    fifteen-pixel glyph. */
-.midg{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
-  margin:0 7px 0 4px;padding:3px 11px 3px 8px;
+/* and the left padding is worked out, not chosen. The pill's left cap is a
+   semicircle of half its own height; for the round button to sit concentric
+   inside it, the button's centre has to land on that cap's centre. Height is
+   25 + 3 + 3 + 2 of border = 33, so the cap centre is 16.5 in, and the
+   button centre is 1 + padding + 12.5. That makes the padding 3, and the
+   even ring left over around the button is what reads as snug. */
+.midg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+  margin:0 7px 0 4px;padding:3px 13px 3px 3px;
   border:1px solid var(--clay-line);border-radius:999px;
   transition:border-color .18s ease,background-color .18s ease}
 .midg:hover{border-color:#d9775780;background:#d977570f}

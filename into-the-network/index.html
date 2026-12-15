@@ -717,8 +717,14 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    stage's name is inside it. A stroke around the pair says that without a
    word, and it gives the whole pill a border to be clicked on rather than a
    fifteen-pixel glyph. */
-.midg{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
-  margin:0 7px 0 4px;padding:3px 11px 3px 8px;
+/* and the left padding is worked out, not chosen. The pill's left cap is a
+   semicircle of half its own height; for the round button to sit concentric
+   inside it, the button's centre has to land on that cap's centre. Height is
+   25 + 3 + 3 + 2 of border = 33, so the cap centre is 16.5 in, and the
+   button centre is 1 + padding + 12.5. That makes the padding 3, and the
+   even ring left over around the button is what reads as snug. */
+.midg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+  margin:0 7px 0 4px;padding:3px 13px 3px 3px;
   border:1px solid var(--clay-line);border-radius:999px;
   transition:border-color .18s ease,background-color .18s ease}
 .midg:hover{border-color:#d9775780;background:#d977570f}
@@ -1625,7 +1631,7 @@ function labels(){
     let sp=1;
     if(SPOT>0&&n.rad!==undefined){
       const edge=cl((REVEAL*1.14-n.rad)/.19);
-      sp=edge*Math.max(0,1-Math.pow(n.rad,1.75)*.94);
+      sp=edge*Math.max(0,1-Math.pow(n.rad,1.3)*.97);
     }
     list.push({n,x:(v.x*.5+.5)*VW,y:(-v.y*.5+.5)*VH,
                s:cl(REF/d,.60,2.1),z:v.z,f:near*far*(1-SPOT*(1-sp))});
@@ -2635,7 +2641,13 @@ async function sequence(){
      when they are one field and wrong when each is supposed to be standing
      in its own light: there was no dark anywhere between them for the
      falloff to fall off into. */
-  KIDR = cl(Math.min(band * .55, GAP * .60), 40, 150);
+  /* .60 to .42 of the gap between two words of the question. A pool's
+     furthest first-ring member sits at .72 of KIDR and a second-ring member
+     further still, so at .60 the outer members of one neighbourhood were
+     physically past the halfway line to the next and no amount of fading
+     makes a word that is standing over there look like it belongs here.
+     At .42 the whole pool, both rings, is inside its own half. */
+  KIDR = cl(Math.min(band * .55, GAP * .42), 40, 150);
   /* and it is an oval, not a column. The height is there to be used, but a
      word whose people are stacked straight up and down reads as a list of
      them rather than as a place. */
@@ -2916,15 +2928,45 @@ async function sequence(){
        using it here squared the stretch and spread the light over so much
        of the pane that none of it was visible anywhere. */
     words[i].rad=0;          /* the word itself is always out */
-    kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
-      r.n.op=.17+r.rel*.55; r.n.dr=.40; r.n.am=6.5;
-      r.n.size=.88+r.rel*.34;
-      /* how far out in its own pool this one sits, from 0 at the word to 1
-         at the rim. The radius a neighbour is placed at is decided by how
-         related it is, so this is read straight off that rather than
-         measured again. Everything the drawing does with it is in the draw,
-         because it changes every frame while the reveal expands. */
-      r.n.rad=cl(((.38+(1-r.rel)*.34)-.38)/.34);
+    /* HOW FAR OUT EACH ONE ACTUALLY IS, MEASURED, AND AGAINST ITS OWN POOL.
+
+       This was read off relatedness, on the reasoning that relatedness is
+       what decides the radius a neighbour is placed at. True of the first
+       ring and false of the second: a neighbour-of-a-neighbour is put out
+       along the line from its own word, so it can land close to the question
+       word on screen while its relatedness says it is far, or the reverse.
+       That is the "nearer but dimmer and smaller" -- the drawing was lighting
+       them by a number that had stopped describing where they were.
+
+       So the distance is taken from the position. The upright stretch is
+       divided back out, so an ellipse of words measures as a circle and the
+       falloff is round rather than squashed; depth counts for less than
+       width, because perspective is already making near words big and far
+       ones small and counting it fully here would charge them for it twice.
+
+       Normalised against the furthest member of THAT pool rather than
+       against a fixed reach. A fixed one was tried and more than half of
+       every pool came out at or past the rim and went invisible -- the
+       rings are different sizes, so there is no single number that is the
+       edge of all of them. Per pool, the outermost word is always the one
+       that fades out and the nearest is always full strength, which is both
+       what separates one pool from the next and what the brightness is
+       meant to be saying. */
+    const sp0=seat(i);                 /* x and y only: a seat has no depth */
+    const mine=kids.filter(r=>r.parent===i&&shown.has(r)&&r.p2);
+    const dist=new Map();
+    let far=1;
+    mine.forEach(r=>{
+      const dz=r.p2.z*.42, dy=(r.p2.y-sp0.y)/Math.max(KIDUP,1), dx=r.p2.x-sp0.x;
+      const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+      dist.set(r,d); if(d>far) far=d;
+    });
+    mine.forEach(r=>{
+      r.n.rad=cl(dist.get(r)/far);
+      /* and both brightness and size follow that one number, so each pool
+         reads outward from its own word on both at once */
+      r.n.op=.30+(1-r.n.rad)*.52; r.n.dr=.40; r.n.am=6.5;
+      r.n.size=.84+(1-r.n.rad)*.40;
       if(r.e2) r.e2.op=0;
     });
   });
@@ -3583,7 +3625,20 @@ async function sequence(){
            in the space they came from. */
         n.hueS=lerp(SAT[o.j],cl(SAT[o.j]*1.5,.26,.66),arrive);
         n.size=sizes[o.j]*(1+.12*arrive);
-        o.trail.op=Math.min(arrive,1-arrive)*1.7;
+        /* ONE LINE PER WORD, NOT TWO.
+
+           There were two: a reach, which is the connection and stays, and a
+           trail, which faded up and back down across the flight. Both run
+           between the same pair, and the reach is drawn to where the word
+           has got to while the trail is drawn from where it set off, so for
+           the half second of every arrival there were two lines in slightly
+           different places with the word sliding along between them. That
+           is the doubling -- a line appearing to move toward the camera with
+           another one left behind it.
+
+           The trail was there to make the travel legible. The word travelling
+           is what makes the travel legible. */
+        o.trail.op=0;
         o.reach.op=lit*(.25+arrive*.6);
         nodes[o.j].dr=0; });
       if(P.bridge) P.bridge.op=0;      /* drawn on the overlay instead */
@@ -4168,19 +4223,21 @@ async function sequence(){
            the company this sentence brought them are clay, the neighbours
            the embedding had already given them stay grey */
         if(!keep.has(j)) return;
-        /* RAMPED, LIKE EVERYTHING ELSE IN THIS CLOCK.
+        /* AND NOTHING CHANGES COLOUR HERE AT ALL.
 
-           Every other property here eases on t. This one was an assignment,
-           so the sentence's own words went from the dimmed treatment the
-           last beat left them in to full clay in a single frame, part way
-           through the gather, while the labels were still up and on their
-           way down. Frame by frame it is a colour change with no cause,
-           landing between two other movements, and it is why the end of
-           this step reads as three things happening rather than one. The
-           company beside it was already lerped from the same captured
-           array on the same t. */
-        if(r.role===0) n.warm=lerp(warm0[j]===undefined?0:warm0[j],1,t);
-        else n.warm=brought.has(j)?lerp(warm0[j]||0,1,t):0;
+           This used to walk every word of the sentence, and the company it
+           brought, from the hue it had earned over to clay -- which is a
+           second statement of something the fold is about to make properly.
+           The fold eases hue, saturation and every edge colour to clay
+           together, over the same curve, as the whole volume collapses into
+           the caret: one move, with a reason on screen for it.
+
+           Doing it here as well meant the end of the step was three things
+           on three clocks -- the labels going down, the words changing
+           colour, the web thinning -- and the colour change was the one with
+           no cause a reader could see. The words keep what they earned right
+           up to the moment they are gathered. The gather's whole job is to
+           take the labels off. */
       });
       /* and the web thins rather than going, because it is going to be
          gathered up with everything it joins */

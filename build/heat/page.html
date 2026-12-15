@@ -326,7 +326,7 @@ function branches(T){
     let aw = 0;
     keep.forEach(k => { aw = Math.max(aw, X.measureText(k.w.trim() || "·").width); });
     X.font = "600 13px " + m;
-    return { w: Math.max(w, aw + 15, 26), top: hp[0].p, alt: keep,
+    return { w: Math.max(w, aw + 15, 26), wSpine: w, top: hp[0].p, alt: keep,
              word: st.cands[0].w.trim() || "·" };
   });
   /* break into lines */
@@ -339,7 +339,50 @@ function branches(T){
   });
   if(cur.length) lines.push(cur);
 
+  /* give every column its line's baseline before anything is drawn, so the
+     spine can be laid down underneath the words rather than inferred as the
+     text is written out */
   let y = HEAD;
+  lines.forEach(ln => {
+    const deep = Math.max.apply(null, ln.map(c => c.alt.length));
+    ln.forEach(c => { c.y = y; });
+    y += 24 + deep * ROW + GAP;
+  });
+
+  /* THE SPINE, DRAWN FIRST AND UNDER EVERYTHING.
+
+     The chosen words were the only orange on the page and still did not
+     read as a path, because fourteen separate orange words with grey trees
+     hanging off them is a list of headings. A rail joining them says they
+     are one thing, and it can carry the one number this view was otherwise
+     not showing: how sure each step was.
+
+     Thickness is the probability of the word it is running INTO, so the
+     rail is fat going into "things" at 96% and thin going into "by" at 39%,
+     and the places where the sentence was nearly something else are visible
+     as a narrowing rather than as a figure to read. Across a line break it
+     runs out to the margin, stops, and picks up at the margin of the next
+     line -- the way a rule does, not the way a wire would. */
+  for(let i = 1; i < cols.length; i++){
+    const a0 = cols[i - 1], b0 = cols[i];
+    const th = Math.max(1, Math.min(6, b0.top * 7));
+    X.strokeStyle = "#d9775752"; X.lineWidth = th; X.lineCap = "round";
+    const ay = a0.y - 4, by = b0.y - 4;
+    X.beginPath();
+    if(b0.y === a0.y){
+      X.moveTo(a0.x + a0.wSpine + 4, ay);
+      X.lineTo(b0.x - 4, by);
+    }else{
+      X.moveTo(a0.x + a0.wSpine + 4, ay);
+      X.lineTo(W - padR, ay);
+      X.moveTo(padL - 6, by);
+      X.lineTo(b0.x - 4, by);
+    }
+    X.stroke();
+  }
+  X.lineCap = "butt";
+
+  y = HEAD;
   lines.forEach(ln => {
     const deep = Math.max.apply(null, ln.map(c => c.alt.length));
     ln.forEach(c => {
