@@ -767,8 +767,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      have to read as one movement */
   transition:top var(--close)}
 .reply{position:relative;  /* the other sentence hangs off it */
-  --row:10px;             /* spacing once the field has settled */
-  --gap:4px;              /* and how far under the word it settles */
+  --row:15px;             /* spacing once the field has settled */
+  --gap:5px;              /* and how far under the word it settles */
   /* The band has to clear the field while it is OPEN, which hangs further
      down than the settled rows do. Tying it to the settled spacing meant the
      two could not be tuned apart: pulling the alternatives up under their
@@ -781,7 +781,13 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
      deep. The band has to clear the field while it is OPEN, which hangs
      further than the settled rows do, so it comes down by bringing the open
      field in rather than by cropping it. */
-  --band:62px;
+  /* 62 to 84. The three traces are a tree now, joined to their word by a
+     trunk and to each other by the spine, and a tree needs the room its
+     branches take: at fifteen pixels a rung they are fifty deep, and at a
+     band of 62 the bottom of one word's tree was written over the top of
+     the next line's words. The room is given back the moment the sentence
+     is done, which is where it was always given back. */
+  --band:84px;
   line-height:var(--band);margin:calc((1.6em - var(--band))/2) 0 0;
   white-space:pre-wrap;word-break:break-word;color:var(--ink)}
 /* finished, the words give back the room they were holding */
@@ -864,6 +870,11 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
 /* The field. Anchored at the word's baseline; every row places itself, so it
    can open to the right and settle underneath without relayout. */
+/* The tree, drawn under the type it belongs to. Behind everything in the
+   paragraph and taking no clicks: it is a reading of what is already there,
+   not a thing of its own. */
+.rails{position:absolute;left:0;top:0;pointer-events:none;z-index:0}
+.reply .tok, .reply .caret{position:relative;z-index:1}
 .fan{position:absolute;left:50%;top:100%;width:0;height:0;pointer-events:none}
 .fan i{position:absolute;left:0;top:0;font-style:normal;
   display:flex;gap:5px;align-items:baseline;white-space:pre;
@@ -883,7 +894,11 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .fan.rest i{opacity:0}
 /* What a word nearly was is the point of the piece, so the traces it leaves
    are worth reading rather than merely sensing. */
-.fan.rest i.keep{opacity:calc(var(--o,.35) * .72);transition:opacity .7s ease}
+/* .72 to .92. The trace is up for the whole writing now and joined to its
+   word by a rail, so it is something to read rather than something to
+   sense; at .72 the rail was the brighter half of the pair, which is the
+   wrong way round. */
+.fan.rest i.keep{opacity:calc(var(--o,.35) * .92);transition:opacity .7s ease}
 
 /* Faded out is not gone: an invisible field is still part of the text, so
    selecting the finished answer copied every rejected word with it. */

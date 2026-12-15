@@ -1328,7 +1328,12 @@ const wobble = w => {
   for(let i = 0; i < w.length; i++){ h ^= w.charCodeAt(i); h = Math.imul(h, 16777619); }
   return ((h >>> 0) % 1000) / 1000 - .5;
 };
-const REST_GAP = 4, REST_ROW = 10;   /* these two match --gap and --row */
+/* 10 to 15. At ten the three traces under a word were a block of type with
+   the rails threaded between them having nowhere to be, and the corner out
+   to each one had about four pixels of vertical room to turn in. Fifteen is
+   what the branch view uses for the same stack, and it is the spacing that
+   makes a list of three read as three things. */
+const REST_GAP = 5, REST_ROW = 15;   /* these two match --gap and --row */
 /* HOW MANY REJECTED WORDS STAY UNDER EACH WORD. Four was a row more trace
    than the eye reads and a row more height than the phone has. Three still
    says the word was chosen out of a field rather than typed, and the fourth
@@ -1403,9 +1408,24 @@ function buildTok(step){
   const clip = w => w.length > MAX_CH ? w.slice(0, MAX_CH - 1) + "\u2026" : w;
   /* the line spaces itself so every field has somewhere to sit, plus a little
      over, because words butted together read as one word */
-  const widest = Math.max(step.tok.length, ...field.map(c => clip(c.w).length));
+  /* THE SLOT IS SIZED FOR WHAT RESTS IN IT, not for what passes through it.
+
+     A row at rest is the word AND its share, set in two different sizes, and
+     only the word was being counted -- so "add 0.38%" was measured as three
+     characters, every column was a third too narrow, and the traces of
+     neighbouring words sat on top of each other in a band of type nobody
+     could read as anything. The share is 9.5px mono against 12.5px text, so
+     it is worth about .88 of a character each, plus the gap between them.
+
+     Measured over the rows that STAY -- the top few that are not the word
+     taken -- because they are what has to fit side by side. The ones that
+     only appear while the field is open reach out to the right, over
+     everything, and are gone before the next word starts. */
+  const restRows = field.filter((c, i) => i !== wi).slice(0, KEEP_N);
+  const restW = Math.max(step.tok.length, ...restRows.map(c =>
+    clip(c.w).length + share(c.p).length * .88 + .77));
   tok.style.setProperty("--pad",
-    (0.45 + (widest - step.tok.length) / 2).toFixed(2) + "ch");
+    (0.45 + (restW - step.tok.length) / 2).toFixed(2) + "ch");
 
   /* how wide the whole arc opens: how surprised the model was by its own
      first choice, which is the plainest certainty figure the piece has */
@@ -1461,6 +1481,7 @@ function buildTok(step){
        shots were landing near invisible, and a candidate worth nothing is
        still worth seeing */
     row.style.setProperty("--o", (.24 + Math.sqrt(c.p) * .66).toFixed(3));
+    row.dataset.p = c.p;            /* the trunk and the spur are drawn from it */
     const ch = window.hueOf ? window.hueOf(c.w, .62) : null;
     if(ch) row.style.color = ch;
     const a = place[i].a * Math.PI / 180, R = place[i].R;
@@ -1472,6 +1493,12 @@ function buildTok(step){
     fan.appendChild(row);
   });
   tok.appendChild(fan);
+  /* what the spine is as thick as going INTO this word: how likely the word
+     actually written was, not how likely the best one was. The sentence that
+     exists is the one the rail is drawing, so the rail reports the odds the
+     sentence was taking, and a word reached for a long way down the list
+     shows as a rail that nearly disappears. */
+  tok.dataset.top = field[wi] ? field[wi].p : 0;
   return { tok, fan, word, wi, field, took:field[wi] };
 }
 
@@ -1667,6 +1694,7 @@ async function writeReply(bot, G, my, at, qi){
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
   p.classList.add("done");
+  rails(p);                    /* .done, so this clears the tree rather than redrawing it */
   /* AND THE CAPTION GOES QUIET BEFORE THE DOORS MOVE, not after them.
 
      The mark and the caption are both alive: three dots pulsing on a loop
@@ -2110,10 +2138,151 @@ function fitGlass(p){
    and a tail that merely appeared would make the choice look like a result
    rather than a decision. `rate` runs the second pass quicker, since by then
    nobody is learning how this works, they are following a fork. */
+/* ---------------------------------------------------------------------------
+   THE RAILS. The sentence as a tree, drawn under the type.
+
+   Every word already left its near-misses stacked beneath it, and that was
+   read as three faint words sitting there rather than as a decision: nothing
+   joined a word to what it nearly was, and nothing joined the words to each
+   other. Three lines do all of it.
+
+   The SPINE runs between one chosen word and the next, and it is as thick as
+   the probability of the word it is running INTO. So it is fat going into a
+   word the model was sure of and thin going into one it nearly did not pick,
+   and the places where this sentence was nearly another sentence show up as
+   a narrowing rather than as a figure to read. Across a line break it runs
+   out to the margin and picks up at the margin below, the way a rule does.
+
+   The TRUNK drops from each word down past its alternatives, and between one
+   spur and the next it carries everything still below it, so it thins as the
+   alternatives peel off. A word whose second choice was nearly as good keeps
+   a fat trunk for two rungs.
+
+   The SPUR is the corner out to one alternative, at that one word's own
+   odds. Nothing is at an angle, which is the point: these are not forces
+   pulling on anything, they are entries in a list that was sorted.
+
+   Drawn on one canvas under the paragraph rather than per word, because the
+   spine crosses between words and a line that stops at a word's own box is
+   not a spine. Redrawn after every word and on every reflow: the line breaks
+   move as the sentence grows, and a rail drawn to where a word used to be is
+   worse than no rail. */
+function rails(p){
+  if(!p) return;
+  let cv = p.__rails;
+  /* and re-made if it has been torn out. Taking a fork empties the
+     paragraph back to the forked word, and a canvas held in a property
+     survives that as a reference to an element that is no longer in the
+     document: drawn to, and invisible. */
+  if(!cv || !cv.isConnected){
+    cv = el("canvas", "rails");
+    p.insertBefore(cv, p.firstChild);
+    p.__rails = cv;
+  }
+  const pr = p.getBoundingClientRect();
+  const W = Math.max(1, Math.round(pr.width)), H = Math.max(1, Math.round(pr.height));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  const X = cv.getContext("2d");
+  X.setTransform(dpr, 0, 0, dpr, 0, 0);
+  X.clearRect(0, 0, W, H);
+  if(p.classList.contains("done")) return;   /* the tree goes with the writing */
+
+  const toks = [...p.querySelectorAll(".tok")];
+  if(!toks.length) return;
+  const box = e => { const r = e.getBoundingClientRect();
+    return { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height,
+             cx: (r.left + r.right) / 2 - pr.left,
+             by: r.bottom - pr.top, ty: r.top - pr.top }; };
+
+  /* THE LINE IS READ OFF THE TOKEN, THE GAP OFF THE WORD.
+
+     The rail was seated on each word's own box, and a word's box is as tall
+     as the word: "When" and "," gave two different heights, so two words on
+     the same line came out at two different y values, every pair failed the
+     same-line test, and every pair drew itself the full width of the column
+     as though it were crossing a line break. Which is the rule running
+     through all the type.
+
+     A token's box is the line box, the same height for every word on the
+     line, so the line is what the seat and the break test are taken from.
+     The horizontal ends still come off the word, because the gap the rail
+     has to leave is the gap around the letters. */
+  const cols = toks.map(t => {
+    const b = box(t);
+    const wd = t.querySelector(".word");
+    const wb = wd ? box(wd) : b;
+    /* and seated just under the middle of the letters, where a rule between
+       two words goes, rather than across the middle of them */
+    wb.rail = Math.round(wb.by - wb.h * .30);
+    const alts = [...t.querySelectorAll(".fan i.keep")]
+      .map(e => ({ b: box(e), p: +(e.dataset.p || 0) }))
+      .sort((m, n) => m.b.y - n.b.y);
+    return { b, wb, alts, top: +(t.dataset.top || 0) };
+  });
+
+  /* the spine first and under everything */
+  X.lineCap = "round";
+  for(let i = 1; i < cols.length; i++){
+    const a = cols[i - 1], c = cols[i];
+    /* and lighter than the branch view's, because there the rail runs
+       across wide columns and here it runs through short gaps between
+       words, where six pixels of it reads as a strikethrough */
+    const th = Math.max(.7, Math.min(3.4, c.top * 4.2));
+    X.strokeStyle = "#d9775752"; X.lineWidth = th;
+    /* A LINE BREAK IS THE NEXT WORD STARTING FURTHER LEFT, not two y values
+       failing to match. Comparing heights, even rounded off the line box,
+       went on disagreeing by a pixel between one word and the next, so
+       every pair on the line took the break path and drew itself out to
+       both margins: a rule straight through the type, which is what this
+       looked like. Where the next word begins is not a near-miss
+       measurement, it is either further along the line or it is not. */
+    const ay = a.wb.rail, cy = c.wb.rail;
+    X.beginPath();
+    if(c.wb.x > a.wb.x){
+      const y = (ay + cy) / 2;
+      X.moveTo(a.wb.x + a.wb.w + 2, y);
+      X.lineTo(c.wb.x - 2, y);
+    }else{
+      X.moveTo(a.wb.x + a.wb.w + 2, ay); X.lineTo(W - 2, ay);
+      X.moveTo(2, cy); X.lineTo(c.wb.x - 2, cy);
+    }
+    X.stroke();
+  }
+  X.lineCap = "butt";
+
+  cols.forEach(c => {
+    if(!c.alts.length) return;
+    /* the trunk hangs off the word's own left edge, which is where the eye
+       is already, rather than off the middle of a box that is mostly the
+       room the alternatives need */
+    const tx = c.wb.x + 1.5;
+    let run = c.alts.reduce((t, a) => t + a.p, 0);
+    c.alts.forEach((a, k) => {
+      const ry = a.b.y + a.b.h / 2;
+      const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
+      X.strokeStyle = "#ffffff26";
+      X.lineWidth = Math.max(.5, Math.min(5, run * 11));
+      X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry - 3); X.stroke();
+      X.strokeStyle = "rgba(255,255,255," + Math.min(.40, .10 + a.p * 1.3).toFixed(3) + ")";
+      X.lineWidth = Math.max(.5, Math.min(5, a.p * 11));
+      X.beginPath();
+      X.moveTo(tx, ry - 3);
+      X.quadraticCurveTo(tx, ry, tx + 4, ry);
+      X.lineTo(Math.max(tx + 6, a.b.x - 2), ry);
+      X.stroke();
+      run -= a.p;
+    });
+  });
+}
+
 async function writeWords(p, caret, steps, my, rate){
   for(const step of steps){
     if(my !== token) return;
-    const { tok, fan, wi, took, field } = buildTok(step);
+    const { tok, fan, word, wi, took, field } = buildTok(step);
     /* A real space between words, not just the padding that holds a field
        open. Padding alone spaces the line while it is being written and then
        has nothing to relax to, so the finished answer keeps animation gaps
@@ -2189,9 +2358,44 @@ async function writeWords(p, caret, steps, my, rate){
     await pause(40);
     fan.classList.remove("in", "out");
     fan.classList.add("rest");
-    rows.forEach((c, i) => { if(i !== wi && i < KEEP_N) c.classList.add("keep"); });
+    /* THE WORD TAKEN DOES NOT STAY IN ITS OWN TRACE.
+
+       It settled into the stack at its rank position, so the sentence said
+       "heat" and the line under it said "heat" again, with the other two
+       sharing the gap around it. The chosen word is already the thing you
+       are reading: what hangs below it is what it was NOT. Dropping it also
+       closes the stack up, so three alternatives are three rows rather than
+       three rows with a hole somewhere in them. */
+    /* LEFT-ALIGNED UNDER THE WORD, not centred on it.
+
+       Centred, a stack of alternatives wider than its own word reached out
+       past the word on both sides, so the word's left edge -- which is
+       where the trunk has to hang from, because that is the one vertical
+       the eye already has -- fell in the MIDDLE of the stack. The trunk
+       came out drawn through the type.
+
+       They start where the word starts, with room for the trunk and its
+       corner in front of them, which is the geometry the branch view uses
+       and the reason it reads as a list hanging off something. The offset
+       is measured from the field's own anchor rather than assumed to be
+       half the word: the first word of the answer takes all its padding on
+       the right, so there the anchor is nowhere near the word's centre. */
+    const tb0 = tok.getBoundingClientRect(), wb0 = word.getBoundingClientRect();
+    const dx = Math.round(wb0.left - (tb0.left + tb0.width / 2)) + 11;
+    let r = 0;
+    rows.forEach((c, i) => {
+      if(i === wi) return;
+      if(r >= KEEP_N) return;
+      c.classList.add("keep");
+      c.style.setProperty("--cx", "0%");
+      c.style.setProperty("--x", dx + "px");
+      c.style.setProperty("--y", (REST_GAP + r * REST_ROW) + "px");
+      c.dataset.rest = r;
+      r++;
+    });
     win.style.setProperty("--x", "0px");
-    win.style.setProperty("--y", (REST_GAP + wi * REST_ROW) + "px");
+    win.style.setProperty("--y", "0px");
+    rails(p);
   }
 }
 
