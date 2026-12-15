@@ -724,12 +724,19 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    button centre is 1 + padding + 12.5. That makes the padding 3, and the
    even ring left over around the button is what reads as snug. */
 .midg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
-  margin:0 7px 0 4px;padding:3px 13px 3px 3px;
+  /* even on both sides, so the pill sits in the middle of the three. It had
+     7 on the right and 4 on the left, which put it off centre by the amount
+     it looked off centre by. */
+  margin:0 6px;padding:3px 13px 3px 3px;
   border:1px solid var(--clay-line);border-radius:999px;
   transition:border-color .18s ease,background-color .18s ease}
 .midg:hover{border-color:#d9775780;background:#d977570f}
 .midg .trb{opacity:.86;margin:0}
-.midg:hover .trb{opacity:1}
+/* and the whole pill is the button, so the whole pill lights it. Hovering
+   the words did nothing to the glyph, which is the one piece of feedback
+   saying that the words are part of the control rather than a label beside
+   it -- the thing the pill was drawn to say in the first place. */
+.midg:hover .trb{opacity:1;background:var(--clay-wash)}
 #hs{font-size:12.5px;font-weight:600;letter-spacing:.005em;
   color:var(--clay);opacity:.86;line-height:1;white-space:nowrap;
   transition:opacity .18s ease}

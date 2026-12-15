@@ -343,6 +343,13 @@ async function ask(text){
      the thread is about to grow by a whole turn and the bottom of it is not
      where anyone is looking */
   document.querySelectorAll(".floorpad").forEach(n => n.remove());
+  /* and the steering starts from nothing. The stage name is written by the
+     run and only ever overwritten, never cleared, so a second question began
+     with "5. Sample" over its first frame -- the last thing the PREVIOUS
+     answer had been doing, sitting above a question that had not been
+     tokenized yet. */
+  const hs0 = $("hs"); if(hs0) hs0.textContent = "";
+  const hd0 = $("hud"); if(hd0) hd0.textContent = "";
   /* AND THE LAST ANSWER STOPS BEING HELD IN PLACE.
 
      The watcher that keeps a finished answer from drifting is looking at the

@@ -777,7 +777,12 @@ let KIDR=66, KIDUP=1.3;
    SPOT at 0 is the attention volume: one field, everything reachable. The
    step from one to the other is not a scene change, it is the claim the
    next stage makes, so it is animated rather than cut. */
-let SPOT=0, REVEAL=1; 
+/* ALLLAB lives out here with them. It used to be declared inside the
+   attention step, which was true while it was only ever read and written
+   there -- and stopped being true the moment the fold, which is the step
+   after, took over fading the labels out. Every run threw on the first
+   frame of the fold. */
+let SPOT=0, REVEAL=1, ALLLAB=0; 
 const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
@@ -1192,7 +1197,16 @@ function buildCloud(){
        furthest, which puts the strongest neighbours tightest around the word
        and makes the cluster itself say what the line used to say. */
     const R=KIDR*(.38+(1-r.rel)*.34), th=ang(r);
-    r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*KIDUP, (r.rel-.45)*200);
+    /* and barely any depth. This was 200 units of z driven by relatedness,
+       which put a strongly related word a long way toward the camera -- so a
+       word sitting right beside its question word on screen could be far in
+       the measure that decides how bright and how big it is drawn, and came
+       out small and faded while visibly close. That is the one thing this
+       pool must never do: here, near means related.
+
+       Depth earns its keep at 55, which is enough for the pool to have a
+       front and a back and not enough to fight what the radius is saying. */
+    r.p2=V3(a.x+Math.cos(th)*R, a.y+Math.sin(th)*R*KIDUP, (r.rel-.45)*55);
   });
   /* and then the second ring, around the first, now that the first has
      somewhere to be. Out along the line from its word to its own word, so
@@ -1405,7 +1419,14 @@ async function sequence(){
      sat between 18% and 82% of the glass with a fifth of the pane empty
      above the field and a fifth below. The furthest neighbour now reaches a
      stated fraction of the band instead. */
-  KIDUP = cl(band * .86 / (KIDR * .72), 1, 3.0);
+  /* capped at 1.5, not 3. The stretch was filling the pane's height with a
+     pool that is meant to read as a neighbourhood around a word, and at 3
+     a cluster is three times taller than it is wide: the words furthest
+     from their own word are directly above and below it, which is the one
+     direction where they are also nearest to nothing. Round pools separate
+     from each other side to side, which is the direction the sentence runs
+     in and the direction the separation has to be read. */
+  KIDUP = cl(band * .86 / (KIDR * .72), 1, 1.5);
   /* AND TWO LINES OF ONE SENTENCE SIT LIKE TWO LINES OF ONE SENTENCE.
 
      This was band*2, and band is a share of the pane's height, so on a
@@ -1432,7 +1453,7 @@ async function sequence(){
   ROWG  = rows > 1 ? Math.min(band * 2, typePx * 2.25 * perPx) : 168;
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
-  SPOT=0; REVEAL=1; for(const n of NODES){ n.rad=undefined; }
+  SPOT=0; REVEAL=1; ALLLAB=0; for(const n of NODES){ n.rad=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -1665,8 +1686,13 @@ async function sequence(){
      question itself is at the seam, so it is visible from the first frame
      and never hidden; everything else is revealed in the order the edges
      reach it, outward from the sentence. */
-  /* the embedding stage, lit as seven separate lookups */
-  SPOT=1;
+  /* the embedding stage, lit as seven separate lookups, and already at the
+     start of its reveal before the panels move. REVEAL is left at 1 by the
+     reset, so the pools were laid out complete, shown complete through the
+     opening, and then collapsed to their innermost ring the instant the
+     clock below took over and set REVEAL to .14. Appear, vanish, come back:
+     three events where there is one. */
+  SPOT=1; REVEAL=.14;
   G.q.forEach((d,i)=>{
     words[i].warm=1;
     /* the HORIZONTAL reach, because the ellipse below takes the upright
@@ -2413,7 +2439,7 @@ async function sequence(){
        rule in the same colour the whole way through, so at any moment it
        takes no working out which of the words in the volume came from the
        sentence and which the model fetched. */
-    let CUR=-1, CLIT=0, ALLLAB=0, FIN=false;
+    let CUR=-1, CLIT=0, FIN=false;
     const to2=v=>{ const q=v.clone().project(cam);
       return [(q.x*.5+.5)*VW, (-q.y*.5+.5)*VH]; };
     LATE=()=>{
@@ -2623,12 +2649,42 @@ async function sequence(){
         const lab='“'+QW[o.i]+'” suggests “'+o.via+'”';
         const lw=ctx.measureText(lab).width+12, lh=FS+6;
         const hw=lw/2+7, hh=lh/2+7;
-        const mx=cl(sx+(tx-sx)*f, hw+2, Math.max(hw+2, VW-hw-2));
-        const my=cl(sy+(ty-sy)*f, hh+2, Math.max(hh+2, VH-hh-2));
+        let mx=cl(sx+(tx-sx)*f, hw+2, Math.max(hw+2, VW-hw-2));
+        let my=cl(sy+(ty-sy)*f, hh+2, Math.max(hh+2, VH-hh-2));
+        /* IT MOVES OUT OF THE WAY RATHER THAN GIVING UP.
+
+           A plate that collided with one already placed was dropped. The
+           boxes move as the camera turns, so a claim could be readable,
+           then gone, then back, and the commonest moment for it to go was
+           the turn into the word it is about -- the one moment it is most
+           wanted. Nothing about the measurement changed; two rectangles
+           touched.
+
+           So it tries further along its own line first, then nearer the
+           source, then a little off to the side, and takes the first seat
+           that is clear. The plate still says the same thing about the same
+           pair, it is just standing somewhere else on the same line. Only
+           if every seat is taken does it stand down, which with eighteen
+           already placed is a fair reason. */
         {
-          const box=[mx-hw, my-hh, mx+hw, my+hh];
-          if(plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])) return;
-          plates.push(box);
+          const SEATS=[0,.13,-.10,.26,-.20,.40];
+          const PERP=[0,0,0,-1,1,0];
+          let put=null;
+          for(let si=0;si<SEATS.length;si++){
+            const ff=cl(f+SEATS[si],.10,.86);
+            const px=-(ty-sy), py=(tx-sx);
+            const pl=Math.max(1,Math.hypot(px,py));
+            const off=PERP[si]*(hh+5);
+            const cx2=cl(sx+(tx-sx)*ff+px/pl*off, hw+2, Math.max(hw+2,VW-hw-2));
+            const cy2=cl(sy+(ty-sy)*ff+py/pl*off, hh+2, Math.max(hh+2,VH-hh-2));
+            const box=[cx2-hw, cy2-hh, cx2+hw, cy2+hh];
+            if(!plates.some(q=>box[0]<q[2]&&q[0]<box[2]&&box[1]<q[3]&&q[1]<box[3])){
+              put=[cx2,cy2,box]; break;
+            }
+          }
+          if(!put) return;
+          plates.push(put[2]);
+          mx=put[0]; my=put[1];
         }
         said.add((o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via);
         /* HORIZONTAL. Always. Set along the line, the plate flipped end over
@@ -2688,8 +2744,21 @@ async function sequence(){
          seats, the volume forms around them and it is already turning to
          bring the first needle to the front by the time they land */
       const t=io(seg(el,0,1450));
-      curA=lerp(0,AIM[0][0],t); curB=lerp(0,AIM[0][1],t);
-      SH.copy(SHA[0]).multiplyScalar(t);
+      /* SQUARE ON, AND NOTHING IN FOCUS YET.
+
+          This used to turn to the first word's aim and pan to it while the
+          volume was still assembling, so by the time the cloud existed the
+          camera was already pointed at word one -- and the colour wipe that
+          follows then played out over a view that was visibly ABOUT
+          something. Three things were being said at once and the first beat
+          had nothing left to do but light up.
+
+          The cloud is built facing front and centred. The wipe happens
+          there, to the whole space, about no word in particular. Then the
+          first beat turns to its word exactly as every other beat does,
+          which is also what makes beat one stop being a special case in the
+          loop below. */
+      curA=0; curB=0;
       CAMR=lerp(cam0[0],camH,t); CAMA=cam0[1]*(1-t);
       CAMB=cam0[2]*(1-t); CAMY=cam0[3]*(1-t); LOOK.set(0,0,0);
       /* step two leaves the camera round the side and up; bring it square
@@ -2762,7 +2831,6 @@ async function sequence(){
     for(let i=0;i<plan.length;i++){
       const P=plan[i];
       census(i);
-      if(!i) light(i,0,0,1);
       if(i){
         const fA=curA, fB=curB, fS=SH.clone();
         /* where this beat's single movement sets off from, and at what
@@ -2918,7 +2986,6 @@ async function sequence(){
        is the wind-up of the fold. */
     await clock(1150,(_,el)=>{
       const t=io(cl(el/1000));
-      ALLLAB=1-io(cl((el-800)/330));
       /* AND THE CAMERA DOES NOT MOVE AT ALL.
 
          This is the rotation that keeps being described as an interstitial,
@@ -2963,12 +3030,19 @@ async function sequence(){
            before the fold says the opposite: that the rest of it was
            scenery. It all goes in. The survivors come up and the rest sit
            back, so the eye still knows which is which. */
-        n.op=keep.has(j)?Math.max(op0b[j],lerp(op0b[j],r.role===0?1:.8,t))
-                        :lerp(op0b[j],op0b[j]*.62,t);
+        /* AND IT DOES NOT TOUCH OPACITY EITHER.
+
+           Same fault as the colour, one line down. The survivors were lifted
+           and the rest pushed back over the gather, so between the last beat
+           and the fold a hundred and thirty words that nobody had done
+           anything to brightened or dimmed on their own. There is no event
+           behind it. The last beat leaves the volume in a state, and that
+           state is what gets folded -- the fold is where everything resolves
+           together, because the fold is the thing with a reason. */
         /* and the two kinds stay apart to the end: the question's words and
            the company this sentence brought them are clay, the neighbours
            the embedding had already given them stay grey */
-        if(!keep.has(j)) return;
+
         /* AND NOTHING CHANGES COLOUR HERE AT ALL.
 
            This used to walk every word of the sentence, and the company it
@@ -3060,6 +3134,15 @@ async function sequence(){
        after the step that spent half a minute establishing it. It resolves
        as it becomes a cursor, which is the moment there is one thing left
        to be the colour of. */
+    /* and the labels go WITH it. They were taken down in the gather, in a
+       third of a second, before anything had started to move -- so the one
+       part of the screen carrying the step's actual claims left first and
+       the collapse happened over a space that had already gone quiet. They
+       hold through the gather now and ride the fold: drawn at the projected
+       positions of nodes that are converging on the caret, so they draw
+       themselves inward, and faded out across the first two thirds of the
+       collapse rather than cut. */
+    ALLLAB=1-io(seg(t,0,1900));
     const warm=io(seg(t,1700,2660));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
