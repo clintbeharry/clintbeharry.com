@@ -1458,8 +1458,15 @@ async function sequence(){
   const TT = TANH();
   const typePx = 1.15 * 12.5 * (REF / CAM2);   /* a question word, on screen */
   const perPx = (2 * CAM2 * TT) / VH;          /* and world units per screen px */
+  /* and on a narrow pane the rows take their whole share rather than a
+     floor of it. The pools hang off the rows, so where the rows sit is
+     what decides whether the pane is used: three rows at 1.42 of their
+     share left a third of the glass empty top and bottom while the words
+     crowded the middle. The type spacing is still the thing being
+     clamped, so a question that happens to be short still sets its lines
+     close enough to read as lines. */
   ROWG = rows > 1
-    ? (narrow ? cl(typePx * 2.6 * perPx, band * 1.42, band * 2)
+    ? (narrow ? cl(typePx * 2.6 * perPx, band * 1.9, band * 2)
               : Math.min(band * 2, typePx * 2.25 * perPx))
     : 168;
   /* .55 to .78 of the band: with the words further apart there is room for
@@ -1468,8 +1475,20 @@ async function sequence(){
      .46 of the row spacing so two in a column cannot either -- that second
      limit only where there IS a second row: at one row ROWG is a leftover
      placeholder of 168 and nothing to size a pool against. */
-  const VLIM = rows > 1 ? ROWG * .46 : Infinity;
-  KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+  /* THE RADIUS IS A HORIZONTAL MEASUREMENT. THE HEIGHT IS KIDUP'S JOB.
+
+     It used to be held down by three things at once: how far apart the
+     words are, how tall a row's share of the pane is, and the gap between
+     rows. The last two are vertical limits being applied to a number that
+     then gets STRETCHED vertically by KIDUP anyway, so the height was
+     being paid for twice and the pools came out as a band across the
+     middle of the glass with nearly half of it empty above and below --
+     measured, 55% of the pane filled on a wide one.
+
+     Horizontal crowding is the only thing that can decide the radius,
+     because horizontally there is no second lever. The vertical room is
+     handed to KIDUP below, which is the lever there IS for height. */
+  KIDR = cl(GAP * .42, 40, 150);
   /* AND THEN THE ROW IS PULLED IN UNTIL THE OUTERMOST POOL FITS.
 
      The spread above places the WORDS, and a word at the far end of the row
@@ -1484,7 +1503,7 @@ async function sequence(){
     if(edge > lim){
       GAP *= Math.max(.45, (lim - KIDR) / Math.max(1, edge - KIDR));
       GAP = Math.max(GAP, pitch / PPU);
-      KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+      KIDR = cl(GAP * .42, 40, 150);
     }
   }
   /* and it is an oval, not a column. The height is there to be used, but a
@@ -1505,7 +1524,21 @@ async function sequence(){
      direction where they are also nearest to nothing. Round pools separate
      from each other side to side, which is the direction the sentence runs
      in and the direction the separation has to be read. */
-  KIDUP = cl(band * .86 / (KIDR * .72), 1, 1.5);
+  /* AND HERE THE HEIGHT IS SPENT.
+
+     The cap was 1.5, which on a wide pane was binding every time: the
+     radius is set by how close the words are to each other, a wide pane
+     puts them close, and a pool an inch across stretched half as much
+     again is still an inch and a half of a pane four inches tall.
+
+     What it is allowed to be now is whatever fills the room: the row's
+     share of the height, or the gap to the next row where there is one,
+     with a ceiling only to stop a neighbourhood reading as a column rather
+     than a place. The .72 is where the outermost ring of a pool sits, so
+     this is solving for the real edge of the thing rather than its
+     nominal radius. */
+  const vroom = rows > 1 ? ROWG * .46 : band * .88;
+  KIDUP = cl(vroom / (KIDR * .72), 1, 2.6);
   /* AND TWO LINES OF ONE SENTENCE SIT LIKE TWO LINES OF ONE SENTENCE.
 
      This was band*2, and band is a share of the pane's height, so on a
@@ -1874,9 +1907,23 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
          arrived. It is already 1. Leave it. */
       kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
         const j=recs.indexOf(r);
-        r.n.op=k*(.17+r.rel*.55);
+        /* AND THE BRIGHTNESS IS NOT SET AGAIN HERE.
+
+           Two formulas were writing to the same two numbers. The measured
+           one -- distance from the word, per pool, which is what the
+           translucency is FOR -- was worked out once before this clock
+           started, and then every frame of the clock overwrote it with the
+           older relatedness one, and when the clock ended the measured
+           values came back. So the pools were revealed at one brightness,
+           held it for the whole opening, and changed to another the
+           instant the doors finished: the snap.
+
+           There was never an animation in the overwritten version -- k is
+           1 throughout, so it was a constant being written over a constant
+           -- which is what makes this a deletion rather than a merge. The
+           doors open on words that are already at the brightness and size
+           they are going to keep. */
         r.n.dr=.40; r.n.am=6.5;
-        r.n.size=.88+r.rel*.34;
         /* its own place in the wipe, which only starts once every word of
            every neighbourhood is already standing there */
         const t0c=APPEAR+HOLD+r.wx*SWEEP;
@@ -2060,7 +2107,20 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
       {
         const own=new Map();            /* node -> the question word it is of */
         recs.forEach((r,j)=>{ if(r.role===1&&r.parent>=0) own.set(j,r.parent); });
-        const IN=.36;                   /* how far in each cluster is drawn */
+        /* .36 to .60. The volume was reading as a ring with a hole in it:
+           the sentence's words had been pulled off the rim but not far
+           enough to meet in the middle, so the eye found a band of
+           clusters round the outside and nothing at the centre of the one
+           thing the whole step is about.
+
+           This is still a rigid move per neighbourhood -- the cluster
+           travels as a body, nothing inside it changes -- so what is being
+           altered is where a cluster is parked and not one measured
+           relation within it. The words belonging to no question word stay
+           exactly where they were measured, which is what keeps the rim
+           out at the rim: the far company is as far as it ever was, and the
+           sentence it belongs to is now gathered in the middle of it. */
+        const IN=.60;                   /* how far in each cluster is drawn */
         const sh=qIdx.map(j=>HSN[j].clone().multiplyScalar(-IN));
         qIdx.forEach((j,i)=>HSN[j].add(sh[i]));
         own.forEach((par,j)=>{ if(sh[par]) HSN[j].add(sh[par]); });

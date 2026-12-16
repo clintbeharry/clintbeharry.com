@@ -97,6 +97,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   font-family:var(--mono);font-size:11.5px;line-height:1.35;min-height:18px}
 .turn.bot .wrow{display:flex;align-items:center;gap:12px;width:100%}
 .turn.bot .wrow #tr{flex:0 0 auto}
+.turn.bot .wrow #hud{flex:1 1 auto;min-width:0}
 /* AND AT THE END THE ROW IS FILTERED, NOT REPLACED.
 
    The two controls a finished answer still has are the same two the
@@ -215,14 +216,50 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    itself reads as work in progress. */
 /* it wraps rather than truncating: on a phone the line was being cut off
    mid-sentence, which is a poor way to explain anything */
+/* THREE LINES OF ROOM, ALWAYS, WHETHER OR NOT THERE ARE THREE LINES.
+
+   The caption is a different length at every stage, it sits in a flex row
+   with the stepper, and the row is as tall as its tallest child: so a
+   caption going from one line to two moved the row, and the row moving
+   moved the glass under it. On a phone, where every one of these wraps to
+   two or three, the pane was stepping up and down the screen through the
+   whole run, during an animation whose entire job is to be looked at.
+
+   It is given the room the longest of them needs and it keeps that room
+   when it is not using it. Short captions sit in the middle of it. The
+   pane never moves, which costs two lines of empty space at the moments
+   there is little to say, and that is a very cheap thing to buy with. */
 #hud{letter-spacing:.02em;line-height:1.35;
+  height:calc(3 * 1.35em);display:grid;align-content:center;overflow:hidden;
   background:linear-gradient(90deg,
     var(--dimmer) 0%, var(--dimmer) 34%, var(--sheen) 50%,
     var(--dimmer) 66%, var(--dimmer) 100%);
   background-attachment:fixed; background-size:200vw 100vh;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:sweep 2.7s linear infinite;animation-delay:var(--phase,0s);
-  transition:opacity .5s ease;display:block}
+  transition:opacity .5s ease}
+/* On a phone the stepper takes half the row and the caption is left with
+   about 140px, where 11.5px type is twenty-five characters a line and the
+   longer captions ran to a fourth. A point and a half smaller buys the
+   line it needed; the box is set in em, so it is still exactly three lines
+   tall and the pane still never moves. */
+/* AND ON A PHONE IT TAKES ITS OWN LINE.
+
+   The stepper is 188px of a 400px row, so beside it the caption had about
+   140px: twenty-five characters a line, and the longer ones here run past
+   a hundred and ten. Three lines was never going to hold them at that
+   width, and shortening every caption to seventy-five characters would
+   mean writing a second, worse set of them for small screens.
+
+   So it goes under the stepper and takes the whole width, where three
+   lines is nearly two hundred characters and all of them fit. It is still
+   exactly three lines tall whatever it holds, so the row is still a fixed
+   height and the pane still never moves, which was the point. */
+@media (max-width:560px){
+  #hud{font-size:10px}
+  .turn.bot .wrow{flex-wrap:wrap;row-gap:4px}
+  .turn.bot .wrow #hud{flex:1 0 100%}
+}
 /* ONE WAVE, CROSSING THE PAGE.
 
    Not one wave per element. Three elements each running a wave across its
@@ -1272,36 +1309,55 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
    because the page has to go on looking like somewhere you type a question.
    The lift to full strength happens on approach, which is the only moment
    it is being asked about. */
-.brand{display:flex;align-items:center;gap:7px;position:relative;
-  padding:10px 2px 0;color:var(--dimmer);
-  transition:color .22s ease}
-.brand:hover,.brand:focus-within{color:var(--dim)}
-.brand .mark{display:block;width:20px;height:14px;color:var(--clay);
-  opacity:.5;transition:opacity .22s ease}
-.brand:hover .mark,.brand:focus-within .mark{opacity:.92}
-.brand .mark svg{display:block;width:100%;height:100%}
-/* the treatment: the mono, caps, tracked out like the lettering in the
-   corner of a plate. The hyphen is a non-breaking one, so the name cannot
-   come apart across a line on a phone. */
+/* ONE CONTROL, NOT A ROW OF PARTS.
+
+   It was a pane glyph, then the name, then an info icon: three things, two
+   of them inert, and the only one you could press was last. The pane glyph
+   went -- the piece is full of panes and a fourteen-pixel one at the bottom
+   of the page was decoration -- and what is left is a single button whose
+   glyph is the invitation and whose label is the name. Everything in it
+   lights together on approach because it is one thing.
+
+   WHAT IT IS SET IN. The page loads no fonts -- every face is a system
+   stack -- and a wordmark is not a good enough reason to make the first
+   font request this piece has ever made. So the mark is a TREATMENT: the
+   mono already in use, small, caps, tracked a fifth of an em, in the manner
+   of the annotation in the corner of a film. "AI" is dim and "X-RAY" is
+   clay, so the name reads in the piece's own voice and the eye lands on the
+   half doing the work.
+
+   A PLAIN HYPHEN. It was a non-breaking one, U+2011, which several phone
+   monospace stacks do not carry: the name came out as X_RAY on exactly the
+   devices most likely to be someone's first sight of it. The hyphen is an
+   ordinary one and the row simply does not wrap. */
+.brand{display:flex;align-items:center;position:relative;padding:10px 2px 0}
+.info{appearance:none;background:none;border:0;padding:3px 6px 3px 3px;
+  margin:0;display:flex;align-items:center;gap:7px;cursor:pointer;
+  color:var(--dimmer);border-radius:8px;
+  transition:color .22s ease,background .22s ease}
+.info svg{width:15px;height:15px;display:block;flex:0 0 auto;
+  color:var(--clay);opacity:.55;transition:opacity .22s ease}
+.info:hover,.info:focus-visible,.brand.on .info{color:var(--dim)}
+.info:hover svg,.info:focus-visible svg,.brand.on .info svg{opacity:1}
+.info:focus{outline:none}
+.info:focus-visible{background:var(--clay-wash)}
 .wm{font-family:var(--mono);font-size:10px;font-weight:600;
   letter-spacing:.2em;text-transform:uppercase;line-height:1;
   color:var(--clay);opacity:.62;transition:opacity .22s ease;
   user-select:none;white-space:nowrap}
-.brand:hover .wm,.brand:focus-within .wm{opacity:1}
+.info:hover .wm,.info:focus-visible .wm,.brand.on .wm{opacity:1}
 .wm i{font-style:normal;color:var(--dimmer);margin-right:.34em;
   transition:color .22s ease}
-.brand:hover .wm i,.brand:focus-within .wm i{color:var(--dim)}
-.info{appearance:none;background:none;border:0;padding:0;margin-left:1px;
-  width:15px;height:15px;color:inherit;cursor:pointer;opacity:.75;
-  display:grid;place-items:center;border-radius:50%;
-  transition:opacity .22s ease,color .22s ease}
-.info svg{width:15px;height:15px;display:block}
-.info:hover,.info:focus-visible{opacity:1;color:var(--clay)}
-.info:focus{outline:none}
-.info:focus-visible{box-shadow:0 0 0 2px var(--clay-wash-2)}
+.info:hover .wm i,.info:focus-visible .wm i,.brand.on .wm i{color:var(--dim)}
 
-/* The panel opens upward out of the row, the same way every other panel in
-   the piece opens out of the thing it belongs to. */
+/* IT OPENS ON A PRESS, NOT ON A PASSING POINTER.
+
+   Opening on hover put a panel the height of the window over the question
+   box every time the pointer crossed the bottom of the page on its way
+   somewhere else. A thing that large is not a tooltip: it is a place you go
+   when you want it, so it waits to be asked and it stays until it is
+   dismissed -- by its own close, by a press anywhere outside it, or by
+   Escape. */
 .about{position:absolute;left:-6px;bottom:calc(100% + 9px);z-index:40;
   width:min(470px,calc(100vw - 40px));
   background:var(--panel);border:1px solid var(--panel-line);
@@ -1317,9 +1373,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
 .brand.on .about{opacity:1;visibility:visible;transform:none;
   transition:opacity .2s ease,transform .24s cubic-bezier(.3,0,.2,1),
              visibility 0s}
-.about h2{margin:0 0 9px;font-family:var(--mono);font-size:10.5px;
-  font-weight:600;letter-spacing:.2em;text-transform:uppercase;
-  color:var(--clay)}
+.about .shut{position:absolute;top:9px;right:9px;appearance:none;
+  background:none;border:0;padding:0;width:24px;height:24px;cursor:pointer;
+  color:var(--dimmer);border-radius:50%;display:grid;place-items:center;
+  transition:color .18s ease,background .18s ease}
+.about .shut svg{width:15px;height:15px;display:block}
+.about .shut:hover,.about .shut:focus-visible{color:var(--ink);
+  background:#ffffff14}
+.about .shut:focus{outline:none}
+.about h2{margin:0 0 9px;padding-right:26px;font-family:var(--mono);
+  font-size:10.5px;font-weight:600;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--clay)}
 .about h2 i{font-style:normal;color:var(--dim);margin-right:.34em}
 .about p{margin:0 0 9px;font-size:12.5px;line-height:1.62;color:var(--dim)}
 .about .fine{margin:11px 0 0;padding-top:10px;font-size:11.5px;
@@ -1338,8 +1402,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   border-right:1px solid var(--rule-2)}
 .about .cred a:last-child{border-right:0;margin-right:0}
 .about .cred a:hover,.about .cred a:focus-visible{color:var(--clay)}
-/* on a narrow pane the two figures stop being figures and start being two
-   slivers, so they go one above the other and keep their detail */
 @media (max-width:520px){
   .about{left:-8px;right:auto;width:calc(100vw - 32px);padding:14px}
   /* stacked, they get the panel's full width and the hand ends up four
@@ -1385,16 +1447,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
     </div>
   </div>
   <div class="brand" id="brand">
-    <span class="mark" aria-hidden="true"><svg viewBox="0 0 20 14" fill="none">
-      <rect x="1.1" y="1.1" width="17.8" height="11.8" rx="2.6"
-            stroke="currentColor" stroke-width="1" opacity=".45"/>
-      <path d="M1.1 7h17.8" stroke="currentColor" stroke-width="1" opacity=".9"/>
-      <circle cx="6.2" cy="4.2" r=".95" fill="currentColor" opacity=".5"/>
-      <circle cx="11.4" cy="3.5" r=".8" fill="currentColor" opacity=".35"/>
-      <circle cx="14.6" cy="10.3" r=".95" fill="currentColor" opacity=".5"/>
-      <circle cx="8.3" cy="10.6" r=".8" fill="currentColor" opacity=".35"/>
-    </svg></span>
-    <span class="wm"><i>AI</i>X&#8209;RAY</span>
     <button class="info" id="info" aria-expanded="false"
             aria-controls="about" aria-label="About AI X-ray">
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -1403,15 +1455,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
               stroke-linecap="round"/>
         <circle cx="8" cy="4.9" r=".85" fill="currentColor"/>
       </svg>
+      <span class="wm"><i>AI</i>X-RAY</span>
     </button>
 
     <div class="about" id="about" role="dialog" aria-label="About AI X-ray">
-      <h2><i>AI</i>X&#8209;RAY</h2>
+      <button class="shut" id="aboutx" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor"
+                stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <h2><i>AI</i>X-RAY</h2>
       <p>A language model's answer is the end of a process nobody sees. This
          is that process, measured and drawn while it happens: a real model,
-         SmolLM2&#8209;360M, doing the work in this browser, one stage at a
+         SmolLM2-360M, doing the work in this browser, one stage at a
          time, behind glass.</p>
-      <p>An X&#8209;ray does not show you a new thing. It shows you the thing
+      <p>An X-ray does not show you a new thing. It shows you the thing
          you were already looking at, with whatever was hiding the inside
          taken out of the way. That is the whole idea, and it is why the
          answer arrives in the open and the work happens behind the pane.</p>
@@ -1484,7 +1543,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
         thickness is a number read out of the model, and where a measurement
         cannot support a claim the piece says so rather than drawing it.</p>
       <p class="cred"><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct"
-           target="_blank" rel="noopener">SmolLM2&#8209;360M&#8209;Instruct</a><a
+           target="_blank" rel="noopener">SmolLM2-360M-Instruct</a><a
            href="https://github.com/huggingface/transformers.js"
            target="_blank" rel="noopener">transformers.js</a><a
            href="https://threejs.org" target="_blank" rel="noopener">three.js</a><a
@@ -2989,8 +3048,15 @@ async function sequence(){
   const TT = TANH();
   const typePx = 1.15 * 12.5 * (REF / CAM2);   /* a question word, on screen */
   const perPx = (2 * CAM2 * TT) / VH;          /* and world units per screen px */
+  /* and on a narrow pane the rows take their whole share rather than a
+     floor of it. The pools hang off the rows, so where the rows sit is
+     what decides whether the pane is used: three rows at 1.42 of their
+     share left a third of the glass empty top and bottom while the words
+     crowded the middle. The type spacing is still the thing being
+     clamped, so a question that happens to be short still sets its lines
+     close enough to read as lines. */
   ROWG = rows > 1
-    ? (narrow ? cl(typePx * 2.6 * perPx, band * 1.42, band * 2)
+    ? (narrow ? cl(typePx * 2.6 * perPx, band * 1.9, band * 2)
               : Math.min(band * 2, typePx * 2.25 * perPx))
     : 168;
   /* .55 to .78 of the band: with the words further apart there is room for
@@ -2999,8 +3065,20 @@ async function sequence(){
      .46 of the row spacing so two in a column cannot either -- that second
      limit only where there IS a second row: at one row ROWG is a leftover
      placeholder of 168 and nothing to size a pool against. */
-  const VLIM = rows > 1 ? ROWG * .46 : Infinity;
-  KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+  /* THE RADIUS IS A HORIZONTAL MEASUREMENT. THE HEIGHT IS KIDUP'S JOB.
+
+     It used to be held down by three things at once: how far apart the
+     words are, how tall a row's share of the pane is, and the gap between
+     rows. The last two are vertical limits being applied to a number that
+     then gets STRETCHED vertically by KIDUP anyway, so the height was
+     being paid for twice and the pools came out as a band across the
+     middle of the glass with nearly half of it empty above and below --
+     measured, 55% of the pane filled on a wide one.
+
+     Horizontal crowding is the only thing that can decide the radius,
+     because horizontally there is no second lever. The vertical room is
+     handed to KIDUP below, which is the lever there IS for height. */
+  KIDR = cl(GAP * .42, 40, 150);
   /* AND THEN THE ROW IS PULLED IN UNTIL THE OUTERMOST POOL FITS.
 
      The spread above places the WORDS, and a word at the far end of the row
@@ -3015,7 +3093,7 @@ async function sequence(){
     if(edge > lim){
       GAP *= Math.max(.45, (lim - KIDR) / Math.max(1, edge - KIDR));
       GAP = Math.max(GAP, pitch / PPU);
-      KIDR = cl(Math.min(band * .78, GAP * .42, VLIM), 40, 150);
+      KIDR = cl(GAP * .42, 40, 150);
     }
   }
   /* and it is an oval, not a column. The height is there to be used, but a
@@ -3036,7 +3114,21 @@ async function sequence(){
      direction where they are also nearest to nothing. Round pools separate
      from each other side to side, which is the direction the sentence runs
      in and the direction the separation has to be read. */
-  KIDUP = cl(band * .86 / (KIDR * .72), 1, 1.5);
+  /* AND HERE THE HEIGHT IS SPENT.
+
+     The cap was 1.5, which on a wide pane was binding every time: the
+     radius is set by how close the words are to each other, a wide pane
+     puts them close, and a pool an inch across stretched half as much
+     again is still an inch and a half of a pane four inches tall.
+
+     What it is allowed to be now is whatever fills the room: the row's
+     share of the height, or the gap to the next row where there is one,
+     with a ceiling only to stop a neighbourhood reading as a column rather
+     than a place. The .72 is where the outermost ring of a pool sits, so
+     this is solving for the real edge of the thing rather than its
+     nominal radius. */
+  const vroom = rows > 1 ? ROWG * .46 : band * .88;
+  KIDUP = cl(vroom / (KIDR * .72), 1, 2.6);
   /* AND TWO LINES OF ONE SENTENCE SIT LIKE TWO LINES OF ONE SENTENCE.
 
      This was band*2, and band is a share of the pane's height, so on a
@@ -3405,9 +3497,23 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
          arrived. It is already 1. Leave it. */
       kids.filter(r=>r.parent===i&&shown.has(r)).forEach(r=>{
         const j=recs.indexOf(r);
-        r.n.op=k*(.17+r.rel*.55);
+        /* AND THE BRIGHTNESS IS NOT SET AGAIN HERE.
+
+           Two formulas were writing to the same two numbers. The measured
+           one -- distance from the word, per pool, which is what the
+           translucency is FOR -- was worked out once before this clock
+           started, and then every frame of the clock overwrote it with the
+           older relatedness one, and when the clock ended the measured
+           values came back. So the pools were revealed at one brightness,
+           held it for the whole opening, and changed to another the
+           instant the doors finished: the snap.
+
+           There was never an animation in the overwritten version -- k is
+           1 throughout, so it was a constant being written over a constant
+           -- which is what makes this a deletion rather than a merge. The
+           doors open on words that are already at the brightness and size
+           they are going to keep. */
         r.n.dr=.40; r.n.am=6.5;
-        r.n.size=.88+r.rel*.34;
         /* its own place in the wipe, which only starts once every word of
            every neighbourhood is already standing there */
         const t0c=APPEAR+HOLD+r.wx*SWEEP;
@@ -3591,7 +3697,20 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
       {
         const own=new Map();            /* node -> the question word it is of */
         recs.forEach((r,j)=>{ if(r.role===1&&r.parent>=0) own.set(j,r.parent); });
-        const IN=.36;                   /* how far in each cluster is drawn */
+        /* .36 to .60. The volume was reading as a ring with a hole in it:
+           the sentence's words had been pulled off the rim but not far
+           enough to meet in the middle, so the eye found a band of
+           clusters round the outside and nothing at the centre of the one
+           thing the whole step is about.
+
+           This is still a rigid move per neighbourhood -- the cluster
+           travels as a body, nothing inside it changes -- so what is being
+           altered is where a cluster is parked and not one measured
+           relation within it. The words belonging to no question word stay
+           exactly where they were measured, which is what keeps the rim
+           out at the rim: the far company is as far as it ever was, and the
+           sentence it belongs to is now gathered in the middle of it. */
+        const IN=.60;                   /* how far in each cluster is drawn */
         const sh=qIdx.map(j=>HSN[j].clone().multiplyScalar(-IN));
         qIdx.forEach((j,i)=>HSN[j].add(sh[i]));
         own.forEach((par,j)=>{ if(sh[par]) HSN[j].add(sh[par]); });
@@ -5631,49 +5750,39 @@ function pin(th, el, y){
 
 /* ---- ask ---- */
 /* ---------------------------------------------------------------------------
-   THE ABOUT PANEL: open on approach, and stay open while it is being read.
+   THE ABOUT PANEL: opened on a press, dismissed three ways.
 
-   Hover alone is wrong for a panel with links in it. Leave the icon to
-   reach one and a pure hover closes the thing you were reaching for, so
-   the row and the panel are treated as one region and there is a short
-   grace period on the way out -- long enough to cross the gap between
-   them, short enough that it does not sit there after you have moved on.
+   Hover was wrong for it. The panel is most of the height of the window and
+   it stands over the question box, so opening it on approach meant every
+   pointer crossing the bottom of the page on its way somewhere else put it
+   in the way of the one control the page is for. Something that large is
+   not a tooltip. It is a place you go when you want it.
 
-   A pointer that cannot hover gets the other half: the icon is a button,
-   it toggles, and a tap anywhere else or Escape closes it. Which is also
-   what the keyboard gets for free, since focus-within holds it open while
-   anything inside it is focused and the links are in the tab order.
-
-   It never opens by itself and it never opens on the page's own time. The
-   row is the quietest thing on the page and it stays that way until it is
-   asked. */
+   So: press to open, and it stays. Out again by its own close, by a press
+   anywhere outside it, or by Escape -- three ways because the three kinds
+   of person reaching for it are different, and the one on a phone has only
+   the first two. Escape returns the focus to the button it came from,
+   since the panel is a dialog and leaving focus adrift inside a hidden
+   thing is how a keyboard user gets stranded. */
 function wireAbout(){
-  const row = $("brand"), btn = $("info");
+  const row = $("brand"), btn = $("info"), x = $("aboutx");
   if(!row || !btn) return;
-  let t = 0, pinned = false;
-  const open = () => { clearTimeout(t); row.classList.add("on");
+  const shut = () => { row.classList.remove("on");
+    btn.setAttribute("aria-expanded", "false"); };
+  const open = () => { row.classList.add("on");
     btn.setAttribute("aria-expanded", "true"); };
-  const shut = () => { clearTimeout(t); pinned = false;
-    row.classList.remove("on"); btn.setAttribute("aria-expanded", "false"); };
-  const leave = () => { clearTimeout(t);
-    t = setTimeout(() => { if(!pinned) shut(); }, 240); };
-
-  row.addEventListener("pointerenter", e => { if(e.pointerType !== "touch") open(); });
-  row.addEventListener("pointerleave", e => { if(e.pointerType !== "touch") leave(); });
   btn.addEventListener("click", e => {
     e.preventDefault(); e.stopPropagation();
-    if(row.classList.contains("on") && pinned) shut();
-    else { pinned = true; open(); }
+    row.classList.contains("on") ? shut() : open();
   });
-  row.addEventListener("focusin", open);
-  row.addEventListener("focusout", e => {
-    if(!row.contains(e.relatedTarget)) leave();
+  if(x) x.addEventListener("click", e => {
+    e.preventDefault(); e.stopPropagation(); shut(); btn.focus();
   });
   document.addEventListener("pointerdown", e => {
-    if(!row.contains(e.target)) shut();
+    if(row.classList.contains("on") && !row.contains(e.target)) shut();
   });
   addEventListener("keydown", e => {
-    if(e.key === "Escape" && row.classList.contains("on")){ shut(); btn.blur(); }
+    if(e.key === "Escape" && row.classList.contains("on")){ shut(); btn.focus(); }
   });
 }
 wireAbout();
