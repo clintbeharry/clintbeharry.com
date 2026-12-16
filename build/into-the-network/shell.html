@@ -54,7 +54,17 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* A field opening to the right of the last word on a line reaches past the
    column, and absolutely positioned things still count toward the page width.
    Clipped here, so a fan near the edge is cut rather than scrolling the site. */
-#thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px}
+/* AND THE BROWSER DOES NOT GET A VOTE ON WHERE IT IS SCROLLED.
+
+   Scroll anchoring is a good default and the wrong one here. Everything in
+   this sequence is moved deliberately -- the chase holds the answer to the
+   pixel, the pad lets the floor down a few pixels a frame -- and on top of
+   all of it Chrome was making its own corrections to keep whatever it had
+   picked as the anchor still, which measured as the answer drifting thirty
+   pixels out of position and being snapped straight back to where it had
+   been. Two things steering. This page does its own steering. */
+#thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px;
+  overflow-anchor:none}
 #thread::-webkit-scrollbar{width:10px}
 #thread::-webkit-scrollbar-thumb{background:#ffffff1f;border-radius:5px}
 .inner{max-width:var(--col);margin:0 auto}
@@ -976,8 +986,19 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
 /* Faded out is not gone: an invisible field is still part of the text, so
    selecting the finished answer copied every rejected word with it. */
+/* THE TREE GOES DOWN ON THE CLOSE'S CLOCK, NOT BEFORE IT.
+
+   The trace faded in .4s and the rails under it were cleared outright, both
+   the moment the last word landed -- which is a second and a quarter before
+   the panels meet. So the branch view vanished, there was a pause, and then
+   the doors shut on a sentence that had already finished being anything
+   else: three events where there is one. The glide is .76s and the panels
+   take .52s after it, so 1.2s is the length of the thing they are part of,
+   and they now take exactly that long. */
 .reply.done .fan{opacity:0;visibility:hidden;
-  transition:opacity .4s ease,visibility 0s linear .4s}
+  transition:opacity 1.2s ease,visibility 0s linear 1.2s}
+.reply canvas.rails{transition:opacity 1.2s ease}
+.reply.done canvas.rails{opacity:0}
 .reply.done.inspect .fan{opacity:var(--mag,0);visibility:visible;
   transition:opacity .26s ease}
 .reply.done.inspect .fan i{

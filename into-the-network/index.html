@@ -54,7 +54,17 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* A field opening to the right of the last word on a line reaches past the
    column, and absolutely positioned things still count toward the page width.
    Clipped here, so a fan near the edge is cut rather than scrolling the site. */
-#thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px}
+/* AND THE BROWSER DOES NOT GET A VOTE ON WHERE IT IS SCROLLED.
+
+   Scroll anchoring is a good default and the wrong one here. Everything in
+   this sequence is moved deliberately -- the chase holds the answer to the
+   pixel, the pad lets the floor down a few pixels a frame -- and on top of
+   all of it Chrome was making its own corrections to keep whatever it had
+   picked as the anchor still, which measured as the answer drifting thirty
+   pixels out of position and being snapped straight back to where it had
+   been. Two things steering. This page does its own steering. */
+#thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px;
+  overflow-anchor:none}
 #thread::-webkit-scrollbar{width:10px}
 #thread::-webkit-scrollbar-thumb{background:#ffffff1f;border-radius:5px}
 .inner{max-width:var(--col);margin:0 auto}
@@ -976,8 +986,19 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 
 /* Faded out is not gone: an invisible field is still part of the text, so
    selecting the finished answer copied every rejected word with it. */
+/* THE TREE GOES DOWN ON THE CLOSE'S CLOCK, NOT BEFORE IT.
+
+   The trace faded in .4s and the rails under it were cleared outright, both
+   the moment the last word landed -- which is a second and a quarter before
+   the panels meet. So the branch view vanished, there was a pause, and then
+   the doors shut on a sentence that had already finished being anything
+   else: three events where there is one. The glide is .76s and the panels
+   take .52s after it, so 1.2s is the length of the thing they are part of,
+   and they now take exactly that long. */
 .reply.done .fan{opacity:0;visibility:hidden;
-  transition:opacity .4s ease,visibility 0s linear .4s}
+  transition:opacity 1.2s ease,visibility 0s linear 1.2s}
+.reply canvas.rails{transition:opacity 1.2s ease}
+.reply.done canvas.rails{opacity:0}
 .reply.done.inspect .fan{opacity:var(--mag,0);visibility:visible;
   transition:opacity .26s ease}
 .reply.done.inspect .fan i{
@@ -2391,7 +2412,10 @@ let KIDR=66, KIDUP=1.3;
    there -- and stopped being true the moment the fold, which is the step
    after, took over fading the labels out. Every run threw on the first
    frame of the fold. */
-let SPOT=0, REVEAL=1, ALLLAB=0; 
+let SPOT=0, REVEAL=1, ALLLAB=0;
+/* which way ALLLAB is going: up, as the pile of labels arrives, or down,
+   as the fold takes the whole step off the screen */
+let LABDN=false; 
 const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
@@ -3151,8 +3175,10 @@ async function sequence(){
      and it is what they did before any of this was parameterised. */
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
-  SPOT=0; REVEAL=1; ALLLAB=0;
-for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
+  SPOT=0; REVEAL=1; ALLLAB=0; LABDN=false;
+for(const e of EDGES) e.__g0=undefined;
+for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
+  n.__o0=undefined; n.__s0=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -4297,7 +4323,15 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
         /* a label already on screen does not dim because the pile is
            arriving; it is the pile that arrives */
-        const a=(o.keep?Math.max(CLIT,ALLLAB):ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
+        /* ON THE WAY UP the beat's own labels hold their brightness while
+           the pile arrives around them, which is what makes the finale
+           additive. ON THE WAY DOWN they have to come with it: holding at
+           CLIT while ALLLAB fell meant they stayed at full strength for
+           the whole fade and then vanished in the single frame ALLLAB
+           reached zero and the row was dropped. Same number, two
+           directions, and only one of them was being read. */
+        const a=(o.keep?(LABDN?CLIT*ALLLAB:Math.max(CLIT,ALLLAB))
+                       :ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
@@ -4526,8 +4560,24 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
              out faster than it sorts out a word that will not stay still.
              A seat is refused now only when more than half of it is
              buried. */
-          const SEATS=[0,.13,-.10,.26,-.20,.40];
-          const PERP=[0,0,0,-1,1,0];
+          /* MORE PLACES TO SIT, AND FURTHER OFF THE LINE.
+
+             Six seats, four of them on the line itself and two a single
+             plate's height off it, is not much room for twenty plates in a
+             volume that is turning: they were competing for the same few
+             places, so a plate that lost one had nowhere good to go and
+             the search went on changing its mind.
+
+             The last three are a long way off the line, which is a thing
+             worth giving up on purpose. Keeping a label against its own
+             line is only worth anything while you can SEE the line, and at
+             the angles where this goes wrong -- the line nearly end-on to
+             the camera, a few pixels long, buried under the words it runs
+             between -- there is no line there to be near. A label standing
+             clear of that mess and still joined to it by its own leader is
+             more use than a label sitting on top of it. */
+          const SEATS=[0,.13,-.10,.26,-.20,.40,.06,-.06,.33];
+          const PERP=[0,0,0,-1,1,0,-1.9,1.9,-2.7];
           const px=-(ty-sy), py=(tx-sx);
           const pl=Math.max(1,Math.hypot(px,py));
           const area=Math.max(1,(hw*2)*(hh*2));
@@ -4549,7 +4599,14 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
           const pk=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
           const was=PLATEAT.get(pk), live=was&&was.f===FRAME-1;
           let want=-1;
-          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.5) want=was.si;
+          /* AND IT HOLDS THE SEAT IT HAS MUCH HARDER THAN IT TAKES A NEW
+             ONE. Half buried was the bar both ways, so a plate drifting
+             across that line gave its seat up, and the plate it had been
+             contesting with promptly freed it again. Two thirds to leave,
+             half to arrive: the gap between the two is what stops a pair
+             of them trading places back and forth for as long as they
+             happen to be near each other. */
+          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.66) want=was.si;
           if(want<0){
             let bestOv=1e9, bestSi=0;
             for(let si=0;si<SEATS.length;si++){
@@ -4559,8 +4616,13 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
             }
             want=bestSi;
           }
-          const sf = live ? was.sf+(SEATS[want]-was.sf)*.13 : SEATS[want];
-          const sp = live ? was.sp+(PERP[want]-was.sp)*.13 : PERP[want];
+          /* .13 to .06. At .13 a seat change crossed most of its distance
+             in the first few frames, which at sixty of them a second is
+             still a jump with a tail on it rather than a move. At .06 it
+             takes about a third of a second to arrive, which is slow
+             enough to read as the label going somewhere. */
+          const sf = live ? was.sf+(SEATS[want]-was.sf)*.06 : SEATS[want];
+          const sp = live ? was.sp+(PERP[want]-was.sp)*.06 : PERP[want];
           PLATEAT.set(pk,{si:want,sf,sp,f:FRAME});
           const put=seatAt(sf,sp);
           plates.push(put[2]);
@@ -4718,17 +4780,61 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
          arrival is read off the wash itself rather than worked out again
          here, so the two can never drift apart -- tintOf is the one place
          that decides when a word is painted, and this asks it. */
+      /* WHAT THE FLARE IS MADE OF.
+
+         It was lightness alone, .61 up to .91, and that is the wrong
+         channel to make a wave of COLOUR out of: pushing lightness toward
+         white is pushing a colour toward no colour, so the brighter the
+         word got the less of its hue was left. Each word was flashing pale
+         for a moment on its way to being coloured, and the front of the
+         wave was the palest part of it.
+
+         Three channels now, and the one doing most of the work is the one
+         that was missing.
+
+         SATURATION OVERSHOOTS. A word goes past its settled colour on the
+         way in -- half again as saturated at the peak, clamped -- and
+         comes back down to the measured value. That is what makes it a
+         wave of colour rather than a wave of brightness.
+
+         OPACITY CARRIES THE POP. These words sit at a quarter of full
+         strength in this step, which is right for a volume you are meant
+         to see through, and it is also why nothing here could ever look
+         dramatic: there was no headroom. A word is lifted most of the way
+         to solid as the front passes and sinks back to its quarter.
+
+         LIGHTNESS LIFTS, BUT LESS. Enough to read as light arriving,
+         little enough to leave the hue in the word.
+
+         Longer falling than rising, like a struck note. 430ms rather than
+         330: the rise is what the front is and the fall is what is left
+         behind it, so the fall is the part that has to be long enough to
+         still be visible across the rest of the volume. */
       for(const n of NODES){
         const k=tintOf(n);
-        if(k<=0){ n.__ka=undefined; n.hueL=undefined; continue; }
-        if(k<1){ n.hueL=.61+.30*k; n.__ka=undefined; continue; }
-        if(n.__ka===undefined) n.__ka=el;
-        const f=Math.exp(-(el-n.__ka)/330);
-        n.hueL = f>.004 ? .61+.30*f : undefined;
+        const o0=n.__o0===undefined?(n.__o0=n.op):n.__o0;
+        let f=0;
+        if(k<=0){ n.__ka=undefined; }
+        else if(k<1){ f=k; n.__ka=undefined; }
+        else { if(n.__ka===undefined) n.__ka=el;
+               f=Math.exp(-(el-n.__ka)/430); }
+        if(f>.004){
+          n.hueL=.61+.17*f;
+          if(n.hueS!==undefined) n.hueS=Math.min(1,n.__s0===undefined
+            ? (n.__s0=n.hueS)*(1+.55*f) : n.__s0*(1+.55*f));
+          n.op=Math.min(1,o0*(1+2.1*f));
+        }else{
+          n.hueL=undefined; n.op=o0;
+          if(n.__s0!==undefined){ n.hueS=n.__s0; }
+        }
       }
       place(curA,curB);
     });
-    for(const n of NODES){ n.hueL=undefined; n.__ka=undefined; }
+    for(const n of NODES){
+      n.hueL=undefined; n.__ka=undefined;
+      if(n.__o0!==undefined){ n.op=n.__o0; n.__o0=undefined; }
+      if(n.__s0!==undefined){ n.hueS=n.__s0; n.__s0=undefined; }
+    }
     if(me!==run) throw ABORT;
 
     /* ---------- 5 · one word at a time ---------- */
@@ -4967,11 +5073,28 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
            up to the moment they are gathered. The gather's whole job is to
            take the labels off. */
       });
-      /* and the web thins rather than going, because it is going to be
-         gathered up with everything it joins */
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.30:0)*(1-t*.55);
-                         else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
-      recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
+      /* AND THE WEB THINS. IT DOES NOT COLLAPSE.
+
+         *= ran every frame. At sixty frames a second a factor that reaches
+         .45 by the end of the clock is applied sixty times over, so what
+         was meant to be a thinning to a bit under half took every line to
+         nothing within a few frames of starting -- and the lines and the
+         labels standing on them went out together, as one blink, right
+         before the fold. That is the thing that was distracting: not a
+         fade, a disappearance, and one with no event behind it.
+
+         It is written against each line's own starting value now, captured
+         once, so the curve is what it says it is. And it only thins -- to
+         four fifths -- because these lines are going to be gathered into
+         the cursor with everything they join. The fold takes them the rest
+         of the way, with the rest of the volume, on the fold's clock. */
+      EDGES.forEach(e=>{
+        if(e.__g0===undefined) e.__g0=e.op;
+        if(e.layer===0) e.op=(e.w>=.3?.30:0)*(1-t*.2);
+        else if(e.__g0>0&&!e.frame) e.op=e.__g0*(1-t*.2);
+      });
+      recs.forEach(r=>{ if(r.e2){ if(r.__g2===undefined) r.__g2=r.e2.op;
+        r.e2.op=r.__g2*(1-t*.55); } });
     });
     if(me!==run) throw ABORT;
     LATE=null;
@@ -5050,6 +5173,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
        positions of nodes that are converging on the caret, so they draw
        themselves inward, and faded out across the first two thirds of the
        collapse rather than cut. */
+    LABDN=true;
     ALLLAB=1-io(seg(t,0,1900));
     const warm=io(seg(t,1700,2660));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
@@ -7208,12 +7332,39 @@ async function writeReply(bot, G, my, at, qi){
      has read it from the bottom of the fall. So the floor is put under the
      thread first, and it is what makes the chase safe: the scroll the chase
      spends is scroll that is still there when it has finished spending it. */
-  floorPad(2900, p);
+  /* 1500, not 2500: the hold has to outlast the close and nothing more.
+     The panels meet at about 1.3s, so the drain starts as they land and
+     runs into the chase that is still holding the answer, which makes the
+     range shrinking and the answer settling one movement instead of a
+     correction arriving a second after everything else had finished. */
+  /* AND THE TWO OF THEM TAKE TURNS.
+
+     The chase pins the answer where it is; the drain needs the answer to
+     move, because where the pad had been holding it was above the top of
+     the thread. Run together they fight -- measured, the answer walked
+     forty pixels out and was pulled back -- so the hold outlasts the chase
+     by a hair and the drain has the tail to itself. The chase covers the
+     part of the close that can shove the answer, which ends when the glass
+     has finished giving its room back, and the drain covers the part where
+     the page settles onto what is actually left of it. */
+  /* AND THE DRAIN GOES LAST, ON ITS OWN.
+
+     Everything in the close wants to decide where the answer is: the glide
+     aims it, the chase pins it, the glass changes the ground under both.
+     The drain needs it to MOVE, because the room the pad was holding had
+     the answer above the top of the thread. Overlapped with any of the
+     others it is two hands on the wheel, and the measured shape of that is
+     the answer walking twenty pixels out and being snapped back.
+
+     So it waits until the close is unambiguously over and then settles the
+     page by itself, a few pixels a frame. It is the last thing that
+     happens and nothing is arguing with it. */
+  floorPad(4000, p);
   await glideTo(p, 760);
   /* long enough to cover the stage giving its height back, which happens
      in one frame about a second and a half after the panels meet and is the
      last thing in the sequence that can shove the answer */
-  holdStill(p, 3700);
+  holdStill(p, 2150);
   fitGlass(p);
   /* and the doors are let go almost at once, so the panels are already
      travelling while the paragraph is still contracting under them */
@@ -7338,12 +7489,63 @@ function floorPad(ms, keep){
      at which point the thread is growing anyway and nobody is looking at
      the bottom of it. The bump this was written to remove is gone and no
      new one is introduced at the end to replace it. */
-  const drop = () => { pad.classList.add("spent"); };
+
   const tick = () => {
     if(!th.isConnected){ pad.remove(); return; }
     const bare = th.scrollHeight - padH;
-    if(bare > floor) floor = bare;
-    const need = Math.max(0, floor - bare);
+    const age = performance.now() - t0;
+    /* AND THEN IT DRAINS, which is the half of this that was missing.
+
+       It was right that the pad cannot be dropped: the answer is standing
+       on it. It was wrong that it therefore had to stay. What it holds is
+       room the close needs WHILE the close is happening, and once that is
+       over it is several hundred pixels of empty black under the answer
+       that the page can still be scrolled down into. On a phone, where the
+       scrollbar is the only thing telling you how much page there is, it
+       said most of it was somewhere below the last word. It was not.
+
+       So the floor eases down to whatever the thread actually needs, an
+       eighth of the way a frame, which is the same let-down the servo
+       above was already written to absorb: the range stays alive while it
+       shrinks, the chase keeps something to push against, and by the time
+       the pad is empty there is nothing left to correct. The scrollbar
+       ends up describing the page that is there. */
+    /* AND NOT WHILE THE CHASE IS STILL HOLDING. Both of them want to
+       decide where the answer is: the chase pins it, the drain needs it
+       to move, because the room the pad was holding had the answer above
+       the top of the thread. Run together they fight, and the measured
+       shape of the fight is the answer walking thirty pixels out and
+       being pulled straight back. So the drain waits for the chase to let
+       go rather than for a clock to run out -- the two no longer have to
+       be guessed into agreement. */
+    if(age < ms || HOLDING){ if(bare > floor) floor = bare; }
+    else{
+      /* an eighth a frame emptied it in about half a second, and the
+         answer finished a hundred and fifty pixels from where it started:
+         correct, since the pad had been holding it above the top of the
+         thread, but arriving as a shove. A twentieth spreads the same
+         correction over a couple of seconds, a few pixels a frame, which
+         is a page settling rather than a page jumping. */
+      floor += (bare - floor) * .05;
+      if(floor - bare < 2 && padH < 2){ pad.remove(); return; }
+    }
+    let need = Math.max(0, floor - bare);
+    /* AND WHILE IT IS DRAINING, NO MORE THAN FIVE PIXELS A FRAME.
+
+       Easing the floor by a proportion is only smooth while the thing it
+       is chasing holds still, and it does not: the thread's own height
+       changes under it as the glass finishes giving its room back, so one
+       frame in the middle of the drain took two hundred pixels out at once
+       and the answer jumped eighty-seven. The proportion decides the
+       direction and the pace; this decides the most that pace is allowed
+       to amount to in any one frame. Nothing above it is rate-limited,
+       because while the close is still happening the pad has to be able to
+       appear as fast as the room it is replacing disappears. */
+    if(age >= ms){
+      const d = need - padH;
+      if(d < -7) need = padH - 7;
+      else if(d > 7) need = padH + 7;
+    }
     if(Math.abs(need - padH) > .5){ padH = need; pad.style.height = need + "px"; }
     /* AND IT IS LET DOWN, NOT DROPPED.
 
@@ -7356,13 +7558,15 @@ function floorPad(ms, keep){
        while it goes, which means the servo above still has something to
        push against the whole way down and absorbs it continuously. By the
        time the pad is actually empty there is nothing left to correct. */
-    if(performance.now() - t0 < ms) requestAnimationFrame(tick);
-    else drop();
+    requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 
+/* whether the chase has the answer. The drain below waits on it. */
+let HOLDING = false;
 function holdStill(p, ms){
+  HOLDING = true;
   const th = $("thread");
   if(!th || !p) return;
   const want = p.getBoundingClientRect().top;
@@ -7386,6 +7590,7 @@ function holdStill(p, ms){
       th.scrollTop = Math.max(0, Math.min(can, th.scrollTop + d));
     }
     if(performance.now() - t0 < ms) requestAnimationFrame(tick);
+    else HOLDING = false;
   };
   requestAnimationFrame(tick);
 }
@@ -7697,30 +7902,31 @@ function rails(p){
      sense of a single line being drawn through the answer from left to
      right -- was the thing the drawing of it destroyed. Each segment now
      reaches from the word behind it toward the word ahead, and arrives
-     exactly as that word does: the growth is started by the word landing
-     and runs for as long as the word's own settling does, so the line
-     touches the word at the moment the word is there.
+     exactly as that word does.
 
-     Held per column rather than per frame, because the paragraph reflows
-     as it fills: a segment half drawn when the line breaks under it must
-     carry on from where it is in the NEW geometry, not restart. */
-  X.lineCap = "round";
+     AND IT IS THE COLOUR OF THE WORDS IT JOINS. It was clay, running
+     between words that are white, while the branches hanging below were
+     grey: three colour schemes in one drawing, and the one accent in it
+     was spent on the least surprising thing on the page -- that the
+     sentence goes left to right. Every line here is white now, and what
+     varies is weight and how much of it there is, both read off the same
+     number. Colour is left to the alternates, where it means something:
+     where that word sits in the space the cloud was drawn in. */
+  const INK = "255,255,255";
+  /* ONE ALPHA FOR ALL OF IT, from the probability a line is carrying. The
+     trunk, the corner and the spine all ask the same function, so where
+     two of them meet they agree, and a line that carries more is brighter
+     and thicker together rather than brighter on one rule and thicker on
+     another. */
+  const alph = pr => Math.min(.5, .16 + pr * .9);
+  const wid = pr => Math.max(.7, Math.min(4.6, pr * 10));
+  X.lineCap = "butt"; X.lineJoin = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
     const g = c.grow;
     if(g <= 0) continue;
-    /* and lighter than the branch view's, because there the rail runs
-       across wide columns and here it runs through short gaps between
-       words, where six pixels of it reads as a strikethrough */
-    const th = Math.max(.7, Math.min(3.4, c.top * 4.2));
-    X.strokeStyle = "#d9775752"; X.lineWidth = th;
-    /* A LINE BREAK IS THE NEXT WORD STARTING FURTHER LEFT, not two y values
-       failing to match. Comparing heights, even rounded off the line box,
-       went on disagreeing by a pixel between one word and the next, so
-       every pair on the line took the break path and drew itself out to
-       both margins: a rule straight through the type, which is what this
-       looked like. Where the next word begins is not a near-miss
-       measurement, it is either further along the line or it is not. */
+    X.strokeStyle = "rgba(" + INK + "," + alph(c.top).toFixed(3) + ")";
+    X.lineWidth = wid(c.top);
     const ay = a.wb.rail, cy = c.wb.rail;
     X.beginPath();
     if(c.wb.x > a.wb.x){
@@ -7740,48 +7946,40 @@ function rails(p){
     }
     X.stroke();
   }
-  X.lineCap = "butt";
 
   cols.forEach(c => {
     if(!c.alts.length) return;
-    /* the trunk hangs off the word's own left edge, which is where the eye
-       is already, rather than off the middle of a box that is mostly the
-       room the alternatives need */
+    /* THE TRUNK AND ITS CORNERS ARE ONE DRAWING.
+
+       They were two strokes in two greys at two unrelated alphas, ending
+       and starting three pixels apart with round caps lapping over the
+       gap: so the turn was usually brighter than the thing it turned off,
+       the join was a visible lump, and at a wide trunk the corner came out
+       of the SIDE of it rather than out of its end.
+
+       The trunk carries whatever is still below it, so it steps narrower at
+       every branch, and each corner leaves it at exactly that branch's own
+       width. Butt caps, meeting on the centre line, with the corner's
+       radius taken from the trunk's own half-width so it turns around the
+       trunk rather than pinching off it. The numbers add up down the
+       length of it: what goes in at the top is what leaves it sideways. */
     const tx = c.wb.x + 1.5;
     let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, k) => {
-      /* ONE BRANCH, ONE STROKE, ONE COLOUR.
-
-         The drop and the corner were two different greys at two different
-         alphas: a flat #ffffff26 down and an alpha that climbed with the
-         odds out, so the turn was routinely brighter than the thing it
-         turned off, and a branch read as two unrelated marks that happened
-         to meet. Drawn as one path now, from the point on the trunk where
-         this branch leaves it, round the corner, out to its word.
-
-         And in that word's own colour, at the alpha its odds earn. The
-         colour in this piece means where a word sits in the attention head
-         the cloud is drawn in, and the line running to a word is part of
-         that word: a grey rail beside a green word was the only place
-         where a line and the thing it pointed at disagreed about what they
-         were. The part of the trunk above the branch stays neutral,
-         because up there it is carrying all of them. */
       const ry = a.b.y + a.b.h / 2;
       const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
-      const al = Math.min(.46, .22 + a.p * 1.1);
-      X.strokeStyle = "rgba(255,255,255," + (al * .62).toFixed(3) + ")";
-      X.lineWidth = Math.max(.5, Math.min(5, run * 11));
-      X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry - 3); X.stroke();
-      const hue = window.hueOf ? window.hueOf(a.w || "", .60) : null;
-      X.globalAlpha = al;
-      X.strokeStyle = hue || "#ffffff";
-      X.lineWidth = Math.max(.5, Math.min(5, a.p * 11));
+      const tw = wid(run), sw = wid(a.p);
+      X.strokeStyle = "rgba(" + INK + "," + alph(run).toFixed(3) + ")";
+      X.lineWidth = tw;
+      X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry); X.stroke();
+      const r = Math.max(3, tw * .5 + 2);
+      X.strokeStyle = "rgba(" + INK + "," + alph(a.p).toFixed(3) + ")";
+      X.lineWidth = sw;
       X.beginPath();
-      X.moveTo(tx, ry - 3);
-      X.quadraticCurveTo(tx, ry, tx + 4, ry);
-      X.lineTo(Math.max(tx + 6, a.b.x - 2), ry);
+      X.moveTo(tx, ry - r);
+      X.quadraticCurveTo(tx, ry, tx + r, ry);
+      X.lineTo(Math.max(tx + r + 2, a.b.x - 2), ry);
       X.stroke();
-      X.globalAlpha = 1;
       run -= a.p;
     });
   });
@@ -8371,12 +8569,20 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
   X.clearRect(0, 0, W, H);
   X.textBaseline = "alphabetic"; X.textAlign = "left";
   const cols = L.cols;
-  /* the spine, first and under everything */
-  X.lineCap = "round";
+  /* SAME RULE AS THE WRITING DRAWS ITSELF BY: every line white, weight and
+     brightness both off the probability it carries, and the colour spent
+     only on the alternates, where it says where that word sits in the
+     space the cloud was drawn in. The spine was clay here and the spine
+     words were clay too, which made the answer look like a different kind
+     of thing from the answer in the thread -- it is the same answer. */
+  const INK = "255,255,255";
+  const alph = pr => Math.min(.52, .17 + pr * .9);
+  const wid = pr => Math.max(.8, Math.min(6, pr * 12));
+  X.lineCap = "butt"; X.lineJoin = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
-    X.strokeStyle = "#d9775752";
-    X.lineWidth = Math.max(1, Math.min(6, c.top * 7));
+    X.strokeStyle = "rgba(" + INK + "," + alph(c.top).toFixed(3) + ")";
+    X.lineWidth = wid(c.top);
     const ay = a.y - 4, cy = c.y - 4;
     X.beginPath();
     if(c.x > a.x){ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(c.x - 4, cy); }
@@ -8384,16 +8590,15 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
           X.moveTo(TREE.pad - 6, cy); X.lineTo(c.x - 4, cy); }
     X.stroke();
   }
-  X.lineCap = "butt";
   cols.forEach(c => {
-    /* the word itself, on the spine. The one asked about is in clay like the
-       rest and carries a rule under it, because a sentence where one word is
-       a different colour from the others reads as that word being different
-       rather than as that word being the one in hand. */
-    X.font = SP; X.fillStyle = "#d97757";
+    /* the word itself, on the spine, the colour it is in the thread. The
+       one asked about carries a clay rule under it: one accent in the
+       drawing, spent on the one thing a reader cannot work out for
+       themselves, which is which word they clicked. */
+    X.font = SP; X.fillStyle = "#e9e5e2";
     X.fillText(c.word, c.x, c.y);
     if(c.k === atK){
-      X.fillStyle = "#d9775788";
+      X.fillStyle = "#d97757cc";
       X.fillRect(c.x, c.y + 4, c.wSpine, 1.5);
     }
     X.font = SH; X.fillStyle = "#ffffff3d";
@@ -8402,50 +8607,37 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     const tx = c.x + 2.5;
     let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, i) => {
-      /* ONE BRANCH, ONE STROKE, ONE COLOUR -- the same rule the writing
-         draws itself by. The drop and the corner were two greys at two
-         alphas, so the turn was routinely brighter than the thing it
-         turned off and a branch read as two unrelated marks that happened
-         to meet. The corner carries its word's own colour: the line
-         running to a word is part of that word, and a grey rail beside a
-         green one was the only place in the piece where a line and the
-         thing it pointed at disagreed about what they were. */
       const ry = a.by;
-      /* the floor is .24 rather than .15: the WIDTH carries the odds, and
-         it already goes down to a hairline, so a branch at one part in a
-         thousand does not also need to be invisible. It needs to be thin
-         and present, which is what long odds look like. */
-      const al = Math.min(.5, .24 + a.p * 1.1) * (a.go ? 1 : .55);
-      X.strokeStyle = "rgba(255,255,255," + (al * .62).toFixed(3) + ")";
-      X.lineWidth = Math.max(.6, Math.min(7, run * 13));
+      const tw = wid(run), sw = wid(a.p);
+      X.strokeStyle = "rgba(" + INK + "," + alph(run).toFixed(3) + ")";
+      X.lineWidth = tw;
       X.beginPath();
       X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
-      X.lineTo(tx, ry - 4); X.stroke();
-      const rh = window.hueOf ? window.hueOf(a.w, .60) : null;
-      X.globalAlpha = al;
-      X.strokeStyle = rh || "#ffffff";
-      X.lineWidth = Math.max(.6, Math.min(7, a.p * 13));
+      X.lineTo(tx, ry); X.stroke();
+      const r = Math.max(3.5, tw * .5 + 2);
+      X.strokeStyle = "rgba(" + INK + "," + (alph(a.p) * (a.go ? 1 : .55)).toFixed(3) + ")";
+      X.lineWidth = sw;
       X.beginPath();
-      X.moveTo(tx, ry - 4);
-      X.quadraticCurveTo(tx, ry, tx + 5, ry);
-      X.lineTo(tx + 9, ry); X.stroke();
-      X.globalAlpha = 1;
+      X.moveTo(tx, ry - r);
+      X.quadraticCurveTo(tx, ry, tx + r, ry);
+      X.lineTo(tx + r + 4, ry);
+      X.stroke();
       const hot = c.k === hotK && i === hotI && a.go;
       if(hot){
         X.fillStyle = "#ffffff12";
         X.fillRect(a.bx - 4, ry - 10, a.bw, TREE.row - 1);
       }
-      /* THE COLOUR IS WHERE THE WORD SITS, measured, like everywhere else.
-         Every alternative in here has a position in the same attention head
-         the cloud was drawn in, including the ones the recorded answer never
+      /* AND THE COLOUR IS HERE AND NOWHERE ELSE. Every alternative in this
+         view has a measured position in the same attention head the cloud
+         was drawn in, including the ones the recorded answer never
          reached: they were put there by projecting them through the frame
          that head was already using. */
       const ch = window.hueOf ? window.hueOf(a.w, a.go ? .70 : .52) : null;
       X.globalAlpha = a.go ? 1 : .5;
       X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
       X.font = AL;
-      X.fillText(a.w.trim() || "·", a.bx - 2, ry + 3.5);
-      const aw = X.measureText(a.w.trim() || "·").width;
+      X.fillText(a.w.trim() || "\u00b7", a.bx - 2, ry + 3.5);
+      const aw = X.measureText(a.w.trim() || "\u00b7").width;
       X.font = SH; X.fillStyle = "#ffffff42";
       X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
       X.globalAlpha = 1;

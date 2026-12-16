@@ -801,7 +801,10 @@ let KIDR=66, KIDUP=1.3;
    there -- and stopped being true the moment the fold, which is the step
    after, took over fading the labels out. Every run threw on the first
    frame of the fold. */
-let SPOT=0, REVEAL=1, ALLLAB=0; 
+let SPOT=0, REVEAL=1, ALLLAB=0;
+/* which way ALLLAB is going: up, as the pile of labels arrives, or down,
+   as the fold takes the whole step off the screen */
+let LABDN=false; 
 const kidReach=()=>KIDR*KIDUP+26;
 /* where the i-th question word sits while its neighbourhood is around it */
 function seat(i){
@@ -1561,8 +1564,10 @@ async function sequence(){
      and it is what they did before any of this was parameterised. */
   CAMR=CAM2; CAMA=0; CAMB=0; CAMY=0; LOOK=V3(0,0,0); BOXR=[RX,RY,RZ];
   AUTO=false; ORBA=0; ORBP=0; FITW=null; FITR=1;
-  SPOT=0; REVEAL=1; ALLLAB=0;
-for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
+  SPOT=0; REVEAL=1; ALLLAB=0; LABDN=false;
+for(const e of EDGES) e.__g0=undefined;
+for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
+  n.__o0=undefined; n.__s0=undefined; }
   resize();
   /* Where the answer begins. The fold has to end on the spot the first word
      will occupy, or the cursor appears in one place and the writing starts in
@@ -2707,7 +2712,15 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
         /* a label already on screen does not dim because the pile is
            arriving; it is the pile that arrives */
-        const a=(o.keep?Math.max(CLIT,ALLLAB):ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
+        /* ON THE WAY UP the beat's own labels hold their brightness while
+           the pile arrives around them, which is what makes the finale
+           additive. ON THE WAY DOWN they have to come with it: holding at
+           CLIT while ALLLAB fell meant they stayed at full strength for
+           the whole fade and then vanished in the single frame ALLLAB
+           reached zero and the row was dropped. Same number, two
+           directions, and only one of them was being read. */
+        const a=(o.keep?(LABDN?CLIT*ALLLAB:Math.max(CLIT,ALLLAB))
+                       :ALLLAB>0?ALLLAB:CLIT)*(.34+o.d*.46);
         if(a<=.02) return;
         const L=Math.hypot(tx-sx,ty-sy)||1, ux=(tx-sx)/L, uy=(ty-sy)/L;
         /* short of both words, so the line never runs through the label of
@@ -2936,8 +2949,24 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
              out faster than it sorts out a word that will not stay still.
              A seat is refused now only when more than half of it is
              buried. */
-          const SEATS=[0,.13,-.10,.26,-.20,.40];
-          const PERP=[0,0,0,-1,1,0];
+          /* MORE PLACES TO SIT, AND FURTHER OFF THE LINE.
+
+             Six seats, four of them on the line itself and two a single
+             plate's height off it, is not much room for twenty plates in a
+             volume that is turning: they were competing for the same few
+             places, so a plate that lost one had nowhere good to go and
+             the search went on changing its mind.
+
+             The last three are a long way off the line, which is a thing
+             worth giving up on purpose. Keeping a label against its own
+             line is only worth anything while you can SEE the line, and at
+             the angles where this goes wrong -- the line nearly end-on to
+             the camera, a few pixels long, buried under the words it runs
+             between -- there is no line there to be near. A label standing
+             clear of that mess and still joined to it by its own leader is
+             more use than a label sitting on top of it. */
+          const SEATS=[0,.13,-.10,.26,-.20,.40,.06,-.06,.33];
+          const PERP=[0,0,0,-1,1,0,-1.9,1.9,-2.7];
           const px=-(ty-sy), py=(tx-sx);
           const pl=Math.max(1,Math.hypot(px,py));
           const area=Math.max(1,(hw*2)*(hh*2));
@@ -2959,7 +2988,14 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
           const pk=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
           const was=PLATEAT.get(pk), live=was&&was.f===FRAME-1;
           let want=-1;
-          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.5) want=was.si;
+          /* AND IT HOLDS THE SEAT IT HAS MUCH HARDER THAN IT TAKES A NEW
+             ONE. Half buried was the bar both ways, so a plate drifting
+             across that line gave its seat up, and the plate it had been
+             contesting with promptly freed it again. Two thirds to leave,
+             half to arrive: the gap between the two is what stops a pair
+             of them trading places back and forth for as long as they
+             happen to be near each other. */
+          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.66) want=was.si;
           if(want<0){
             let bestOv=1e9, bestSi=0;
             for(let si=0;si<SEATS.length;si++){
@@ -2969,8 +3005,13 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
             }
             want=bestSi;
           }
-          const sf = live ? was.sf+(SEATS[want]-was.sf)*.13 : SEATS[want];
-          const sp = live ? was.sp+(PERP[want]-was.sp)*.13 : PERP[want];
+          /* .13 to .06. At .13 a seat change crossed most of its distance
+             in the first few frames, which at sixty of them a second is
+             still a jump with a tail on it rather than a move. At .06 it
+             takes about a third of a second to arrive, which is slow
+             enough to read as the label going somewhere. */
+          const sf = live ? was.sf+(SEATS[want]-was.sf)*.06 : SEATS[want];
+          const sp = live ? was.sp+(PERP[want]-was.sp)*.06 : PERP[want];
           PLATEAT.set(pk,{si:want,sf,sp,f:FRAME});
           const put=seatAt(sf,sp);
           plates.push(put[2]);
@@ -3128,17 +3169,61 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
          arrival is read off the wash itself rather than worked out again
          here, so the two can never drift apart -- tintOf is the one place
          that decides when a word is painted, and this asks it. */
+      /* WHAT THE FLARE IS MADE OF.
+
+         It was lightness alone, .61 up to .91, and that is the wrong
+         channel to make a wave of COLOUR out of: pushing lightness toward
+         white is pushing a colour toward no colour, so the brighter the
+         word got the less of its hue was left. Each word was flashing pale
+         for a moment on its way to being coloured, and the front of the
+         wave was the palest part of it.
+
+         Three channels now, and the one doing most of the work is the one
+         that was missing.
+
+         SATURATION OVERSHOOTS. A word goes past its settled colour on the
+         way in -- half again as saturated at the peak, clamped -- and
+         comes back down to the measured value. That is what makes it a
+         wave of colour rather than a wave of brightness.
+
+         OPACITY CARRIES THE POP. These words sit at a quarter of full
+         strength in this step, which is right for a volume you are meant
+         to see through, and it is also why nothing here could ever look
+         dramatic: there was no headroom. A word is lifted most of the way
+         to solid as the front passes and sinks back to its quarter.
+
+         LIGHTNESS LIFTS, BUT LESS. Enough to read as light arriving,
+         little enough to leave the hue in the word.
+
+         Longer falling than rising, like a struck note. 430ms rather than
+         330: the rise is what the front is and the fall is what is left
+         behind it, so the fall is the part that has to be long enough to
+         still be visible across the rest of the volume. */
       for(const n of NODES){
         const k=tintOf(n);
-        if(k<=0){ n.__ka=undefined; n.hueL=undefined; continue; }
-        if(k<1){ n.hueL=.61+.30*k; n.__ka=undefined; continue; }
-        if(n.__ka===undefined) n.__ka=el;
-        const f=Math.exp(-(el-n.__ka)/330);
-        n.hueL = f>.004 ? .61+.30*f : undefined;
+        const o0=n.__o0===undefined?(n.__o0=n.op):n.__o0;
+        let f=0;
+        if(k<=0){ n.__ka=undefined; }
+        else if(k<1){ f=k; n.__ka=undefined; }
+        else { if(n.__ka===undefined) n.__ka=el;
+               f=Math.exp(-(el-n.__ka)/430); }
+        if(f>.004){
+          n.hueL=.61+.17*f;
+          if(n.hueS!==undefined) n.hueS=Math.min(1,n.__s0===undefined
+            ? (n.__s0=n.hueS)*(1+.55*f) : n.__s0*(1+.55*f));
+          n.op=Math.min(1,o0*(1+2.1*f));
+        }else{
+          n.hueL=undefined; n.op=o0;
+          if(n.__s0!==undefined){ n.hueS=n.__s0; }
+        }
       }
       place(curA,curB);
     });
-    for(const n of NODES){ n.hueL=undefined; n.__ka=undefined; }
+    for(const n of NODES){
+      n.hueL=undefined; n.__ka=undefined;
+      if(n.__o0!==undefined){ n.op=n.__o0; n.__o0=undefined; }
+      if(n.__s0!==undefined){ n.hueS=n.__s0; n.__s0=undefined; }
+    }
     if(me!==run) throw ABORT;
 
     /* ---------- 5 · one word at a time ---------- */
@@ -3377,11 +3462,28 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
            up to the moment they are gathered. The gather's whole job is to
            take the labels off. */
       });
-      /* and the web thins rather than going, because it is going to be
-         gathered up with everything it joins */
-      EDGES.forEach(e=>{ if(e.layer===0) e.op=(e.w>=.3?.30:0)*(1-t*.55);
-                         else if(e.op>0&&!e.frame) e.op*=(1-t*.55); });
-      recs.forEach(r=>{ if(r.e2) r.e2.op*=(1-t); });
+      /* AND THE WEB THINS. IT DOES NOT COLLAPSE.
+
+         *= ran every frame. At sixty frames a second a factor that reaches
+         .45 by the end of the clock is applied sixty times over, so what
+         was meant to be a thinning to a bit under half took every line to
+         nothing within a few frames of starting -- and the lines and the
+         labels standing on them went out together, as one blink, right
+         before the fold. That is the thing that was distracting: not a
+         fade, a disappearance, and one with no event behind it.
+
+         It is written against each line's own starting value now, captured
+         once, so the curve is what it says it is. And it only thins -- to
+         four fifths -- because these lines are going to be gathered into
+         the cursor with everything they join. The fold takes them the rest
+         of the way, with the rest of the volume, on the fold's clock. */
+      EDGES.forEach(e=>{
+        if(e.__g0===undefined) e.__g0=e.op;
+        if(e.layer===0) e.op=(e.w>=.3?.30:0)*(1-t*.2);
+        else if(e.__g0>0&&!e.frame) e.op=e.__g0*(1-t*.2);
+      });
+      recs.forEach(r=>{ if(r.e2){ if(r.__g2===undefined) r.__g2=r.e2.op;
+        r.e2.op=r.__g2*(1-t*.55); } });
     });
     if(me!==run) throw ABORT;
     LATE=null;
@@ -3460,6 +3562,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined; }
        positions of nodes that are converging on the caret, so they draw
        themselves inward, and faded out across the first two thirds of the
        collapse rather than cut. */
+    LABDN=true;
     ALLLAB=1-io(seg(t,0,1900));
     const warm=io(seg(t,1700,2660));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
