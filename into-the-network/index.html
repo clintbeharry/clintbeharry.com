@@ -1246,8 +1246,111 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
    rid of. The structural moves stay, because they are how one state becomes
    another, and they are each under a second and none of them is large-area
    parallax. */
+/* ---------------------------------------------------------------------------
+   THE NAME, AND THE WAY IN TO WHAT IT MEANS.
+
+   A piece like this needs a name that says what it is doing, and the name
+   has been in the mechanism all along: the work happens behind a pane and
+   the answer arrives in front of it, which is an X-ray's move exactly. An
+   X-ray does not show a new thing, it shows the thing you were already
+   looking at with whatever was hiding the inside taken out of the way.
+
+   WHAT IT IS SET IN. The page loads no fonts -- every face is a system
+   stack, and a wordmark is not a good enough reason to make the first font
+   request this piece has ever made. So the mark is a TREATMENT rather than
+   a typeface: the mono the piece already uses, small, caps, tracked a fifth
+   of an em, in the manner of the annotation in the corner of a film. "AI"
+   is dim and "X-RAY" is clay, so the name reads in the piece's own voice
+   and the eye lands on the half that is doing the work.
+
+   AND THE GLYPH IS THE PRODUCT. Not an abstract mark: a pane, with the clay
+   seam across it and a few nodes behind the glass. It is a drawing of the
+   thing the whole piece is -- the same rectangle, the same line, the same
+   dots -- at fourteen pixels tall.
+
+   HOW LOUD. It sits under the box and it is the quietest row on the page,
+   because the page has to go on looking like somewhere you type a question.
+   The lift to full strength happens on approach, which is the only moment
+   it is being asked about. */
+.brand{display:flex;align-items:center;gap:7px;position:relative;
+  padding:10px 2px 0;color:var(--dimmer);
+  transition:color .22s ease}
+.brand:hover,.brand:focus-within{color:var(--dim)}
+.brand .mark{display:block;width:20px;height:14px;color:var(--clay);
+  opacity:.5;transition:opacity .22s ease}
+.brand:hover .mark,.brand:focus-within .mark{opacity:.92}
+.brand .mark svg{display:block;width:100%;height:100%}
+/* the treatment: the mono, caps, tracked out like the lettering in the
+   corner of a plate. The hyphen is a non-breaking one, so the name cannot
+   come apart across a line on a phone. */
+.wm{font-family:var(--mono);font-size:10px;font-weight:600;
+  letter-spacing:.2em;text-transform:uppercase;line-height:1;
+  color:var(--clay);opacity:.62;transition:opacity .22s ease;
+  user-select:none;white-space:nowrap}
+.brand:hover .wm,.brand:focus-within .wm{opacity:1}
+.wm i{font-style:normal;color:var(--dimmer);margin-right:.34em;
+  transition:color .22s ease}
+.brand:hover .wm i,.brand:focus-within .wm i{color:var(--dim)}
+.info{appearance:none;background:none;border:0;padding:0;margin-left:1px;
+  width:15px;height:15px;color:inherit;cursor:pointer;opacity:.75;
+  display:grid;place-items:center;border-radius:50%;
+  transition:opacity .22s ease,color .22s ease}
+.info svg{width:15px;height:15px;display:block}
+.info:hover,.info:focus-visible{opacity:1;color:var(--clay)}
+.info:focus{outline:none}
+.info:focus-visible{box-shadow:0 0 0 2px var(--clay-wash-2)}
+
+/* The panel opens upward out of the row, the same way every other panel in
+   the piece opens out of the thing it belongs to. */
+.about{position:absolute;left:-6px;bottom:calc(100% + 9px);z-index:40;
+  width:min(470px,calc(100vw - 40px));
+  background:var(--panel);border:1px solid var(--panel-line);
+  border-radius:14px;box-shadow:var(--panel-lift);
+  padding:16px 17px 14px;color:var(--ink);
+  /* it opens upward out of a row that is already at the bottom of the
+     window, so on a short one it would open straight off the top. Capped
+     at what there is and scrolled inside itself instead. */
+  max-height:calc(100dvh - 128px);overflow-y:auto;overscroll-behavior:contain;
+  opacity:0;visibility:hidden;transform:translateY(5px);
+  transition:opacity .2s ease,transform .2s cubic-bezier(.3,0,.2,1),
+             visibility 0s linear .2s}
+.brand.on .about{opacity:1;visibility:visible;transform:none;
+  transition:opacity .2s ease,transform .24s cubic-bezier(.3,0,.2,1),
+             visibility 0s}
+.about h2{margin:0 0 9px;font-family:var(--mono);font-size:10.5px;
+  font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--clay)}
+.about h2 i{font-style:normal;color:var(--dim);margin-right:.34em}
+.about p{margin:0 0 9px;font-size:12.5px;line-height:1.62;color:var(--dim)}
+.about .fine{margin:11px 0 0;padding-top:10px;font-size:11.5px;
+  border-top:1px solid var(--rule-2);color:var(--dimmer)}
+.about .figs{display:flex;gap:11px;margin:12px 0 2px}
+.about figure{margin:0;flex:1 1 0;min-width:0}
+.about figure svg{display:block;width:100%;height:auto;color:var(--ink);
+  background:#00000040;border:1px solid var(--rule-2);border-radius:8px;
+  padding:5px}
+.about figcaption{margin-top:6px;font-size:10.5px;line-height:1.45;
+  color:var(--dimmer)}
+.about .cred{margin:11px 0 0;display:flex;flex-wrap:wrap;gap:4px 0;
+  font-family:var(--mono);font-size:10px;letter-spacing:.02em}
+.about .cred a{color:var(--dim);text-decoration:none;
+  padding:1px 8px 1px 0;margin-right:8px;
+  border-right:1px solid var(--rule-2)}
+.about .cred a:last-child{border-right:0;margin-right:0}
+.about .cred a:hover,.about .cred a:focus-visible{color:var(--clay)}
+/* on a narrow pane the two figures stop being figures and start being two
+   slivers, so they go one above the other and keep their detail */
+@media (max-width:520px){
+  .about{left:-8px;right:auto;width:calc(100vw - 32px);padding:14px}
+  /* stacked, they get the panel's full width and the hand ends up four
+     inches tall on a phone. Held to something a figure's size, centred. */
+  .about .figs{flex-direction:column;gap:10px}
+  .about figure svg{max-width:210px;margin:0 auto}
+}
+
 @media (prefers-reduced-motion:reduce){
   .sheen,.cast,#hud{animation:none!important}
+  .about{transition:opacity .01s linear,visibility 0s}
 }
 </style>
 </head>
@@ -1279,6 +1382,116 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
+    </div>
+  </div>
+  <div class="brand" id="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 20 14" fill="none">
+      <rect x="1.1" y="1.1" width="17.8" height="11.8" rx="2.6"
+            stroke="currentColor" stroke-width="1" opacity=".45"/>
+      <path d="M1.1 7h17.8" stroke="currentColor" stroke-width="1" opacity=".9"/>
+      <circle cx="6.2" cy="4.2" r=".95" fill="currentColor" opacity=".5"/>
+      <circle cx="11.4" cy="3.5" r=".8" fill="currentColor" opacity=".35"/>
+      <circle cx="14.6" cy="10.3" r=".95" fill="currentColor" opacity=".5"/>
+      <circle cx="8.3" cy="10.6" r=".8" fill="currentColor" opacity=".35"/>
+    </svg></span>
+    <span class="wm"><i>AI</i>X&#8209;RAY</span>
+    <button class="info" id="info" aria-expanded="false"
+            aria-controls="about" aria-label="About AI X-ray">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M8 7.1v4.1" stroke="currentColor" stroke-width="1.3"
+              stroke-linecap="round"/>
+        <circle cx="8" cy="4.9" r=".85" fill="currentColor"/>
+      </svg>
+    </button>
+
+    <div class="about" id="about" role="dialog" aria-label="About AI X-ray">
+      <h2><i>AI</i>X&#8209;RAY</h2>
+      <p>A language model's answer is the end of a process nobody sees. This
+         is that process, measured and drawn while it happens: a real model,
+         SmolLM2&#8209;360M, doing the work in this browser, one stage at a
+         time, behind glass.</p>
+      <p>An X&#8209;ray does not show you a new thing. It shows you the thing
+         you were already looking at, with whatever was hiding the inside
+         taken out of the way. That is the whole idea, and it is why the
+         answer arrives in the open and the work happens behind the pane.</p>
+      <div class="figs">
+        <figure>
+          <svg viewBox="0 0 150 96" fill="none" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="1" opacity=".26">
+              <rect x="44" y="50" width="58" height="40" rx="15"/>
+              <rect x="47" y="16" width="11" height="40" rx="5.5"/>
+              <rect x="61" y="9"  width="11" height="47" rx="5.5"/>
+              <rect x="75" y="12" width="11" height="44" rx="5.5"/>
+              <rect x="89" y="22" width="11" height="34" rx="5.5"/>
+              <rect x="29" y="54" width="11" height="34" rx="5.5"
+                    transform="rotate(-34 34.5 71)"/>
+            </g>
+            <g fill="currentColor" opacity=".72">
+              <rect x="49.6" y="18" width="5.8" height="12" rx="2.9"/>
+              <rect x="49.6" y="32" width="5.8" height="10" rx="2.9"/>
+              <rect x="49.6" y="44" width="5.8" height="10" rx="2.9"/>
+              <rect x="63.6" y="11" width="5.8" height="14" rx="2.9"/>
+              <rect x="63.6" y="27" width="5.8" height="11" rx="2.9"/>
+              <rect x="63.6" y="40" width="5.8" height="14" rx="2.9"/>
+              <rect x="77.6" y="14" width="5.8" height="13" rx="2.9"/>
+              <rect x="77.6" y="29" width="5.8" height="11" rx="2.9"/>
+              <rect x="77.6" y="42" width="5.8" height="12" rx="2.9"/>
+              <rect x="91.6" y="24" width="5.8" height="11" rx="2.9"/>
+              <rect x="91.6" y="37" width="5.8" height="8"  rx="2.9"/>
+              <rect x="91.6" y="47" width="5.8" height="7"  rx="2.9"/>
+              <rect x="31.6" y="56.5" width="5.8" height="13" rx="2.9"
+                    transform="rotate(-34 34.5 71)"/>
+              <rect x="31.6" y="71.5" width="5.8" height="13" rx="2.9"
+                    transform="rotate(-34 34.5 71)"/>
+            </g>
+            <g fill="currentColor" opacity=".5">
+              <rect x="50.5" y="58" width="5" height="26" rx="2.5"/>
+              <rect x="63" y="58" width="5" height="28" rx="2.5"/>
+              <rect x="75.5" y="58" width="5" height="27" rx="2.5"/>
+              <rect x="88" y="58" width="5" height="24" rx="2.5"/>
+            </g>
+          </svg>
+          <figcaption>The same hand, with the part that was in the way
+            taken out of it.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 150 96" fill="none" aria-hidden="true">
+            <rect x="12" y="8" width="126" height="56" rx="7"
+                  stroke="currentColor" stroke-width="1" opacity=".3"/>
+            <g stroke="currentColor" stroke-width=".7" opacity=".22">
+              <path d="M34 26 62 42 96 22 118 46M62 42 58 54M96 22 72 18"/>
+            </g>
+            <g fill="currentColor" opacity=".62">
+              <circle cx="34" cy="26" r="2.6"/><circle cx="62" cy="42" r="3.2"/>
+              <circle cx="96" cy="22" r="2.6"/><circle cx="118" cy="46" r="2.2"/>
+              <circle cx="58" cy="54" r="1.8"/><circle cx="72" cy="18" r="1.8"/>
+            </g>
+            <path d="M12 36h126" stroke="var(--clay)" stroke-width="1.1"
+                  opacity=".85"/>
+            <g fill="var(--clay)" opacity=".8">
+              <rect x="12" y="76" width="46" height="4" rx="2"/>
+              <rect x="63" y="76" width="30" height="4" rx="2"/>
+              <rect x="98" y="76" width="24" height="4" rx="2"/>
+              <rect x="12" y="86" width="34" height="4" rx="2"/>
+            </g>
+          </svg>
+          <figcaption>The same move on a model: the answer in the open, the
+            work behind the pane.</figcaption>
+        </figure>
+      </div>
+      <p class="fine">Nothing here is illustrated. Every position, colour and
+        thickness is a number read out of the model, and where a measurement
+        cannot support a claim the piece says so rather than drawing it.</p>
+      <p class="cred"><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct"
+           target="_blank" rel="noopener">SmolLM2&#8209;360M&#8209;Instruct</a><a
+           href="https://github.com/huggingface/transformers.js"
+           target="_blank" rel="noopener">transformers.js</a><a
+           href="https://threejs.org" target="_blank" rel="noopener">three.js</a><a
+           href="https://en.wikipedia.org/wiki/Wilhelm_R%C3%B6ntgen"
+           target="_blank" rel="noopener">R&ouml;ntgen, 1895</a><a
+           href="https://clintbeharry.com" target="_blank"
+           rel="noopener">Clint&nbsp;Beharry</a></p>
     </div>
   </div>
 </div></footer>
@@ -5417,6 +5630,54 @@ function pin(th, el, y){
 }
 
 /* ---- ask ---- */
+/* ---------------------------------------------------------------------------
+   THE ABOUT PANEL: open on approach, and stay open while it is being read.
+
+   Hover alone is wrong for a panel with links in it. Leave the icon to
+   reach one and a pure hover closes the thing you were reaching for, so
+   the row and the panel are treated as one region and there is a short
+   grace period on the way out -- long enough to cross the gap between
+   them, short enough that it does not sit there after you have moved on.
+
+   A pointer that cannot hover gets the other half: the icon is a button,
+   it toggles, and a tap anywhere else or Escape closes it. Which is also
+   what the keyboard gets for free, since focus-within holds it open while
+   anything inside it is focused and the links are in the tab order.
+
+   It never opens by itself and it never opens on the page's own time. The
+   row is the quietest thing on the page and it stays that way until it is
+   asked. */
+function wireAbout(){
+  const row = $("brand"), btn = $("info");
+  if(!row || !btn) return;
+  let t = 0, pinned = false;
+  const open = () => { clearTimeout(t); row.classList.add("on");
+    btn.setAttribute("aria-expanded", "true"); };
+  const shut = () => { clearTimeout(t); pinned = false;
+    row.classList.remove("on"); btn.setAttribute("aria-expanded", "false"); };
+  const leave = () => { clearTimeout(t);
+    t = setTimeout(() => { if(!pinned) shut(); }, 240); };
+
+  row.addEventListener("pointerenter", e => { if(e.pointerType !== "touch") open(); });
+  row.addEventListener("pointerleave", e => { if(e.pointerType !== "touch") leave(); });
+  btn.addEventListener("click", e => {
+    e.preventDefault(); e.stopPropagation();
+    if(row.classList.contains("on") && pinned) shut();
+    else { pinned = true; open(); }
+  });
+  row.addEventListener("focusin", open);
+  row.addEventListener("focusout", e => {
+    if(!row.contains(e.relatedTarget)) leave();
+  });
+  document.addEventListener("pointerdown", e => {
+    if(!row.contains(e.target)) shut();
+  });
+  addEventListener("keydown", e => {
+    if(e.key === "Escape" && row.classList.contains("on")){ shut(); btn.blur(); }
+  });
+}
+wireAbout();
+
 async function ask(text){
   const my = ++token;
   if(window.stopRun) window.stopRun();

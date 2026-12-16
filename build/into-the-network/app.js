@@ -364,6 +364,54 @@ function pin(th, el, y){
 }
 
 /* ---- ask ---- */
+/* ---------------------------------------------------------------------------
+   THE ABOUT PANEL: open on approach, and stay open while it is being read.
+
+   Hover alone is wrong for a panel with links in it. Leave the icon to
+   reach one and a pure hover closes the thing you were reaching for, so
+   the row and the panel are treated as one region and there is a short
+   grace period on the way out -- long enough to cross the gap between
+   them, short enough that it does not sit there after you have moved on.
+
+   A pointer that cannot hover gets the other half: the icon is a button,
+   it toggles, and a tap anywhere else or Escape closes it. Which is also
+   what the keyboard gets for free, since focus-within holds it open while
+   anything inside it is focused and the links are in the tab order.
+
+   It never opens by itself and it never opens on the page's own time. The
+   row is the quietest thing on the page and it stays that way until it is
+   asked. */
+function wireAbout(){
+  const row = $("brand"), btn = $("info");
+  if(!row || !btn) return;
+  let t = 0, pinned = false;
+  const open = () => { clearTimeout(t); row.classList.add("on");
+    btn.setAttribute("aria-expanded", "true"); };
+  const shut = () => { clearTimeout(t); pinned = false;
+    row.classList.remove("on"); btn.setAttribute("aria-expanded", "false"); };
+  const leave = () => { clearTimeout(t);
+    t = setTimeout(() => { if(!pinned) shut(); }, 240); };
+
+  row.addEventListener("pointerenter", e => { if(e.pointerType !== "touch") open(); });
+  row.addEventListener("pointerleave", e => { if(e.pointerType !== "touch") leave(); });
+  btn.addEventListener("click", e => {
+    e.preventDefault(); e.stopPropagation();
+    if(row.classList.contains("on") && pinned) shut();
+    else { pinned = true; open(); }
+  });
+  row.addEventListener("focusin", open);
+  row.addEventListener("focusout", e => {
+    if(!row.contains(e.relatedTarget)) leave();
+  });
+  document.addEventListener("pointerdown", e => {
+    if(!row.contains(e.target)) shut();
+  });
+  addEventListener("keydown", e => {
+    if(e.key === "Escape" && row.classList.contains("on")){ shut(); btn.blur(); }
+  });
+}
+wireAbout();
+
 async function ask(text){
   const my = ++token;
   if(window.stopRun) window.stopRun();
