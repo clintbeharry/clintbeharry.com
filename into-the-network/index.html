@@ -839,7 +839,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   transition:top var(--close)}
 .reply{position:relative;  /* the other sentence hangs off it */
   --row:15px;             /* spacing once the field has settled */
-  --gap:5px;              /* and how far under the word it settles */
+  --gap:16px;             /* and how far under the word it settles: a lane
+                             for the word's own share, clear of its descenders */
   /* The band has to clear the field while it is OPEN, which hangs further
      down than the settled rows do. Tying it to the settled spacing meant the
      two could not be tuned apart: pulling the alternatives up under their
@@ -7126,7 +7127,37 @@ const wobble = w => {
    to each one had about four pixels of vertical room to turn in. Fifteen is
    what the branch view uses for the same stack, and it is the spacing that
    makes a list of three read as three things. */
-const REST_GAP = 5, REST_ROW = 15;   /* these two match --gap and --row */
+/* A LANE UNDER THE WORD FOR ITS OWN SHARE.
+
+   The chosen word's percentage used to sit to the LEFT of the word, which
+   is where the junction now is, so the two printed on top of each other.
+   It belongs under its word, left-aligned with it, and that needs a lane
+   of its own between the baseline and the first alternate -- 5px put it
+   through the descenders. 16 clears them and leaves the alternates on the
+   same rows in both drawings, which is the one thing that must not move. */
+const REST_GAP = 16, REST_ROW = 15;   /* these two match --gap and --row */
+const PCT_DY = 11;                    /* baseline to the share under it */
+/* ONE TONE SCALE FOR BOTH DRAWINGS, AND IT IS NOT THE WIDTH SCALE.
+
+   Tone and width were the same number through the same function, so the
+   whole low end of the range collapsed: .17 + p*.9 puts 0.1% at .176 and
+   1% at .179, three thousandths of alpha apart, which is no difference at
+   all. Every faint branch came out the same mid grey as every other faint
+   branch, and since the widths down there are all at the floor too, nothing
+   separated a one-in-a-thousand word from a one-in-twenty.
+
+   Probability spans four orders of magnitude here and the eye does not read
+   it linearly, so the tone is taken off the log and then curved: 0.1% lands
+   near the page's own colour, 5% is halfway up, and a word the model
+   actually weighed is bright. Width keeps its own linear scale, because a
+   line's weight is read against its neighbours and a log width would make
+   every branch look the same thickness. Two readings of one number, which
+   is the point: the thin dark ones recede and the stack still tapers. */
+const TONE = pr => {
+  const u = cl((Math.log10(Math.max(pr, 1e-4)) + 4) / 4);
+  return .04 + .52 * Math.pow(u, 1.6);
+};
+
 /* HOW MANY REJECTED WORDS STAY UNDER EACH WORD. Four was a row more trace
    than the eye reads and a row more height than the phone has. Three still
    says the word was chosen out of a field rather than typed, and the fourth
@@ -8316,7 +8347,7 @@ function rails(p){
      two of them meet they agree, and a line that carries more is brighter
      and thicker together rather than brighter on one rule and thicker on
      another. */
-  const alph = pr => Math.min(.5, .16 + pr * .9);
+  const alph = TONE;
   const wid = pr => Math.max(.7, Math.min(4.6, pr * 10));
   /* THE SPINE HAS ITS OWN SCALE, AND IT IS CURVED.
 
@@ -8333,33 +8364,11 @@ function rails(p){
      collapse toward nothing, which costs nothing here, because a sentence
      is not made of words the model did not pick. */
   const spineW = pr => .7 + 5.8 * cl(pr) * cl(pr);
-  X.lineCap = "butt"; X.lineJoin = "round";
-  for(let i = 1; i < cols.length; i++){
-    const a = cols[i - 1], c = cols[i];
-    const g = c.grow;
-    if(g <= 0) continue;
-    X.strokeStyle = ink(alph(c.top));
-    X.lineWidth = spineW(c.top);
-    const ay = a.wb.rail, cy = c.wb.rail;
-    X.beginPath();
-    if(c.wb.x > a.wb.x){
-      const y = (ay + cy) / 2;
-      const x0 = a.wb.x + a.wb.w + 2, x1 = c.wb.x - 2;
-      X.moveTo(x0, y);
-      X.lineTo(x0 + (x1 - x0) * g, y);
-    }else{
-      /* across a break it is one run in two pieces, so the growth is spent
-         on the first piece and then the second, not on both at once */
-      const x0 = a.wb.x + a.wb.w + 2, e0 = W - 2;
-      const x1 = 2, e1 = c.wb.x - 2;
-      const l0 = Math.max(1, e0 - x0), l1 = Math.max(1, e1 - x1);
-      const run = (l0 + l1) * g;
-      X.moveTo(x0, ay); X.lineTo(x0 + Math.min(run, l0), ay);
-      if(run > l0){ X.moveTo(x1, cy); X.lineTo(x1 + (run - l0), cy); }
-    }
-    X.stroke();
-  }
+  /* THE DROPS GO DOWN FIRST, AND THE SPINE GOES OVER THEM.
 
+     The trunk was drawn after the spine and it is darker than the spine,
+     so every word had a dark bar cut through the rail running into it.
+     The spine is the sentence; nothing in the drawing crosses it. */
   cols.forEach(c => {
     if(!c.alts.length) return;
     /* THE TRUNK AND ITS CORNERS ARE ONE DRAWING.
@@ -8454,19 +8463,76 @@ function rails(p){
     const tone = ink(alph(Math.min(1, mass + c.top)));
     X.strokeStyle = tone;
     X.lineCap = "butt"; X.lineJoin = "round";
+    /* the trunk stops short by the corner's radius and the branch carries
+       the turn, drawn at the branch's own width with the trunk's greater
+       width covering the join. Same tone throughout, so there is nothing
+       there to line up. */
     let rem = mass, y0 = c.wb.rail;
     c.alts.forEach(a => {
-      const ry = a.b.y + a.b.h / 2;
-      /* the trunk, at whatever is still below it */
+      const ry = a.b.y + a.b.h / 2, aw = wid(a.p);
+      const r = Math.max(2.5, aw * .5 + 2);
+      const turn = Math.max(y0, ry - r);
       X.lineWidth = wid(rem);
-      X.beginPath(); X.moveTo(jx, y0); X.lineTo(jx, ry); X.stroke();
-      /* and this one leaving it, at its own */
-      X.lineWidth = wid(a.p);
-      X.beginPath(); X.moveTo(jx, ry);
-      X.lineTo(Math.max(jx + 7, a.b.x - 2), ry);
+      X.beginPath(); X.moveTo(jx, y0); X.lineTo(jx, turn); X.stroke();
+      X.lineWidth = aw;
+      X.beginPath(); X.moveTo(jx, turn);
+      X.quadraticCurveTo(jx, ry, jx + r, ry);
+      X.lineTo(Math.max(jx + r + 2, a.b.x - 2), ry);
       X.stroke();
       rem -= a.p; y0 = ry;
     });
+  });
+
+  X.lineCap = "butt"; X.lineJoin = "round";
+  for(let i = 1; i < cols.length; i++){
+    const a = cols[i - 1], c = cols[i];
+    const g = c.grow;
+    if(g <= 0) continue;
+    X.strokeStyle = ink(alph(c.top));
+    X.lineWidth = spineW(c.top);
+    const ay = a.wb.rail, cy = c.wb.rail;
+    X.beginPath();
+    if(c.wb.x > a.wb.x){
+      const y = (ay + cy) / 2;
+      const x0 = a.wb.x + a.wb.w + 2, x1 = c.wb.x - 2;
+      X.moveTo(x0, y);
+      X.lineTo(x0 + (x1 - x0) * g, y);
+    }else{
+      /* across a break it is one run in two pieces, so the growth is spent
+         on the first piece and then the second, not on both at once */
+      const x0 = a.wb.x + a.wb.w + 2, e0 = W - 2;
+      const x1 = 2, e1 = c.wb.x - 2;
+      const l0 = Math.max(1, e0 - x0), l1 = Math.max(1, e1 - x1);
+      const run = (l0 + l1) * g;
+      X.moveTo(x0, ay); X.lineTo(x0 + Math.min(run, l0), ay);
+      if(run > l0){ X.moveTo(x1, cy); X.lineTo(x1 + (run - l0), cy); }
+    }
+    X.stroke();
+  }
+
+  /* the sentence starts on a line of its own, so the first junction has
+     something to hang from rather than floating as a dash */
+  if(cols.length && cols[0].grow > 0){
+    const c0 = cols[0];
+    X.strokeStyle = ink(alph(c0.top));
+    X.lineWidth = spineW(c0.top);
+    X.beginPath();
+    X.moveTo(Math.max(1, c0.wb.x - 20), c0.wb.rail);
+    X.lineTo(c0.wb.x - 2, c0.wb.rail);
+    X.stroke();
+  }
+
+
+  /* and each word's own share under it, flush with it, in the lane the
+     tree draws it in: the two have to carry the same marks, not only the
+     same lines */
+  X.textAlign = "left"; X.textBaseline = "alphabetic";
+  X.font = "9.5px " + (getComputedStyle(document.documentElement)
+             .getPropertyValue("--mono") || "monospace");
+  cols.forEach(c => {
+    if(c.grow <= 0 || !c.alts.length) return;
+    X.fillStyle = "#ffffff52";
+    X.fillText(share(c.top), c.wb.x, c.wb.rail + PCT_DY);
   });
 }
 
@@ -9038,13 +9104,52 @@ function inspector(p){
    not this page can follow it -- but they are drawn as what they are, and
    the view says so in words rather than letting a reader find out by
    clicking something that does nothing. */
-const TREE = { pad:20, row:16, head:30, gap:22, maxk:6 };
+/* ONE GEOMETRY, AND THE SENTENCE OWNS IT.
 
-function treeCols(X, steps, forks, W){
-  const sans = getComputedStyle(document.body).fontFamily;
+   The two drawings were never going to agree, because they were two
+   layouts. The writing animation lays the sentence out in the browser --
+   15px type in a column of replyColW(), alternates at 12.5px on 15px rows
+   starting 5px under the token, three of them. The tree laid itself out on
+   a canvas -- 14px type across the whole pane, alternates at 11.5px mono on
+   16px rows, six of them, and every word spread far enough apart to fit its
+   own alternates side by side. Different font, different size, different
+   column, different spacing, different count, different word positions.
+   Every round of "it moved" was that, and no amount of nudging the pane was
+   ever going to close it.
+
+   So these numbers are the sentence's, read off the same CSS the paragraph
+   uses, and the tree is laid out with them: natural word spacing, so the
+   words land where the sentence puts them, and the alternates crowd each
+   other horizontally exactly as they do while it writes. The edit view is
+   the animation stopped, not a diagram of it.
+
+   drop is the distance from a word's baseline down to the middle of its
+   first alternate. The token's line box is 1.3 of the type, its baseline
+   sits about .95 of the type below its top, so its bottom edge is .35 below
+   the baseline; then REST_GAP to the field and half a row to the middle of
+   the first one. */
+const TREE = {
+  row: REST_ROW,                 /* --row, the settled spacing */
+  maxk: KEEP_N,                  /* and the same three */
+  alt: 11,                       /* the indent a branch turns in at */
+  get drop(){
+    const fs = parseFloat(getComputedStyle(document.body).fontSize) || 15;
+    return fs * .35 + REST_GAP + REST_ROW / 2;
+  },
+  head: 24, gap: 13
+};
+
+function treeCols(X, steps, forks, W, ox){
+  const cs = getComputedStyle(document.body);
+  const sans = cs.fontFamily;
   const mono = getComputedStyle(document.documentElement)
                  .getPropertyValue("--mono") || "monospace";
-  const SP = "600 14px " + sans, AL = "11.5px " + mono, SH = "9.5px " + mono;
+  /* the paragraph's own type, not a smaller bolder stand-in for it */
+  const FS = parseFloat(cs.fontSize) || 15;
+  const SP = FS + "px " + sans, AL = "12.5px " + sans, SH = "9.5px " + mono;
+  const X0 = ox || 0;
+  X.font = SP;
+  const SPACE = X.measureText(" ").width;
   const cols = steps.map((st, k) => {
     const word = (st.tok || "").trim() || "·";
     X.font = SP;
@@ -9073,35 +9178,66 @@ function treeCols(X, steps, forks, W){
              alts:keep };
   });
   cols.forEach(c => { c.top = c.top ? c.top.p : 0; });
-  /* break into lines, the way a sentence breaks */
-  let x = TREE.pad, lines = [], cur = [];
+  /* THE WORDS SIT WHERE THE SENTENCE PUTS THEM.
+
+     The advance used to be the width of the word OR of its widest
+     alternate, whichever was larger, plus 22 -- so every word was pushed
+     apart far enough that no two stacks of alternates could touch. It reads
+     well and it is not the sentence: the same words in the paragraph are a
+     word and a space apart, and their alternates crowd each other. Two
+     different sentences on two different grids, which is why clicking a
+     word in one of them never landed where it was in the other.
+
+     A word and a space, then. The alternates overlap where the words are
+     close, which is what the animation does and what the reader has already
+     seen it do. */
+  let x = X0, lines = [], cur = [];
   cols.forEach(c => {
-    const adv = c.w + 22;
-    if(x + adv > W - TREE.pad && cur.length){ lines.push(cur); cur = []; x = TREE.pad; }
+    const adv = c.wSpine + SPACE;
+    if(x + adv > X0 + W && cur.length){ lines.push(cur); cur = []; x = X0; }
     c.x = x; cur.push(c); x += adv;
   });
   if(cur.length) lines.push(cur);
   let y = TREE.head;
+  const drop = TREE.drop;
   lines.forEach(ln => {
     const deep = Math.max.apply(null, ln.map(c => c.alts.length));
     ln.forEach(c => { c.y = y; });
-    y += 26 + deep * TREE.row + TREE.gap;
+    y += drop + deep * TREE.row + TREE.gap;
   });
-  cols.forEach(c => {
-    c.alts.forEach((a, i) => {
-      a.bx = c.x + 15; a.by = c.y + 26 + i * TREE.row;
-      a.bw = c.w - 15; a.bh = TREE.row;
+  cols.forEach((c, i) => {
+    /* the room a stack has is the room to the next word on its own line,
+       which at the sentence's spacing is usually less than the stack wants */
+    const nx = cols[i + 1];
+    const room = (nx && nx.y === c.y ? nx.x : X0 + W) - c.x - TREE.alt;
+    c.room = room;
+    c.alts.forEach((a, j) => {
+      a.bx = c.x + TREE.alt;
+      a.by = c.y + drop + j * TREE.row;
+      a.bw = room; a.bh = TREE.row;
     });
   });
-  return { cols, H: y + 14 };
+  return { cols, H: y + 14, x0: X0, colW: W };
+}
+
+/* a label cut to the room it has, with the cut shown, so a crowded line
+   truncates instead of overprinting its neighbour */
+function treeFit(X, w, px){
+  if(px < 12) return "";
+  if(X.measureText(w).width <= px) return w;
+  let t = w;
+  while(t.length > 1 && X.measureText(t + "\u00b7").width > px) t = t.slice(0, -1);
+  return t + "\u00b7";
 }
 
 function drawTree(X, L, W, H, atK, hotK, hotI){
-  const sans = getComputedStyle(document.body).fontFamily;
+  const cs = getComputedStyle(document.body);
+  const sans = cs.fontFamily;
   const mono = getComputedStyle(document.documentElement)
                  .getPropertyValue("--mono") || "monospace";
-  const SP = "600 14px " + sans, AL = "11.5px " + mono, SH = "9.5px " + mono;
-  const ALB = "700 11.5px " + mono;        /* the one under the pointer */
+  const FS = parseFloat(cs.fontSize) || 15;
+  const SP = FS + "px " + sans, AL = "12.5px " + sans, SH = "9.5px " + mono;
+  const ALB = "600 12.5px " + sans;        /* the one under the pointer */
   X.clearRect(0, 0, W, H);
   X.textBaseline = "alphabetic"; X.textAlign = "left";
   const cols = L.cols;
@@ -9114,51 +9250,20 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
   const G = 25;
   const ink = a => { const v = Math.round(G + (255 - G) * a);
     return "rgb(" + v + "," + v + "," + v + ")"; };
-  const alph = pr => Math.min(.52, .17 + pr * .9);
+  const alph = TONE;
   const wid = pr => Math.max(.8, Math.min(6, pr * 12));
   /* squared, for the reason the writing's spine is: a word the sentence
      took is almost never under half, and a linear scale that clamps there
      flattens every segment to the same maximum */
   const spineW = pr => .8 + 6.4 * Math.min(1, Math.max(0, pr)) ** 2;
-  X.lineCap = "butt"; X.lineJoin = "round";
-  for(let i = 1; i < cols.length; i++){
-    const a = cols[i - 1], c = cols[i];
-    X.strokeStyle = ink(alph(c.top));
-    X.lineWidth = spineW(c.top);
-    const ay = a.y - 4, cy = c.y - 4;
-    X.beginPath();
-    if(c.x > a.x){ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(c.x - 4, cy); }
-    else{ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(W - TREE.pad + 6, ay);
-          X.moveTo(TREE.pad - 6, cy); X.lineTo(c.x - 4, cy); }
-    X.stroke();
-  }
-  cols.forEach(c => {
-    /* the word itself, on the spine, the colour it is in the thread. The
-       one asked about carries a clay rule under it: one accent in the
-       drawing, spent on the one thing a reader cannot work out for
-       themselves, which is which word they clicked. */
-    /* the word in hand is clay, rather than being white with a clay rule
-       under it: a rule under a word is a second mark to read, and the
-       thing it has to say is only "this one", which the word can say by
-       itself in the one colour the rest of the drawing has given up */
-    X.font = SP; X.fillStyle = c.k === atK ? "#d97757" : "#e9e5e2";
-    X.fillText(c.word, c.x, c.y);
-    /* THE SHARE SITS UNDER THE LINE IT IS ABOUT.
+  /* THE DROPS GO DOWN FIRST, AND THE SPINE GOES OVER THEM.
 
-       It was set to the right of its word, on the spine's own level, so
-       the rail ran straight through it: the thicker the line -- which is
-       to say the more confident the step -- the more of its own number it
-       covered. And it was in the wrong place anyway. The number is how
-       likely THIS word was, which is what the segment arriving at it is as
-       thick as, so it belongs on that segment: just under the rail, ending
-       short of the word, reading as a label on the line rather than as
-       something attached to the type. The first word has no segment coming
-       into it and gets no label. */
-    if(c.k > 0){
-      X.font = SH; X.fillStyle = "#ffffff52"; X.textAlign = "right";
-      X.fillText(share(c.top), c.x - 7, c.y + 9);
-      X.textAlign = "left";
-    }
+     The junction was drawn after the spine, so every trunk came down
+     ACROSS the rail it hangs from -- and the trunk is darker than the
+     spine, so each word had a dark bar cut through the line running into
+     it. The spine is the sentence and nothing in the drawing should cross
+     it. Drops first, spine over them, words and labels last. */
+  cols.forEach(c => {
     if(!c.alts.length) return;
     /* and the same here: one branch, one stroke, one width end to end, for
        the reason the writing's own rails are drawn that way. A drop
@@ -9185,16 +9290,98 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     const live = c.alts.some(a => a.go);
     X.strokeStyle = ink(alph(Math.min(1, mass + c.top)) * (live ? 1 : .62));
     X.lineCap = "butt"; X.lineJoin = "round";
+    /* AND IT TURNS A CORNER AGAIN.
+
+       Squaring the junction off lost the one thing that made it read as a
+       tree rather than a bar chart. The trunk stops short of each branch by
+       the corner's radius and the branch itself carries the turn, so the
+       curve is drawn at the branch's own width and the trunk's greater
+       width covers where they meet. Same opaque tone throughout, so there
+       is nothing at the join to line up. */
     let rem = mass, y0 = sy;
     c.alts.forEach(a => {
-      const ry = a.by;
+      const ry = a.by, aw = wid(a.p);
+      const r = Math.max(3, aw * .5 + 2.5);
+      const turn = Math.max(y0, ry - r);
       X.lineWidth = wid(rem);
-      X.beginPath(); X.moveTo(tx, y0); X.lineTo(tx, ry); X.stroke();
-      X.lineWidth = wid(a.p);
-      X.beginPath(); X.moveTo(tx, ry); X.lineTo(Math.max(tx + 8, a.bx - 6), ry);
+      X.beginPath(); X.moveTo(tx, y0); X.lineTo(tx, turn); X.stroke();
+      X.lineWidth = aw;
+      X.beginPath(); X.moveTo(tx, turn);
+      X.quadraticCurveTo(tx, ry, tx + r, ry);
+      X.lineTo(Math.max(tx + r + 2, a.bx - 6), ry);
       X.stroke();
       rem -= a.p; y0 = ry;
     });
+  });
+
+  X.lineCap = "butt"; X.lineJoin = "round";
+  for(let i = 1; i < cols.length; i++){
+    const a = cols[i - 1], c = cols[i];
+    X.strokeStyle = ink(alph(c.top));
+    X.lineWidth = spineW(c.top);
+    const ay = a.y - 4, cy = c.y - 4;
+    X.beginPath();
+    if(c.x > a.x){ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(c.x - 4, cy); }
+    else{ /* the column's own edges, not a padding constant that no longer
+             exists. TREE.pad went when the layout moved into the reply's
+             column, and an undefined in a lineTo is silently dropped: the
+             run to the right margin vanished, the moveTo that should have
+             restarted the path on the next line vanished with it, and what
+             was left was one stroke from the end of one line straight down
+             across the pane to the start of the next. */
+          const R = L.x0 + L.colW, Ls = L.x0;
+          X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(R + 6, ay);
+          X.moveTo(Ls - 6, cy); X.lineTo(c.x - 4, cy); }
+    X.stroke();
+  }
+  /* AND THE SENTENCE STARTS ON A LINE TOO.
+
+     Every word after the first has a rail running into it from the word
+     behind, and its junction hangs off that rail. The first word had no
+     rail, so its junction hung off nothing: a white dash to the left of it
+     and three more dashes beside its alternates, none of them joined to
+     anything. The trunk is the start of the sentence and it needs a stub
+     to start from, the same weight as the segment that would have run into
+     it. */
+  if(cols.length){
+    const c0 = cols[0];
+    X.strokeStyle = ink(alph(c0.top));
+    X.lineWidth = spineW(c0.top);
+    X.beginPath();
+    X.moveTo(Math.max(2, c0.x - 22), c0.y - 4);
+    X.lineTo(c0.x - 4, c0.y - 4);
+    X.stroke();
+  }
+  cols.forEach(c => {
+    /* the word itself, on the spine, the colour it is in the thread. The
+       one asked about carries a clay rule under it: one accent in the
+       drawing, spent on the one thing a reader cannot work out for
+       themselves, which is which word they clicked. */
+    /* the word in hand is clay, rather than being white with a clay rule
+       under it: a rule under a word is a second mark to read, and the
+       thing it has to say is only "this one", which the word can say by
+       itself in the one colour the rest of the drawing has given up */
+    X.font = SP; X.fillStyle = c.k === atK ? "#d97757" : "#e9e5e2";
+    X.fillText(c.word, c.x, c.y);
+    /* THE SHARE SITS UNDER THE LINE IT IS ABOUT.
+
+       It was set to the right of its word, on the spine's own level, so
+       the rail ran straight through it: the thicker the line -- which is
+       to say the more confident the step -- the more of its own number it
+       covered. And it was in the wrong place anyway. The number is how
+       likely THIS word was, which is what the segment arriving at it is as
+       thick as, so it belongs on that segment: just under the rail, ending
+       short of the word, reading as a label on the line rather than as
+       something attached to the type. The first word has no segment coming
+       into it and gets no label. */
+    if(c.k > 0){
+      /* under its word and flush with it. To the left is where the
+         junction is now, and the two were printing over each other. */
+      X.font = SH; X.fillStyle = "#ffffff52"; X.textAlign = "left";
+      X.fillText(share(c.top), c.x, c.y + PCT_DY);
+    }
+    if(!c.alts.length) return;
+    if(c.k === hotK && !L.__second) return;   /* it goes down last, on top */
     c.alts.forEach((a, i) => {
       const ry = a.by;
       /* HOVER LANDS IN THE TYPE, NOT IN A BOX BEHIND IT.
@@ -9221,20 +9408,137 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       X.globalAlpha = a.go ? 1 : .5;
       X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
       X.font = hot ? ALB : AL;
-      X.fillText(a.w.trim() || "\u00b7", a.bx - 2, ry + 3.5);
-      const aw = X.measureText(a.w.trim() || "\u00b7").width;
+      /* INSIDE ITS OWN COLUMN.
+
+         At the sentence's own spacing a word is a word and a space from
+         the next, and an alternate is usually wider than the word it
+         stands under, so four stacks of them printed over each other. Each
+         is cut to the room it has and the cut is shown. The spread-out
+         layout that used to prevent this is what made the two drawings
+         disagree about where every word was, which cost more. */
+      /* THE ONE UNDER THE POINTER IS READ IN FULL.
+
+         Matching the sentence's spacing is what makes the two drawings
+         agree, and it leaves a stack about forty pixels of room: every
+         label came out as two letters and a dot. Both things cannot be had
+         at once with the alternates laid out under their words.
+
+         So the drawing keeps the sentence's positions and spends the room
+         where the reader is actually looking. The column under the pointer
+         prints its labels at full length over its neighbours and is drawn
+         last so it sits on top; every other column is cut to its own room.
+         Nothing moves when the pointer does -- the lines, the stacks and
+         the words stay exactly where they are -- only how much of each
+         label is spelled out. */
+      const room = (c.k === hotK ? 260 : a.bw) - 4;
+      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .62);
+      X.fillText(lab, a.bx - 2, ry + 3.5);
+      const aw = X.measureText(lab).width;
       X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
-      X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      if(aw + 6 + 26 <= room) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
       X.globalAlpha = 1;
     });
   });
+
+  /* and the hot column again, over the top of its neighbours */
+  if(hotK >= 0){
+    L.__second = 1;
+    cols.forEach(c => {
+    /* the word itself, on the spine, the colour it is in the thread. The
+       one asked about carries a clay rule under it: one accent in the
+       drawing, spent on the one thing a reader cannot work out for
+       themselves, which is which word they clicked. */
+    /* the word in hand is clay, rather than being white with a clay rule
+       under it: a rule under a word is a second mark to read, and the
+       thing it has to say is only "this one", which the word can say by
+       itself in the one colour the rest of the drawing has given up */
+    X.font = SP; X.fillStyle = c.k === atK ? "#d97757" : "#e9e5e2";
+    X.fillText(c.word, c.x, c.y);
+    /* THE SHARE SITS UNDER THE LINE IT IS ABOUT.
+
+       It was set to the right of its word, on the spine's own level, so
+       the rail ran straight through it: the thicker the line -- which is
+       to say the more confident the step -- the more of its own number it
+       covered. And it was in the wrong place anyway. The number is how
+       likely THIS word was, which is what the segment arriving at it is as
+       thick as, so it belongs on that segment: just under the rail, ending
+       short of the word, reading as a label on the line rather than as
+       something attached to the type. The first word has no segment coming
+       into it and gets no label. */
+    if(c.k > 0){
+      /* under its word and flush with it. To the left is where the
+         junction is now, and the two were printing over each other. */
+      X.font = SH; X.fillStyle = "#ffffff52"; X.textAlign = "left";
+      X.fillText(share(c.top), c.x, c.y + PCT_DY);
+    }
+    if(!c.alts.length) return;
+    if(c.k === hotK && !L.__second) return;   /* it goes down last, on top */
+    c.alts.forEach((a, i) => {
+      const ry = a.by;
+      /* HOVER LANDS IN THE TYPE, NOT IN A BOX BEHIND IT.
+
+         A translucent panel under the word is a shape arriving to say
+         something about a word, and this drawing has no other panels in
+         it: the one under the pointer went from being a word to being a
+         word in a container. The word answers in its own right instead --
+         set bold, holding its colour, which is the one thing about it
+         worth not disturbing -- and its share turns white, so the pair
+         under the pointer is brighter and heavier than the pair above and
+         below it and nothing has been added to the picture. */
+      const hot = c.k === hotK && i === hotI && a.go;
+      /* AND THE COLOUR IS HERE AND NOWHERE ELSE. Every alternative in this
+         view has a measured position in the same attention head the cloud
+         was drawn in, including the ones the recorded answer never
+         reached: they were put there by projecting them through the frame
+         that head was already using. */
+      /* the weight changes and the colour does not. Lifting the lightness
+         on hover washed the word toward white, which is the one thing
+         about it worth leaving alone: its colour is where it sits in the
+         space, and that does not change because a pointer is near it. */
+      const ch = window.hueOf ? window.hueOf(a.w, a.go ? .70 : .52) : null;
+      X.globalAlpha = a.go ? 1 : .5;
+      X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
+      X.font = hot ? ALB : AL;
+      /* INSIDE ITS OWN COLUMN.
+
+         At the sentence's own spacing a word is a word and a space from
+         the next, and an alternate is usually wider than the word it
+         stands under, so four stacks of them printed over each other. Each
+         is cut to the room it has and the cut is shown. The spread-out
+         layout that used to prevent this is what made the two drawings
+         disagree about where every word was, which cost more. */
+      /* THE ONE UNDER THE POINTER IS READ IN FULL.
+
+         Matching the sentence's spacing is what makes the two drawings
+         agree, and it leaves a stack about forty pixels of room: every
+         label came out as two letters and a dot. Both things cannot be had
+         at once with the alternates laid out under their words.
+
+         So the drawing keeps the sentence's positions and spends the room
+         where the reader is actually looking. The column under the pointer
+         prints its labels at full length over its neighbours and is drawn
+         last so it sits on top; every other column is cut to its own room.
+         Nothing moves when the pointer does -- the lines, the stacks and
+         the words stay exactly where they are -- only how much of each
+         label is spelled out. */
+      const room = (c.k === hotK ? 260 : a.bw) - 4;
+      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .62);
+      X.fillText(lab, a.bx - 2, ry + 3.5);
+      const aw = X.measureText(lab).width;
+      X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
+      if(aw + 6 + 26 <= room) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      X.globalAlpha = 1;
+    });
+  });
+    L.__second = 0;
+  }
 }
 
 function hitTree(L, x, y){
   for(const c of L.cols)
     for(let i = 0; i < c.alts.length; i++){
       const a = c.alts[i];
-      if(x >= a.bx - 8 && x <= a.bx + a.bw && y >= a.by - 11 && y <= a.by + 5)
+      if(x >= a.bx - 8 && x <= a.bx + Math.max(34, a.bw) && y >= a.by - 11 && y <= a.by + 5)
         return { k:c.k, i, a };
     }
   return null;
@@ -9345,9 +9649,13 @@ async function forkInGlass(p, k, br){
      still decides where the panels part, because that is the line the word
      was standing on and that is worth keeping. Where the drawing sits is no
      longer the same question. */
-  const ox = TREE.pad, oy = TREE.head - 22;
+  /* the rewrite stands in the tree's own column, at the tree's own first
+     line, so the words it writes land on the words it replaced */
+  const cw = Math.min(Math.round(r0.width), window.replyColW());
+  const ox = Math.round((r0.width - cw) / 2);
+  const oy = Math.round(TREE.head - parseFloat(getComputedStyle(document.body).fontSize || 15));
   p.style.left = ox + "px";
-  p.style.width = Math.max(140, Math.round(r0.width - ox * 2)) + "px";
+  p.style.width = cw + "px";
   p.style.top = oy + "px";
   p.__top0 = oy;
   pane.appendChild(p);
@@ -9470,11 +9778,24 @@ async function openBranchView(p, k){
   el.style.height = "0px";
   void el.offsetHeight;
 
-  const W = Math.max(280, Math.round(el.getBoundingClientRect().width));
+  /* AND IN THE SAME COLUMN THE SENTENCE IS IN.
+
+     The tree was laid out across the whole pane from 20px in. The sentence
+     it is a picture of is laid out in a column of replyColW(), centred in
+     that pane -- which on a wide window is three hundred pixels further in
+     and half the width. So the same word was in two places depending on
+     which of the two you were looking at, every line broke somewhere else,
+     and the diagram appeared to jump every time one replaced the other.
+     That is the whole of "it's moving all over the place": not the pane
+     moving, the drawing inside it laid out on a different grid. */
+  const PW = Math.max(280, Math.round(el.getBoundingClientRect().width));
+  const CW = Math.min(PW, window.replyColW());
+  const CX = Math.round((PW - CW) / 2);
+  const W = PW;
   const X = cv.getContext("2d");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   X.setTransform(1, 0, 0, 1, 0, 0);
-  const L = treeCols(X, steps, forks, W);
+  const L = treeCols(X, steps, forks, CW, CX);
   const H = Math.max(140, Math.min(L.H + 26, Math.round(innerHeight * .74)));
   cv.width = Math.round(W * dpr); cv.height = Math.round(L.H * dpr);
   cv.style.width = W + "px"; cv.style.height = L.H + "px";

@@ -839,7 +839,8 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
   transition:top var(--close)}
 .reply{position:relative;  /* the other sentence hangs off it */
   --row:15px;             /* spacing once the field has settled */
-  --gap:5px;              /* and how far under the word it settles */
+  --gap:16px;             /* and how far under the word it settles: a lane
+                             for the word's own share, clear of its descenders */
   /* The band has to clear the field while it is OPEN, which hangs further
      down than the settled rows do. Tying it to the settled spacing meant the
      two could not be tuned apart: pulling the alternatives up under their
