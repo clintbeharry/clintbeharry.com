@@ -610,6 +610,23 @@ async function runInto(bt, G, qi, my){
   if(my !== token) return;
   /* the controls belong under the finished message, the way a chat puts copy
      and retry there, not above an answer that has not been written yet */
+  /* THE CONTROLS HAND OVER, THEY DO NOT CUT.
+
+     .spoken sets display:none on everything in the row but the actions, and
+     actions() inserts them in the same tick, so the stepper went out and the
+     back and replay glyphs came in on one frame, in roughly the same spot
+     and at roughly the same size. Reported three times as the pill
+     disappearing, reappearing and disappearing: there is one cut in the
+     measurement and the eye is reading it as several, which is what a hard
+     swap between two similar things looks like.
+
+     So the row is faded first, and the actions are let in after it, each
+     over its own few hundred milliseconds. Nothing arrives on the frame
+     something else leaves. */
+  bt.classList.add("handing");
+  await pause(300);
+  if(my !== token) return;
+  bt.classList.remove("handing");
   bt.classList.add("spoken");       /* the caption has nothing left to report */
   actions(bt);
   inspector(bt.querySelector(".reply"));
@@ -2511,7 +2528,16 @@ function rails(p){
     const wb = wd ? box(wd) : b;
     /* and seated just under the middle of the letters, where a rule between
        two words goes, rather than across the middle of them */
-    wb.rail = Math.round(wb.by - wb.h * .30);
+    /* THE RAIL SITS IN THE X-HEIGHT.
+
+       .30 of the word's box up from its bottom edge, and that box is the
+       line box: a third of it is the leading under the baseline, so the
+       rail was landing on the baseline or, once it got thick, under it.
+       The branch view draws its own rail four pixels above the baseline at
+       14px type, which is .29 of the font size, and a line box is 1.3 of
+       the font size: .49 of the box puts this one in exactly the same
+       place. The two views now agree, which they visibly did not. */
+    wb.rail = Math.round(wb.by - wb.h * .49);
     /* WHILE A FIELD IS OPEN, ALL OF ITS ROWS GET RAILS, not only the three
        that will stay. The open word used to be drawn by a separate thing
        -- an SVG of oblique leaders back to the cursor -- so for about a

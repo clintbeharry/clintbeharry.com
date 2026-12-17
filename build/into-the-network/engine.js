@@ -1817,6 +1817,43 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
      doors are there; a second reveal expanding inside the first just took
      the pools away again and handed them back. */
   SPOT=1; REVEAL=1;
+  /* ONE SCALE FOR THE WHOLE SENTENCE, SET BY THE POOLS THEMSELVES.
+
+     Each pool used to be scaled against its own furthest member, so every
+     pool's nearest word came out at full strength and its outermost at the
+     floor, whatever the pool's actual size. Brightness then said where a
+     word sits within its own ring and nothing else -- and a reader does not
+     read it that way. They look across the sentence and conclude that the
+     bright clusters are the words with more close relatives, which is a
+     claim the drawing was not making and could not support. Asked exactly
+     that about "what" and "fridge".
+
+     A single fixed reach was tried before and is in the note below: the
+     rings are different sizes, so more than half of every pool went past it
+     and disappeared. The median of the pools' own reaches is neither. It is
+     a real number taken from this sentence, it sits in the middle of the
+     distribution so no pool is pushed out of range, and it is the same for
+     all of them -- so a pool whose words really are closer in than most now
+     reads brighter than most, and the comparison the eye is already making
+     becomes a true one. The 1.3 is headroom: without it every pool looser
+     than the median saturates at the floor together. */
+  const REACH=(()=>{
+    const fs=[];
+    G.q.forEach((d,i)=>{
+      const sp0=seat(i);
+      const mine=kids.filter(r=>r.parent===i&&shown.has(r)&&r.p2);
+      let f=0;
+      mine.forEach(r=>{
+        const dz=r.p2.z*.15, dy=(r.p2.y-sp0.y)/Math.max(KIDUP,1), dx=r.p2.x-sp0.x;
+        const d2=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(d2>f) f=d2;
+      });
+      if(f>0) fs.push(f);
+    });
+    if(!fs.length) return 1;
+    fs.sort((m,n)=>m-n);
+    return Math.max(1, fs[fs.length>>1]*1.3);
+  })();
   G.q.forEach((d,i)=>{
     words[i].warm=1;
     /* the HORIZONTAL reach, because the ellipse below takes the upright
@@ -1865,7 +1902,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
       dist.set(r,d); if(d>far) far=d;
     });
     mine.forEach(r=>{
-      r.n.rad=cl(dist.get(r)/far);
+      r.n.rad=cl(dist.get(r)/REACH);
       /* and both brightness and size follow that one number, so each pool
          reads outward from its own word on both at once */
       r.n.op=.30+(1-r.n.rad)*.52; r.n.dr=.40; r.n.am=6.5;
@@ -3412,7 +3449,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
        the volume starts collapsing. The gather is shorter too: at 1600ms it
        was long enough to feel like a step of its own, and it is not one, it
        is the wind-up of the fold. */
-    await clock(1150,(_,el)=>{
+    await clock(1420,(_,el)=>{
       const t=io(cl(el/1000));
       /* AND THE CAMERA DOES NOT MOVE AT ALL.
 
@@ -3445,6 +3482,28 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
          The gather now changes nothing about where anything is. Its whole
          job is to take the labels down, and the fold begins from the exact
          frame the finale ended on. */
+      /* THE LABELS GO DOWN HERE, WHERE THE CODE THAT DRAWS THEM IS STILL
+         RUNNING.
+
+         Three times now the fade has been written into the fold, and three
+         times it did nothing, because the thing it was fading is drawn by
+         place() -- and place() is declared inside this step. When the
+         step's clock ends the closure stops being called, so at the fold
+         the plates were not fading to nothing, they were simply no longer
+         being drawn. Measured: ten plates at alpha .88 on one frame and
+         none on the next, with the alpha never having moved. The ramp was
+         real, it just had no reader.
+
+         Which is also what made the volume look like it brightened at that
+         instant. A plate is a dark rounded panel with a word on it; ten of
+         them leaving at once takes a good deal of dark out of the picture
+         in a single frame.
+
+         So it happens in the gather, which is the beat between the last
+         thing said and the fold, and is inside this step. They dissolve
+         over it and the zip begins on a clean volume. */
+      LABDN=true;
+      ALLLAB=1-io(cl(el/980));
       place(curA,curB);
       nodes.forEach((n,j)=>{
         const r=recs[j];
@@ -3598,8 +3657,8 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
        positions of nodes that are converging on the caret, so they draw
        themselves inward, and faded out across the first two thirds of the
        collapse rather than cut. */
-    LABDN=true;
-    ALLLAB=1-io(seg(t,0,1900));
+    /* already down, taken off in the gather where place() still runs */
+    ALLLAB=0;
     const warm=io(seg(t,1700,2660));
     const ck=io(seg(t,0,1760)), sc=lerp(1,ENDR/CAMSTART,ck);
     CAMR=lerp(cam0[0],ENDR,ck); CAMA=lerp(cam0[1],0,ck); CAMB=lerp(cam0[2],0,ck);
