@@ -68,7 +68,13 @@ canvas{display:block;width:100%;height:220px;cursor:none;touch-action:none}
 .close li{margin:0 0 9px}
 .close li b{color:var(--ink);font-weight:500}
 .foot{color:var(--faint);font-size:12.5px;margin:34px 0 0;max-width:68ch}
-@media (max-width:560px){ canvas{height:250px} .wrap{padding-block:34px 60px} }
+@media (max-width:560px){
+  canvas{height:300px;cursor:default}
+  .wrap{padding-block:34px 60px}
+  h1{font-size:22px}
+  .hint::before{content:"drag · "}
+  .tradeoff{gap:0}
+}
 </style>
 
 <div class="wrap">
@@ -214,7 +220,14 @@ drawn here, because this capture has one ply and the ones in the piece are
 recorded for five questions only.</p>
 </div>
 
-<script src="data.js"></script>
+<script>
+/* INLINE, BECAUSE A PAGE SENT ON ITS OWN IS OPENED ON ITS OWN.
+   This was a second file beside it, and a second file does not survive
+   being mailed to yourself and opened on a phone: window.XR came back
+   undefined, the first line threw, and every box on the page stayed
+   empty. 4KB is not worth a dependency. */
+window.XR={"prompt":"How does a fridge keep things cold?","vocab":49152,"kept":120,"covered":[0.99795,0.99922,0.9996,0.99994,0.99998,0.99971,0.99817,0.99955,0.99913,0.99987,0.99823,0.99977,0.99953,0.99849],"steps":[{"tok":"A","p":0.66342,"alts":[{"w":"F","p":0.17991},{"w":"The","p":0.02463},{"w":"I","p":0.01754},{"w":"Great","p":0.01369},{"w":"Sure","p":0.01016},{"w":"That","p":0.00919},{"w":"My","p":0.00613}]},{"tok":" fridge","p":0.62165,"alts":[{"w":" refrigerator","p":0.34256},{"w":" typical","p":0.00424},{"w":" standard","p":0.00373},{"w":" refrigeration","p":0.00289},{"w":" very","p":0.00154},{"w":" fantastic","p":0.00143},{"w":" kitchen","p":0.00143}]},{"tok":" keeps","p":0.7682,"alts":[{"w":" works","p":0.08254},{"w":" is","p":0.03504},{"w":",","p":0.03153},{"w":" uses","p":0.01538},{"w":" does","p":0.01416},{"w":" maintains","p":0.01037},{"w":"'s","p":0.00899}]},{"tok":" things","p":0.96166,"alts":[{"w":" food","p":0.02092},{"w":" items","p":0.00396},{"w":" our","p":0.00247},{"w":" its","p":0.00205},{"w":" your","p":0.00146},{"w":" foods","p":0.00135},{"w":" cold","p":0.00127}]},{"tok":" cold","p":0.92469,"alts":[{"w":" cool","p":0.07151},{"w":" chilled","p":0.00104},{"w":" at","p":0.00052},{"w":" from","p":0.00022},{"w":" in","p":0.00015},{"w":"cold","p":0.00015},{"w":",","p":0.00014}]},{"tok":" by","p":0.39136,"alts":[{"w":" through","p":0.38594},{"w":" using","p":0.06648},{"w":" in","p":0.02998},{"w":" thanks","p":0.0252},{"w":" because","p":0.02327},{"w":",","p":0.01905},{"w":" due","p":0.01552}]},{"tok":" using","p":0.64593,"alts":[{"w":" utilizing","p":0.14358},{"w":" employing","p":0.06869},{"w":" maintaining","p":0.02253},{"w":" keeping","p":0.01234},{"w":" regulating","p":0.00936},{"w":" a","p":0.00801},{"w":" circulating","p":0.00751}]},{"tok":" a","p":0.90236,"alts":[{"w":" several","p":0.02151},{"w":" the","p":0.01401},{"w":" various","p":0.01118},{"w":" refrigeration","p":0.00731},{"w":" an","p":0.00521},{"w":" one","p":0.00406},{"w":" technology","p":0.004}]},{"tok":" process","p":0.70686,"alts":[{"w":" combination","p":0.17496},{"w":" refrigeration","p":0.03375},{"w":" system","p":0.01089},{"w":" technology","p":0.01071},{"w":" method","p":0.00464},{"w":" complex","p":0.00402},{"w":" mechanism","p":0.00324}]},{"tok":" called","p":0.86403,"alts":[{"w":" that","p":0.0546},{"w":" of","p":0.03536},{"w":" known","p":0.02634},{"w":" involving","p":0.00576},{"w":" based","p":0.00371},{"w":" we","p":0.00279},{"w":" where","p":0.00105}]},{"tok":" phase","p":0.41802,"alts":[{"w":" a","p":0.12278},{"w":" the","p":0.10707},{"w":" \"","p":0.1064},{"w":" '","p":0.06477},{"w":" sublim","p":0.04535},{"w":" refrigeration","p":0.02365},{"w":" sub","p":0.01739}]},{"tok":"-","p":0.83703,"alts":[{"w":" change","p":0.07084},{"w":" transition","p":0.03115},{"w":" control","p":0.02942},{"w":" regulation","p":0.00763},{"w":" separation","p":0.00299},{"w":" switching","p":0.00219},{"w":" transitions","p":0.00197}]},{"tok":"change","p":0.90247,"alts":[{"w":"controlled","p":0.05108},{"w":"control","p":0.00812},{"w":"sw","p":0.00788},{"w":"based","p":0.00503},{"w":"transition","p":0.00375},{"w":"changing","p":0.00287},{"w":"contrast","p":0.00264}]},{"tok":" technology","p":0.49756,"alts":[{"w":".","p":0.0843},{"w":" or","p":0.08405},{"w":",","p":0.07603},{"w":" refrigeration","p":0.0563},{"w":" and","p":0.0438},{"w":" cooling","p":0.0255},{"w":" to","p":0.02311}]}]};
+</script>
 <script>
 (function(){
 const D = window.XR, S = D.steps;
@@ -353,6 +366,16 @@ function mk(cv){
     X.stroke(); X.globalAlpha = 1; X.lineWidth = 1;
   }
 
+  /* THE DISC STAYS ON THE PAGE.
+
+     Centred on the pointer it is half off the right edge of a phone, and
+     what gets cut is the column of numbers, which is the half worth
+     reading. The glass slides along to stay inside its box while its
+     contents stay anchored to the word, which is what a real loupe does
+     when you push it to the edge of a page. */
+  function cen(R){ return cl(mx, R*.74, Math.max(R*.74, W - R*.74)); }
+  function rad(base){ return Math.min(base, W*.30, H*.42); }
+
   function wordAt(r, x){
     let best = null, d = 1e9;
     r.forEach(c => { const m = Math.abs(x - (c.x + c.tw/2));
@@ -362,14 +385,14 @@ function mk(cv){
 
   function draw(){
     X.clearRect(0,0,W,H);
-    if(!inside){
-      sentence(-1, 1);
-      X.font = "500 10.5px " + MONO; X.fillStyle = "#ffffff30";
-      X.textAlign = "center";
-      X.fillText(D.prompt, W/2, baseY + (rows.length-1)*step + step*.92);
-      X.textAlign = "left";
-      return;
-    }
+    /* THE GLASS IS ALWAYS SOMEWHERE.
+
+       It used to appear only under a pointer, so on a phone -- where there
+       is no pointer at all -- every one of these boxes was an empty grey
+       rectangle with a sentence in it, and nothing on the page explained
+       itself. It now rests on a word near the middle until a finger or a
+       pointer takes it somewhere else, which is also what makes the idea
+       readable in a screenshot. */
     const ri = rowFor(rows, my, baseY, step);
     const r = rows[ri], ry = baseY + ri*step;
     const hot = wordAt(r, mx);
@@ -383,9 +406,10 @@ function mk(cv){
 
   /* ---------------------------------------------------------- idea 1 */
   function loupe(ri, r, ry, hot){
-    const R = Math.min(96, H*.42);
+    const R = rad(96);
+    const CX = cen(R);
     sentence(ri+1, .12);
-    X.save(); X.beginPath(); X.arc(mx, ry - FS*.32, R, 0, 7); X.clip();
+    X.save(); X.beginPath(); X.arc(CX, ry - FS*.32, R, 0, 7); X.clip();
     X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
     /* the word itself, a little larger, and its own row around it */
     X.textBaseline = "alphabetic"; X.textAlign = "left";
@@ -399,7 +423,7 @@ function mk(cv){
       X.font = "600 10px " + MONO; X.fillStyle = "#ffffff5c";
       X.fillText(pc(hot.st.p), hot.x, ry - FS*1.02);
       const cw = colW(hot.st.alts, 6);
-      const ax = anchor(hot.x + 9, mx, R, cw);
+      const ax = anchor(hot.x + 9, CX, R, cw);
       hot.st.alts.slice(0,6).forEach((a, i) => {
         const y = ry + 17 + i*15.5;
         X.font = "11.5px " + MONO; X.fillStyle = hue(a.w, .5);
@@ -414,19 +438,20 @@ function mk(cv){
       });
     }
     X.restore();
-    disc(mx, ry - FS*.32, R);
+    disc(CX, ry - FS*.32, R);
   }
 
   /* ---------------------------------------------------------- idea 2 */
   function field(ri, r, ry){
-    const R = Math.min(140, W*.2, H*.46);
+    const R = rad(140);
+    const CX = cen(R);
     sentence(ri+1, .1);
     const cy = ry - FS*.32;
-    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.save(); X.beginPath(); X.arc(CX, cy, R, 0, 7); X.clip();
     X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
     X.textBaseline = "alphabetic"; X.textAlign = "left";
     r.forEach(c => {
-      const d = Math.abs((c.x + c.tw/2) - mx) / R;
+      const d = Math.abs((c.x + c.tw/2) - CX) / R;
       if(d > 1.05) return;
       const on = d < .96;
       X.font = "500 " + FS + "px " + SANS;
@@ -458,22 +483,23 @@ function mk(cv){
       });
     });
     X.restore();
-    disc(mx, cy, R, 1.2);
+    disc(CX, cy, R, 1.2);
   }
 
   /* ---------------------------------------------------------- idea 3 */
   function core(ri, r, ry, hot){
-    const R = Math.min(92, H*.42);
+    const R = rad(92);
+    const CX = cen(R);
     sentence(ri+1, .12);
     const cy = ry + R*.42;
-    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.save(); X.beginPath(); X.arc(CX, cy, R, 0, 7); X.clip();
     X.fillStyle = "#111"; X.fillRect(0,0,W,H);
     if(hot){
       X.textAlign = "left"; X.textBaseline = "alphabetic";
       X.font = "600 " + FS + "px " + SANS; X.fillStyle = CLAY;
-      X.fillText(hot.w, mx - R*.62, cy - R*.46);
+      X.fillText(hot.w, CX - R*.62, cy - R*.46);
       const bars = [{w:hot.w, p:hot.st.p, win:true}].concat(hot.st.alts.slice(0,6));
-      const x0 = mx - R*.62, wMax = R*1.18;
+      const x0 = CX - R*.62, wMax = R*1.18;
       bars.forEach((a, i) => {
         const y = cy - R*.3 + i*13.5;
         const bw = Math.max(1.5, Math.pow(a.p, .45) * wMax);
@@ -489,15 +515,16 @@ function mk(cv){
       });
     }
     X.restore();
-    disc(mx, cy, R, 1.2);
+    disc(CX, cy, R, 1.2);
   }
 
   /* ---------------------------------------------------------- idea 4 */
   function radio(ri, r, ry, hot){
-    const R = Math.min(118, W*.17, H*.44);
+    const R = rad(118);
+    const CX = cen(R);
     sentence(ri+1, .1);
     const cy = ry - FS*.1;
-    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.save(); X.beginPath(); X.arc(CX, cy, R, 0, 7); X.clip();
     X.fillStyle = "#0d0d0d"; X.fillRect(0,0,W,H);
     /* the letters go to a ghost */
     X.textBaseline = "alphabetic"; X.textAlign = "left";
@@ -530,7 +557,7 @@ function mk(cv){
     if(hot){
       X.font = "600 10px " + MONO; X.textAlign = "left";
       const cw = colW(hot.st.alts, 5);
-      const ax = anchor(hot.x + 16, mx, R, cw);
+      const ax = anchor(hot.x + 16, CX, R, cw);
       hot.st.alts.slice(0,5).forEach((a, i) => {
         const y = sy + 16 + i*12;
         X.fillStyle = hue(a.w, .5); X.globalAlpha = .95;
@@ -541,25 +568,26 @@ function mk(cv){
       });
     }
     X.restore();
-    disc(mx, cy, R, 1.3);
+    disc(CX, cy, R, 1.3);
   }
 
   /* ---------------------------------------------------------- idea 5 */
   function aperture(ri, r, ry, hot){
     const t = cl((performance.now() - lastMove) / 640);
     const k = io(t);
-    const R = (26 + 70*k) * Math.min(1, H*.42/96);
+    const R = rad(26 + 70*k);
+    const CX = cen(R);
     const shown = Math.max(1, Math.round(1 + 5*k));
     sentence(ri+1, .12 + .5*(1-k));
     const cy = ry - FS*.2 + R*.22;
-    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.save(); X.beginPath(); X.arc(CX, cy, R, 0, 7); X.clip();
     X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
     X.textBaseline = "alphabetic"; X.textAlign = "left";
     if(hot){
       X.font = "600 " + FS + "px " + SANS; X.fillStyle = CLAY;
       X.fillText(hot.w, hot.x, ry);
       const cw = colW(hot.st.alts, shown);
-      const ax = anchor(hot.x + 8, mx, R, cw);
+      const ax = anchor(hot.x + 8, CX, R, cw);
       hot.st.alts.slice(0, shown).forEach((a, i) => {
         const y = ry + 16 + i*14.5;
         X.globalAlpha = cl((k*6 - i)*1.4);
@@ -572,28 +600,45 @@ function mk(cv){
     }
     X.restore();
     /* the rim thins as it opens */
-    disc(mx, cy, R, 2.6 - 1.4*k);
+    disc(CX, cy, R, 2.6 - 1.4*k);
   }
 
   /* ---------------------------------------------------------------- */
+  function park(){
+    /* a word about two thirds along the first row: far enough in to have
+       alternates worth seeing, not so far that the column has nowhere to go */
+    const r = rows[0];
+    const c = r[Math.min(r.length - 1, Math.round(r.length * (W < 560 ? .42 : .58)))];
+    mx = c.x + c.tw/2; my = baseY - FS*.3;
+    lastMove = performance.now() - 2000;   /* the aperture rests open */
+  }
   function move(e){
     const r = cv.getBoundingClientRect();
     const nx = e.clientX - r.left, ny = e.clientY - r.top;
     if(Math.abs(nx-mx) + Math.abs(ny-my) > 1.5) lastMove = performance.now();
-    mx = nx; my = ny; inside = true;
+    mx = nx; my = ny;
+    if(e.cancelable && e.pointerType !== "mouse") e.preventDefault();
   }
-  cv.addEventListener("pointermove", move);
-  cv.addEventListener("pointerdown", e => { move(e); cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener("pointerleave", () => { inside = false; });
-  addEventListener("resize", () => { size(); });
-  size();
+  cv.addEventListener("pointermove", move, {passive:false});
+  cv.addEventListener("pointerdown", e => {
+    move(e);
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  }, {passive:false});
+  /* and it stays where it was left rather than snapping back to the middle:
+     on a phone the finger is lifted after every look */
+  addEventListener("resize", () => { size(); park(); });
+  size(); park();
   (function loop(){ draw(); requestAnimationFrame(loop); })();
 }
 
-addEventListener("load", () => {
-  document.querySelectorAll("canvas[data-mode]").forEach(mk);
-});
-if(document.readyState === "complete")
-  document.querySelectorAll("canvas[data-mode]").forEach(mk);
+function boot(){
+  document.querySelectorAll("canvas[data-mode]").forEach(cv => {
+    if(cv.__on) return; cv.__on = 1; mk(cv);
+  });
+}
+if(document.readyState === "loading")
+  document.addEventListener("DOMContentLoaded", boot);
+else boot();
+addEventListener("load", boot);
 })();
 </script>

@@ -2722,29 +2722,57 @@ function rails(p){
        Reversed, the thicker piece goes down after the thinner one and
        covers where they meet. The seam is inside the heavier line, which
        is the only place a seam can hide. */
-    const tx = c.wb.x + 1.5;
-    c.alts.slice().reverse().forEach(a => {
-      const k = c.alts.indexOf(a);
-      const ry = a.b.y + a.b.h / 2;
-      /* THE DROP STARTS CLEAR OF THE CURSOR.
+    /* IT BRANCHES BEFORE THE WORD, NOT UNDER IT.
 
-         It began at the word's own bottom edge, which on the word being
-         written is where the cursor is standing: a clay bar with a white
-         rail growing out of its underside. The cursor is the one thing on
-         this line that is not part of the tree, and the tree should not be
-         touching it. Four pixels is enough to read as separate and little
-         enough that the drop still clearly hangs from the word. */
-      const from = k === 0 ? c.wb.by + 4 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
-      const w = wid(a.p);
-      const r = Math.max(3, w * .5 + 2);
-      X.strokeStyle = ink(alph(a.p));
-      X.lineWidth = w;
-      X.beginPath();
-      X.moveTo(tx, from);
-      X.lineTo(tx, ry - r);
-      X.quadraticCurveTo(tx, ry, tx + r, ry);
-      X.lineTo(Math.max(tx + r + 2, a.b.x - 2), ry);
+       The drop hung from the chosen word's own left edge and ran down from
+       its underside, so the alternates read as belonging to it: a heading
+       with a list indented beneath. That is backwards. The chosen word did
+       not produce those options, it was picked from among them. They are
+       siblings, and a sibling does not hang off a sibling.
+
+       So the junction moves back into the gap before the word, onto the
+       spine itself. What arrives at that point is the mass about to be
+       divided. One share continues along the rail into the word the
+       sentence took; the rest turns down the trunk, and each alternate
+       leaves it at its own width until there is nothing left. The word on
+       the line is now visibly one arm of the same fork as the words under
+       it, which is what it is.
+
+       AND THE WIDTHS ADD UP AGAIN. The old drawing gave every branch one
+       width end to end, because a trunk carrying a sum is always wider than
+       the turn leaving it and the pair never lined up at the corner. That
+       was true while each branch had its own tone: two tones meeting at a
+       corner show every pixel of the mismatch. One tone for the whole
+       junction, painted opaque, has no corner to show -- a wider stroke and
+       a narrower one in the same colour are one shape. So the trunk can
+       carry the sum honestly and step down at each branch, and what goes in
+       at the top is exactly what leaves it sideways.
+
+       Colour is not lost by this. It was never saying anything here that
+       the alternates' own words were not already saying in their own
+       colour, which is where that word sits in the space the cloud was
+       drawn in. */
+    const prev = cols[cols.indexOf(c) - 1];
+    const sameLine = prev && prev.wb.x < c.wb.x
+                     && Math.abs(prev.wb.rail - c.wb.rail) < 2;
+    const gapL = sameLine ? prev.wb.x + prev.wb.w + 2 : c.wb.x - 11;
+    const jx = Math.round(Math.max(gapL + 1.5, c.wb.x - 8));
+    const mass = c.alts.reduce((t, a) => t + a.p, 0);
+    const tone = ink(alph(Math.min(1, mass + c.top)));
+    X.strokeStyle = tone;
+    X.lineCap = "butt"; X.lineJoin = "round";
+    let rem = mass, y0 = c.wb.rail;
+    c.alts.forEach(a => {
+      const ry = a.b.y + a.b.h / 2;
+      /* the trunk, at whatever is still below it */
+      X.lineWidth = wid(rem);
+      X.beginPath(); X.moveTo(jx, y0); X.lineTo(jx, ry); X.stroke();
+      /* and this one leaving it, at its own */
+      X.lineWidth = wid(a.p);
+      X.beginPath(); X.moveTo(jx, ry);
+      X.lineTo(Math.max(jx + 7, a.b.x - 2), ry);
       X.stroke();
+      rem -= a.p; y0 = ry;
     });
   });
 }
@@ -3443,21 +3471,39 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
        the reason the writing's own rails are drawn that way. A drop
        carrying the sum of what is left is always wider than the turn
        leaving it, so that corner can never line up. */
-    /* heavier last here too, so the seam hides inside the thicker line */
-    const tx = c.x + 2.5;
-    c.alts.slice().reverse().forEach(a => {
-      const i = c.alts.indexOf(a);
+    /* THE SAME FORK AS THE WRITING DRAWS.
+
+       Junction back in the gap before the word, on the spine, with the
+       mass divided there: the word the sentence took goes on along the
+       rail, the rest turns down and each alternate leaves the trunk at its
+       own width. One tone for the whole junction so a wide stroke and a
+       narrow one in the same opaque colour are a single shape and the
+       corner has nothing to mismatch. The two views have to agree, because
+       this one is what the writing animation opens into. */
+    const pi = cols.indexOf(c);
+    const prev = pi > 0 ? cols[pi - 1] : null;
+    const sameLine = prev && prev.x < c.x && prev.y === c.y;
+    const gapL = sameLine ? prev.x + prev.wSpine + 3 : c.x - 13;
+    const tx = Math.round(Math.max(gapL + 1.5, c.x - 9));
+    const sy = c.y - 4;                 /* the spine's own seat */
+    const mass = c.alts.reduce((t, a) => t + a.p, 0);
+    /* a branch that leads to a recorded continuation is the live one, so
+       the junction keeps the brighter tone when any of its arms is live */
+    const live = c.alts.some(a => a.go);
+    X.strokeStyle = ink(alph(Math.min(1, mass + c.top)) * (live ? 1 : .62));
+    X.lineCap = "butt"; X.lineJoin = "round";
+    let rem = mass, y0 = sy;
+    c.alts.forEach(a => {
       const ry = a.by;
-      const w = wid(a.p);
-      const r = Math.max(3.5, w * .5 + 2);
-      X.strokeStyle = ink(alph(a.p) * (a.go ? 1 : .55));
-      X.lineWidth = w;
-      X.beginPath();
-      X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
-      X.lineTo(tx, ry - r);
-      X.quadraticCurveTo(tx, ry, tx + r, ry);
-      X.lineTo(tx + r + 4, ry);
+      X.lineWidth = wid(rem);
+      X.beginPath(); X.moveTo(tx, y0); X.lineTo(tx, ry); X.stroke();
+      X.lineWidth = wid(a.p);
+      X.beginPath(); X.moveTo(tx, ry); X.lineTo(Math.max(tx + 8, a.bx - 6), ry);
       X.stroke();
+      rem -= a.p; y0 = ry;
+    });
+    c.alts.forEach((a, i) => {
+      const ry = a.by;
       /* HOVER LANDS IN THE TYPE, NOT IN A BOX BEHIND IT.
 
          A translucent panel under the word is a shape arriving to say
@@ -3576,7 +3622,14 @@ async function forkInGlass(p, k, br){
   const toks0 = [...p.querySelectorAll(".tok")];
   const from0 = toks0[k];
   if(!from0){ closeBranchView(() => takeFork(p, k, br)); return; }
-  p.classList.remove("editing", "inspect", "ready", "done");
+  /* and the seal comes off. .sealed is what takes the field out from
+     under the closing doors, and it was only ever added, never removed,
+     so a paragraph that had been through one close carried it forever:
+     every rewrite after the first wrote its words with its fans set to
+     display:none and its rails at zero. The branches were being built
+     and drawn the whole time -- measured, 86 rows and 12,906 painted
+     pixels -- under a rule that said do not show any of this. */
+  p.classList.remove("editing", "inspect", "ready", "done", "sealed");
   markFork(p, null);
   revert(p, null);
   cutAfter(p, from0);
@@ -3881,7 +3934,7 @@ async function takeFork(p, k, br){
   p.__forks = [{ at:k, w:br.w, reply:br.reply }];
   const caret = el("span", "caret");
   p.appendChild(caret);
-  p.classList.remove("done");
+  p.classList.remove("done", "sealed");
   /* THE STEPPER COMES BACK WHILE A BRANCH IS BEING WRITTEN.
 
      .spoken is what puts the turn to bed: it hides the stepper and the
@@ -4048,7 +4101,7 @@ async function unFork(p, k){
   p.__forks = [];
   const caret = el("span", "caret");
   p.appendChild(caret);
-  p.classList.remove("done");
+  p.classList.remove("done", "sealed");
   await writeWords(p, caret, rest, my, .45);
   if(my !== token) return;
   caret.remove();
