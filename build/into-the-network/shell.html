@@ -65,6 +65,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    been. Two things steering. This page does its own steering. */
 #thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px;
   overflow-anchor:none}
+
 #thread::-webkit-scrollbar{width:10px}
 #thread::-webkit-scrollbar-thumb{background:#ffffff1f;border-radius:5px}
 .inner{max-width:var(--col);margin:0 auto}
@@ -1272,7 +1273,18 @@ footer{flex:0 0 auto;padding:6px 20px 20px;background:var(--page)}
 #send svg{width:15px;height:15px;display:block}
 button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
 @media (max-width:700px){
-  #thread{padding:20px 14px 6px} footer{padding:6px 14px 16px}
+  /* A WIDER GUTTER, WHICH THE CURSOR FOLLOWS FOR FREE.
+
+     The fold aims the cursor at the left edge of the reply column and the
+     first word of the answer is written at the same edge, both off the one
+     measurement. At fourteen pixels the whole network zipped up to a point
+     almost touching the side of the glass and the writing set off from
+     there, with no air on that side at all. Twenty-eight moves the cursor,
+     the first word and every line after it together, because they were
+     already reading the same number: nothing had to be re-aligned, only
+     the number changed. The footer keeps its own narrower gutter, since
+     the question box is a box and reads as one at any inset. */
+  #thread{padding:20px 28px 6px} footer{padding:6px 16px 16px}
   /* a row is a target for a finger here, not just something to read */
   .reply.done.inspect .tok.at .fan i{line-height:22px}
   .reply.done.inspect .tok.at .fan{gap:5px;padding:9px 12px}
@@ -1356,10 +1368,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   margin:0;display:flex;align-items:center;gap:7px;cursor:pointer;
   color:var(--dimmer);border-radius:8px;
   transition:color .22s ease,background .22s ease}
+/* grey at rest and clay on approach: the glyph is the thing being offered,
+   so it is the thing that answers the pointer. The name beside it only
+   gets brighter, because the name is not a control. */
 .info svg{width:15px;height:15px;display:block;flex:0 0 auto;
-  color:var(--clay);opacity:.55;transition:opacity .22s ease}
+  color:var(--dimmer);transition:color .22s ease}
 .info:hover,.info:focus-visible,.brand.on .info{color:var(--dim)}
-.info:hover svg,.info:focus-visible svg,.brand.on .info svg{opacity:1}
+.info:hover svg,.info:focus-visible svg,.brand.on .info svg{color:var(--clay)}
 .info:focus{outline:none}
 .info:focus-visible{background:var(--clay-wash)}
 .wm{font-family:var(--mono);font-size:10px;font-weight:600;

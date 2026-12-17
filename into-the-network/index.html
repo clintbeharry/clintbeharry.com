@@ -65,6 +65,7 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    been. Two things steering. This page does its own steering. */
 #thread{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:32px 20px 8px;
   overflow-anchor:none}
+
 #thread::-webkit-scrollbar{width:10px}
 #thread::-webkit-scrollbar-thumb{background:#ffffff1f;border-radius:5px}
 .inner{max-width:var(--col);margin:0 auto}
@@ -1272,7 +1273,18 @@ footer{flex:0 0 auto;padding:6px 20px 20px;background:var(--page)}
 #send svg{width:15px;height:15px;display:block}
 button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
 @media (max-width:700px){
-  #thread{padding:20px 14px 6px} footer{padding:6px 14px 16px}
+  /* A WIDER GUTTER, WHICH THE CURSOR FOLLOWS FOR FREE.
+
+     The fold aims the cursor at the left edge of the reply column and the
+     first word of the answer is written at the same edge, both off the one
+     measurement. At fourteen pixels the whole network zipped up to a point
+     almost touching the side of the glass and the writing set off from
+     there, with no air on that side at all. Twenty-eight moves the cursor,
+     the first word and every line after it together, because they were
+     already reading the same number: nothing had to be re-aligned, only
+     the number changed. The footer keeps its own narrower gutter, since
+     the question box is a box and reads as one at any inset. */
+  #thread{padding:20px 28px 6px} footer{padding:6px 16px 16px}
   /* a row is a target for a finger here, not just something to read */
   .reply.done.inspect .tok.at .fan i{line-height:22px}
   .reply.done.inspect .tok.at .fan{gap:5px;padding:9px 12px}
@@ -1356,10 +1368,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--clay);outline-o
   margin:0;display:flex;align-items:center;gap:7px;cursor:pointer;
   color:var(--dimmer);border-radius:8px;
   transition:color .22s ease,background .22s ease}
+/* grey at rest and clay on approach: the glyph is the thing being offered,
+   so it is the thing that answers the pointer. The name beside it only
+   gets brighter, because the name is not a control. */
 .info svg{width:15px;height:15px;display:block;flex:0 0 auto;
-  color:var(--clay);opacity:.55;transition:opacity .22s ease}
+  color:var(--dimmer);transition:color .22s ease}
 .info:hover,.info:focus-visible,.brand.on .info{color:var(--dim)}
-.info:hover svg,.info:focus-visible svg,.brand.on .info svg{opacity:1}
+.info:hover svg,.info:focus-visible svg,.brand.on .info svg{color:var(--clay)}
 .info:focus{outline:none}
 .info:focus-visible{background:var(--clay-wash)}
 .wm{font-family:var(--mono);font-size:10px;font-weight:600;
@@ -4874,14 +4889,20 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
          meaning rather than grammar. So most lines have no caption, and the
          reason is worth a clause rather than a silence. */
       const N=P.adds.length;
+      /* THE ABLATION CLAUSE IS OFF THE CAPTION.
+
+         "Take X out of the question and Y goes with it" is the one
+         measurement here a reader cannot see for themselves, and that is
+         exactly why it does not belong in a line that has about three
+         seconds to be read next to a volume that is moving. It doubled the
+         length of every beat's caption, pushed it to four lines on a
+         phone, and asked somebody watching a rotation to hold two words
+         and a counterfactual in their head at once. The labels in the
+         volume already say which word suggests which, which is the same
+         measurement, placed on the thing it is about. */
       const LINE=(N
-        ? (P.pull
-            ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
-              +" the sentence put in reach. Take “"+QW[P.pull.i]
-              +"” out of the question and “"+P.pull.via+"” goes with it"
-            : "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
-              +" the sentence put in reach, none of them traceable to one "
-              +"other word")
+        ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
+          +" the sentence put in reach"
         : "“"+P.w+"”, and the neighbourhood it arrived with");
       /* ONE MOVEMENT PER BEAT, WITH THE WORD IN THE MIDDLE OF IT.
 
@@ -7041,10 +7062,25 @@ function buildTok(step){
     row.dataset.p = c.p;            /* the trunk and the spur are drawn from it */
     const ch = window.hueOf ? window.hueOf(c.w, .62) : null;
     if(ch) row.style.color = ch;
-    const a = place[i].a * Math.PI / 180, R = place[i].R;
-    row.style.setProperty("--cx", "0%");       /* reach out to the right */
-    row.style.setProperty("--x", (Math.cos(a) * R).toFixed(1) + "px");
-    row.style.setProperty("--y", (-Math.sin(a) * R).toFixed(1) + "px");
+    /* THE FIELD OPENS IN THE SHAPE IT IS GOING TO SETTLE INTO.
+
+       It used to fan out: six rows thrown along a spray of angles at a
+       spray of radii, each on its own oblique leader back to the cursor.
+       That was the right picture for the drawing this step used to be, and
+       it is now the only part of it still speaking the old language -- the
+       tree it collapses into a second later is a vertical trunk, square
+       corners, every option left-aligned off the same edge, with the
+       weight of a line carrying the odds instead of its length and angle.
+       So the field opened as a starburst and resolved into a list, and the
+       resolve was a reshuffle rather than a settling.
+
+       Open and settled are now the same arrangement: the same stack, the
+       same left edge, the same spacing. What changes between them is how
+       many rows are standing and how bright they are. The one taken rises
+       onto the line and the others simply stay, which is the move the
+       picture was always describing and now the only one it makes. */
+    row.style.setProperty("--cx", "0%");
+    row.style.setProperty("--y", (REST_GAP + i * REST_ROW) + "px");
     if(i === wi) row.classList.add("win");
     if(far && i === wi) row.classList.add("far");
     fan.appendChild(row);
@@ -7250,7 +7286,19 @@ async function writeReply(bot, G, my, at, qi){
      couple of orange numbers rising out of it, which reads as a fault
      whatever it is. Writing is over, so they go. */
   p.querySelectorAll(".lift").forEach(l => l.remove());
-  settle(p);
+  /* THE TREE STAYS UP FOR THE BEAT, and comes down with the doors.
+
+     .done starts the trace and its rails fading, and it was being set here
+     -- before the full second this sequence deliberately holds on the
+     finished answer with its alternatives still hanging under every word.
+     So the beat that is supposed to say "that is the answer, and here is
+     everything it nearly was" was spent watching the everything-it-nearly
+     was disappear, and by the time the panels moved there had been an
+     empty pane on screen for most of a second. Filmed at 390x844, two of
+     the first four frames of the close are a blank rectangle.
+
+     It is set at the top of the close instead, so the hold holds the whole
+     picture and the tree, the panels and the page all go together. */
   /* AND THE CAPTION GOES QUIET BEFORE THE DOORS MOVE, not after them.
 
      The mark and the caption are both alive: three dots pulsing on a loop
@@ -7285,6 +7333,7 @@ async function writeReply(bot, G, my, at, qi){
      did not read as deliberate; it read as a pause before the next thing
      rather than as the end of this one. */
   await new Promise(r => setTimeout(r, 1000));
+  settle(p);
   /* AND THEN THE ANSWER IS BROUGHT ON SCREEN, BEFORE THE DOORS MOVE.
 
      The glass grows downward to hold a long answer and the thread follows
@@ -7360,14 +7409,42 @@ async function writeReply(bot, G, my, at, qi){
      page by itself, a few pixels a frame. It is the last thing that
      happens and nothing is arguing with it. */
   floorPad(4000, p);
-  await glideTo(p, 760);
-  /* long enough to cover the stage giving its height back, which happens
-     in one frame about a second and a half after the panels meet and is the
-     last thing in the sequence that can shove the answer */
-  holdStill(p, 2150);
+  /* THE TEXT COMES BACK FIRST, AND THE VIEW FOLLOWS IT THE WHOLE WAY.
+
+     THE FAULT, SEEN RATHER THAN REASONED ABOUT. Filmed at 390x844: the
+     answer sat 182px above the top of the window for every frame of the
+     close, and what a reader saw was a blank page with a question box at
+     the bottom of it. Not the tree contracting, not the panels meeting --
+     a blank page.
+
+     TWO THINGS WERE FIGHTING. While an answer is being written and runs
+     past the glass's room, growGlass slides the paragraph UP inside the
+     pane so the newest line stays off the bottom lip and the older lines
+     pass behind the top one. On a phone that accumulates: by the last word
+     the paragraph was seated 336px above the pane's own top edge. fitGlass
+     exists to undo exactly that -- it puts the text back on its first line
+     as the pane closes in around it -- and it was being called INTO a
+     chase whose whole job was to hold the answer's position on the glass
+     constant. So every pixel fitGlass moved the text down, the chase spent
+     scroll to move the page up by the same pixel, and the two cancelled
+     perfectly. Nothing was broken in either of them. They were each doing
+     their job, at each other.
+
+     AND SCROLLING COULD NEVER HAVE SAVED IT. The glide before them tried,
+     and could not: the thread was already at scrollTop 0. The answer was
+     not scrolled out of view, it was POSITIONED out of view, inside a pane
+     that was itself fully on screen. No amount of scroll reaches that.
+
+     So the order is reversed and the chase is given a target instead of a
+     memory. fitGlass goes first and starts the text back down on the same
+     easing the panels travel on. The chase then aims at where the answer
+     should END -- its first line a margin below the top of the thread --
+     and eases toward it every frame, re-reading the layout as the pane
+     collapses, the paragraph relaxes and the thread loses height
+     underneath it. Everything is moving and everything is converging on
+     the same place, which is the one arrangement that cannot cancel. */
   fitGlass(p);
-  /* and the doors are let go almost at once, so the panels are already
-     travelling while the paragraph is still contracting under them */
+  chaseTo(p, 2600);
   await new Promise(r => setTimeout(r, 60));
 }
 
@@ -7403,10 +7480,32 @@ function glideTo(p, ms){
       const tr = th.getBoundingClientRect(), pr = p.getBoundingClientRect();
       const want = tr.top + 20;
       let d = pr.top - want;
-      /* a short answer that already fits only comes up far enough to clear
-         the bottom, never far enough to push its own last line off */
       const over = pr.bottom - (tr.bottom - 14);
-      if(d < 0 && over <= 0) d = 0;
+      /* AN ANSWER ABOVE THE TOP OF THE THREAD IS NOT "ALREADY FINE".
+
+         This read: if the answer is higher than the target and is not
+         hanging off the bottom, leave it. The second half of that is a
+         good rule -- a short answer that already fits should not be
+         dragged up to the margin for the sake of it -- and the first half
+         was never checked against the one case that matters. On a phone
+         the glass is most of the screen, the thread follows the writing
+         down, and by the last word the top of the answer is a couple of
+         hundred pixels ABOVE the top of the thread. d is then very
+         negative, the answer is nowhere near the bottom, and the rule
+         fired: do nothing.
+
+         So the glide returned on its first frame having moved nothing, the
+         chase then pinned the answer exactly where the glide had left it,
+         and the entire close -- the tree contracting, the panels meeting,
+         the pane giving its height back -- happened off the top of the
+         screen. Measured at 390x844: the answer sat at -182 for every
+         frame of it, and what a reader saw was a blank page.
+
+         Leaving it alone is now conditional on it actually being visible.
+         If any part of the answer is cut off at the top, the glide brings
+         it down to the margin, which is what it was for. */
+      const cutOff = pr.top < tr.top + 2;
+      if(d < 0 && over <= 0 && !cutOff) d = 0;
       else if(d > 0) d = Math.min(d, Math.max(0, over > 0 ? d : 0) || d);
       const el = performance.now() - t0;
       if(Math.abs(d) < 1.2 || el > ms + 900) return done();
@@ -7565,35 +7664,63 @@ function floorPad(ms, keep){
 
 /* whether the chase has the answer. The drain below waits on it. */
 let HOLDING = false;
-function holdStill(p, ms){
-  HOLDING = true;
+/* THE CHASE: a servo with a target, not with a memory.
+
+   It used to hold the answer wherever it found it, which is right when the
+   only thing that can move it is something you do not want to have moved
+   it -- the thread losing height, the pane giving its room back -- and
+   catastrophic when the answer starts somewhere it must not stay. On a
+   phone it starts 182px above the top of the window, and a servo told to
+   hold that holds exactly that.
+
+   It aims instead: the answer's first line a margin below the top of the
+   thread, re-read every frame, so it absorbs the pane collapsing and the
+   paragraph relaxing the same way it always did and ALSO converges on
+   somewhere a person can read. Where there is not enough scroll to reach
+   the target it gets as close as the range allows and stops pushing, which
+   is the short-answer case: the thread does not overflow, the answer is
+   already wholly visible, and nothing needs to move at all. */
+function chaseTo(p, ms){
   const th = $("thread");
   if(!th || !p) return;
-  const want = p.getBoundingClientRect().top;
+  HOLDING = true;
   const t0 = performance.now();
-  /* AND THE GROUND IS HELD AS WELL AS THE ANSWER.
-
-     Spending scroll is only a lever while there is scroll to spend. The
-     close takes 159px out of the thread's scrollHeight as the glass gives
-     its room back, and at the moment that crosses the point where the
-     content no longer overflows, the browser clamps scrollTop to 0 and the
-     servo has nothing left to push against: measured, the answer moved 12px
-     in one frame there, which was the whole of what remained of this bug.
-
-     Keeping that range is floorPad's job, installed before any of this
-     starts. Between the two of them the answer holds its pixel. */
   const tick = () => {
-    if(!p.isConnected || !th.isConnected) return;
-    const d = p.getBoundingClientRect().top - want;
+    if(!p.isConnected || !th.isConnected){ HOLDING = false; return; }
+    const tr = th.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    /* THE LEAST SCROLL THAT MAKES THE ANSWER WHOLLY VISIBLE.
+
+       Aiming its first line at the top margin is the right target when the
+       answer is taller than the thread, and too much when it is not: a
+       four-line answer on a phone was dragged to the ceiling, taking the
+       question that prompted it off the top of the screen for no reason.
+       An answer nobody can see is the fault being fixed; an answer with
+       its own question above it is better than an answer alone.
+
+       So: if any of it is below the bottom, bring up just enough to clear
+       it. If any of it is above the top, bring down just enough to show
+       it. If neither, it is already readable and nothing moves. The
+       top-margin aim survives as the fallback for an answer too tall to
+       fit either way, which is the only case that has to choose. */
+    const below = pr.bottom - (tr.bottom - 16);
+    const above = (tr.top + 20) - pr.top;
+    let d = 0;
+    if(pr.height > tr.height - 36) d = -above;        /* taller than the room */
+    else if(above > 0) d = -above;                    /* cut off at the top */
+    else if(below > 0) d = Math.min(below, -above);   /* hanging off the bottom */
     if(Math.abs(d) > .5){
       const can = th.scrollHeight - th.clientHeight;
-      th.scrollTop = Math.max(0, Math.min(can, th.scrollTop + d));
+      /* eased rather than taken in one frame: the pane is closing on the
+         same half second and the two have to read as one movement */
+      const step = Math.max(-34, Math.min(34, d * .2));
+      th.scrollTop = Math.max(0, Math.min(can, th.scrollTop + step));
     }
     if(performance.now() - t0 < ms) requestAnimationFrame(tick);
     else HOLDING = false;
   };
   requestAnimationFrame(tick);
 }
+
 
 /* The answer, put where it can be read.
 
@@ -7886,9 +8013,18 @@ function rails(p){
     /* and seated just under the middle of the letters, where a rule between
        two words goes, rather than across the middle of them */
     wb.rail = Math.round(wb.by - wb.h * .30);
-    const alts = [...t.querySelectorAll(".fan i.keep")]
+    /* WHILE A FIELD IS OPEN, ALL OF ITS ROWS GET RAILS, not only the three
+       that will stay. The open word used to be drawn by a separate thing
+       -- an SVG of oblique leaders back to the cursor -- so for about a
+       third of a second the newest word in the sentence was joined to its
+       options in one language and every word behind it in another. Same
+       trunk, same corners, same weights: one drawing, and when the extra
+       rows fade the drawing simply has fewer branches. */
+    const open = t.querySelector(".fan.in, .fan.out") ? "i" : "i.keep";
+    const alts = [...t.querySelectorAll(".fan " + open)]
       .map(e => ({ b: box(e), p: +(e.dataset.p || 0),
                    w: (e.firstChild && e.firstChild.nodeValue || "").trim() }))
+      .filter(a => a.b.h > 1)
       .sort((m, n) => m.b.y - n.b.y);
     return { b, wb, alts, top: +(t.dataset.top || 0),
              grow: t.dataset.grow === undefined ? 1 : +t.dataset.grow };
@@ -7912,7 +8048,25 @@ function rails(p){
      varies is weight and how much of it there is, both read off the same
      number. Colour is left to the alternates, where it means something:
      where that word sits in the space the cloud was drawn in. */
-  const INK = "255,255,255";
+  /* OPAQUE LINES THAT LOOK TRANSLUCENT.
+
+     These were white at a fraction of alpha, which is the obvious way to
+     make a faint line and the wrong way to make a faint DRAWING: two
+     translucent strokes crossing composite, so every place a corner met
+     its trunk, or one branch passed another, came out brighter than
+     either. The tree was a field of bright knots at exactly the junctions
+     meant to be the quietest part of it.
+
+     The grey is mixed by hand against the ground and painted at full
+     alpha. The same tone appears, and crossing it with itself changes
+     nothing, because an opaque stroke over an identical opaque stroke is
+     that stroke. It also means the joins no longer have to be pixel
+     perfect to look right, which is the only reason they ever did. The
+     ground is the page's own colour, which is what is behind the
+     paragraph in the glass and in the thread alike. */
+  const G = 25;                      /* --page, #191919 */
+  const ink = a => { const v = Math.round(G + (255 - G) * a);
+    return "rgb(" + v + "," + v + "," + v + ")"; };
   /* ONE ALPHA FOR ALL OF IT, from the probability a line is carrying. The
      trunk, the corner and the spine all ask the same function, so where
      two of them meet they agree, and a line that carries more is brighter
@@ -7925,7 +8079,7 @@ function rails(p){
     const a = cols[i - 1], c = cols[i];
     const g = c.grow;
     if(g <= 0) continue;
-    X.strokeStyle = "rgba(" + INK + "," + alph(c.top).toFixed(3) + ")";
+    X.strokeStyle = ink(alph(c.top));
     X.lineWidth = wid(c.top);
     const ay = a.wb.rail, cy = c.wb.rail;
     X.beginPath();
@@ -7969,11 +8123,11 @@ function rails(p){
       const ry = a.b.y + a.b.h / 2;
       const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
       const tw = wid(run), sw = wid(a.p);
-      X.strokeStyle = "rgba(" + INK + "," + alph(run).toFixed(3) + ")";
+      X.strokeStyle = ink(alph(run));
       X.lineWidth = tw;
       X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry); X.stroke();
       const r = Math.max(3, tw * .5 + 2);
-      X.strokeStyle = "rgba(" + INK + "," + alph(a.p).toFixed(3) + ")";
+      X.strokeStyle = ink(alph(a.p));
       X.lineWidth = sw;
       X.beginPath();
       X.moveTo(tx, ry - r);
@@ -8002,6 +8156,14 @@ async function writeWords(p, caret, steps, my, rate){
     tok.appendChild(caret);
     growGlass(p);
     scroll();
+    /* and the stack is lined up with the word now that there is a layout to
+       measure: the same offset the settled trace uses, worked out the same
+       way, so nothing moves sideways when the field resolves */
+    {
+      const tb = tok.getBoundingClientRect(), wb = word.getBoundingClientRect();
+      const dx = Math.round(wb.left - (tb.left + tb.width / 2)) + 11;
+      [...fan.children].forEach(r => r.style.setProperty("--x", dx + "px"));
+    }
     /* and the spine sets off for it. The run is the whole time between the
        field opening and the word taking its place on the line, so the rail
        is still travelling while the candidates are up and lands with the
@@ -8009,7 +8171,7 @@ async function writeWords(p, caret, steps, my, rate){
        answer is being decided, rather than catching up afterwards. */
     growSpine(p, tok, 315 * rate);
 
-    const w = wires(tok, fan, field, wi);
+    const w = null;        /* the rails draw the open field now, see rails() */
     fan.classList.add("in");
     if(w) w.classList.add("in");
     await pause(80 * rate);
@@ -8095,6 +8257,9 @@ async function writeWords(p, caret, steps, my, rate){
     const tb0 = tok.getBoundingClientRect(), wb0 = word.getBoundingClientRect();
     const dx = Math.round(wb0.left - (tb0.left + tb0.width / 2)) + 11;
     let r = 0;
+    /* the rows that go are the ones past the keep, and they go by fading
+       where they stand rather than by sliding anywhere: they are already
+       in the right column */
     rows.forEach((c, i) => {
       if(i === wi) return;
       if(r >= KEEP_N) return;
@@ -8575,13 +8740,15 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
      space the cloud was drawn in. The spine was clay here and the spine
      words were clay too, which made the answer look like a different kind
      of thing from the answer in the thread -- it is the same answer. */
-  const INK = "255,255,255";
+  const G = 25;
+  const ink = a => { const v = Math.round(G + (255 - G) * a);
+    return "rgb(" + v + "," + v + "," + v + ")"; };
   const alph = pr => Math.min(.52, .17 + pr * .9);
   const wid = pr => Math.max(.8, Math.min(6, pr * 12));
   X.lineCap = "butt"; X.lineJoin = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
-    X.strokeStyle = "rgba(" + INK + "," + alph(c.top).toFixed(3) + ")";
+    X.strokeStyle = ink(alph(c.top));
     X.lineWidth = wid(c.top);
     const ay = a.y - 4, cy = c.y - 4;
     X.beginPath();
@@ -8609,13 +8776,13 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     c.alts.forEach((a, i) => {
       const ry = a.by;
       const tw = wid(run), sw = wid(a.p);
-      X.strokeStyle = "rgba(" + INK + "," + alph(run).toFixed(3) + ")";
+      X.strokeStyle = ink(alph(run));
       X.lineWidth = tw;
       X.beginPath();
       X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
       X.lineTo(tx, ry); X.stroke();
       const r = Math.max(3.5, tw * .5 + 2);
-      X.strokeStyle = "rgba(" + INK + "," + (alph(a.p) * (a.go ? 1 : .55)).toFixed(3) + ")";
+      X.strokeStyle = ink((alph(a.p) * (a.go ? 1 : .55)));
       X.lineWidth = sw;
       X.beginPath();
       X.moveTo(tx, ry - r);

@@ -3263,14 +3263,20 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
          meaning rather than grammar. So most lines have no caption, and the
          reason is worth a clause rather than a silence. */
       const N=P.adds.length;
+      /* THE ABLATION CLAUSE IS OFF THE CAPTION.
+
+         "Take X out of the question and Y goes with it" is the one
+         measurement here a reader cannot see for themselves, and that is
+         exactly why it does not belong in a line that has about three
+         seconds to be read next to a volume that is moving. It doubled the
+         length of every beat's caption, pushed it to four lines on a
+         phone, and asked somebody watching a rotation to hold two words
+         and a counterfactual in their head at once. The labels in the
+         volume already say which word suggests which, which is the same
+         measurement, placed on the thing it is about. */
       const LINE=(N
-        ? (P.pull
-            ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
-              +" the sentence put in reach. Take “"+QW[P.pull.i]
-              +"” out of the question and “"+P.pull.via+"” goes with it"
-            : "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
-              +" the sentence put in reach, none of them traceable to one "
-              +"other word")
+        ? "“"+P.w+"” pulls in "+N+" word"+(N>1?"s":"")
+          +" the sentence put in reach"
         : "“"+P.w+"”, and the neighbourhood it arrived with");
       /* ONE MOVEMENT PER BEAT, WITH THE WORD IN THE MIDDLE OF IT.
 
