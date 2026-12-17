@@ -609,8 +609,22 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    one orange line and the sentence resting on it, drawn straight onto the
    thread's own black, and the opening is that line dividing and travelling
    apart. */
-.door.up{top:0;height:calc(max(10px, var(--split,7%)) + 1px)}
-.door.dn{bottom:0;height:calc(100% - max(10px, var(--split,7%)) + 1px)}
+/* EACH PANE'S SEAM IS ITS OWN.
+
+   --split is set on the root, because the engine's glass is a singleton and
+   there was only ever one pane to describe. The branch view is a second
+   pane with its own doors and its own seam, so opening one wrote its seam
+   into the variable the main glass's doors read, and left it there: from
+   then on the real glass closed on a line 25px from its top instead of on
+   the sentence, and the clay rule that marks the seam was drawn in two
+   places at once. That is the extra door edge, and the doors closing low.
+
+   The doors take a local --seam first and fall back to the global, so a
+   pane that sets one is talking about itself and a pane that does not is
+   unaffected by any other pane on the page. */
+.door.up{top:0;height:calc(max(10px, var(--seam, var(--split,7%))) + 1px)}
+.door.dn{bottom:0;
+  height:calc(100% - max(10px, var(--seam, var(--split,7%))) + 1px)}
 
 /* THE EDGE IS ONE STROKE, and it is lit by the same wave that crosses the
    caption and the three dots.
@@ -1001,9 +1015,16 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    else: three events where there is one. The glide is .76s and the panels
    take .52s after it, so 1.2s is the length of the thing they are part of,
    and they now take exactly that long. */
+/* 1.2s to .72s. The close is a glide of .76s and then the panels, so at
+   1.2 the coloured alternatives were still fading while the doors shut and
+   for a moment after they met: the pane closed on something still moving,
+   and what was left behind the glass was a ghost of the tree rather than
+   the plain sentence. Spent during the glide instead, so by the time the
+   panels start to travel the paragraph is white text on black and the
+   doors close on a finished thing. */
 .reply.done .fan{opacity:0;visibility:hidden;
-  transition:opacity 1.2s ease,visibility 0s linear 1.2s}
-.reply canvas.rails{transition:opacity 1.2s ease}
+  transition:opacity .72s ease,visibility 0s linear .72s}
+.reply canvas.rails{transition:opacity .72s ease}
 .reply.done canvas.rails{opacity:0}
 .reply.done.inspect .fan{opacity:var(--mag,0);visibility:visible;
   transition:opacity .26s ease}

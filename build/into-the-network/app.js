@@ -2453,8 +2453,12 @@ function growSpine(p, tok, ms){
 
 function settle(p){
   if(!p) return;
+  /* the class starts both fades, the trace's and the canvas's, on the same
+     .72s. The canvas is only wiped once it is already invisible: clearing
+     it here would take the rails off in a frame while the words they
+     belong to were still on their way out. */
   p.classList.add("done");
-  rails(p);
+  setTimeout(() => rails(p), 800);
 }
 
 function rails(p){
@@ -2585,13 +2589,28 @@ function rails(p){
      another. */
   const alph = pr => Math.min(.5, .16 + pr * .9);
   const wid = pr => Math.max(.7, Math.min(4.6, pr * 10));
+  /* THE SPINE HAS ITS OWN SCALE, AND IT IS CURVED.
+
+     It was using the branch scale, which is linear and clamps at .46 --
+     and a word the sentence actually took is almost never under half, so
+     nearly every segment came out at the same maximum. The one number the
+     spine exists to show was being thrown away at exactly the range it
+     lives in.
+
+     The spread that matters is between a word the model was sure of and
+     one it only just preferred, which is the difference between .99 and
+     .55, so the curve is squared: the gap between those two is more than
+     four pixels now where linearly it would be one and a half. Low values
+     collapse toward nothing, which costs nothing here, because a sentence
+     is not made of words the model did not pick. */
+  const spineW = pr => .7 + 5.8 * cl(pr) * cl(pr);
   X.lineCap = "butt"; X.lineJoin = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
     const g = c.grow;
     if(g <= 0) continue;
     X.strokeStyle = ink(alph(c.top));
-    X.lineWidth = wid(c.top);
+    X.lineWidth = spineW(c.top);
     const ay = a.wb.rail, cy = c.wb.rail;
     X.beginPath();
     if(c.wb.x > a.wb.x){
@@ -2825,7 +2844,21 @@ async function writeWords(p, caret, steps, my, rate){
       c.dataset.rest = r;
       r++;
     });
-    win.style.setProperty("--x", "0px");
+    /* THE WORD TAKEN LANDS ON THE WORD.
+
+       It travelled from its place in the stack to --x:0, and the stack had
+       been given --cx:0% so that every row's LEFT edge lines up under the
+       trunk. Left-aligned at the anchor means left-aligned at the middle
+       of the token, so the row flew up to the token's centre, which for
+       most words is left of where the word starts: it crossed the spine on
+       the way and then jumped right as the real word took over from it.
+
+       Its target is the word's own left edge, which is the stack's edge
+       less the room the trunk was given. Nothing crosses anything and
+       there is nothing left to jump: the row arrives exactly where the
+       word it is becoming already is. */
+    win.style.setProperty("--cx", "0%");
+    win.style.setProperty("--x", (dx - 11) + "px");
     win.style.setProperty("--y", "0px");
     rails(p);
   }
@@ -3310,11 +3343,15 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     return "rgb(" + v + "," + v + "," + v + ")"; };
   const alph = pr => Math.min(.52, .17 + pr * .9);
   const wid = pr => Math.max(.8, Math.min(6, pr * 12));
+  /* squared, for the reason the writing's spine is: a word the sentence
+     took is almost never under half, and a linear scale that clamps there
+     flattens every segment to the same maximum */
+  const spineW = pr => .8 + 6.4 * Math.min(1, Math.max(0, pr)) ** 2;
   X.lineCap = "butt"; X.lineJoin = "round";
   for(let i = 1; i < cols.length; i++){
     const a = cols[i - 1], c = cols[i];
     X.strokeStyle = ink(alph(c.top));
-    X.lineWidth = wid(c.top);
+    X.lineWidth = spineW(c.top);
     const ay = a.y - 4, cy = c.y - 4;
     X.beginPath();
     if(c.x > a.x){ X.moveTo(a.x + a.wSpine + 4, ay); X.lineTo(c.x - 4, cy); }
@@ -3637,8 +3674,9 @@ async function openBranchView(p, k){
      that line, so the sentence is uncovered where it already was and the
      rest of the answer grows away from it in both directions. */
   const at = L.cols[k] || L.cols[0];
+  /* set on the pane, never on the root: the root's one belongs to the
+     engine's glass, which is still standing behind all of this */
   const split = Math.round(Math.max(14, Math.min(H - 14, (at ? at.y : H / 2) - 5)));
-  document.documentElement.style.setProperty("--split", split + "px");
   el.style.setProperty("--seam", split + "px");
 
   /* the rule first, then the panels. One beat between them, so what opens

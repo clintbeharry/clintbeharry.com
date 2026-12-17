@@ -3516,8 +3516,18 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
 
   /* ---------- 4 · compressed into the cursor ---------- */
   
-  if(window.glint) window.glint();   /* the network folded into a cursor */
-  stage(4,"Prediction");
+  /* NO LIGHT HERE, AND THE STAGE DOES NOT TURN OVER YET.
+
+     The light: there is already one a beat earlier, when the labels all
+     arrive, and two sweeps that close together read as one thing
+     stuttering rather than as two things happening.
+
+     The stage: the fold is the last act of Attention, not the first act
+     of Prediction. The volume is still the volume right up until it is a
+     cursor, and calling it Prediction while a reader is watching the
+     attention cloud collapse names the wrong thing on screen. It turns
+     over below, where the cursor starts putting words down, which is
+     where prediction actually begins. */
   hud("32 layers done, and the last position alone is read for what "
      +"comes next");
   /* whatever is on screen, which is the company step's words when there was
@@ -3690,6 +3700,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
      change in the middle of the one continuous thing the piece does -- the
      answer arriving -- and the heading changed under a reader watching a
      word appear. The caption carries the sampling; the stage stays put. */
+  stage(4,"Prediction");
   hud("one word drawn from 49,152 candidates, then the whole thing "
      +"run again");
   const v=CARET.clone().project(cam);
