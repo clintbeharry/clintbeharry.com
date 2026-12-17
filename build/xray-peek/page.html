@@ -1,0 +1,599 @@
+<!-- X-ray peek: five ways a lens over a finished sentence could show what
+     was underneath it.
+
+     A scratch page, not part of the piece. The sentence and every number in
+     it are real: the greedy decode of the local SmolLM2-360M for the fridge
+     question, with each position's top seven alternates and their
+     probabilities, out of a 120-candidate capture that covers over 99% of
+     the mass at every position. Nothing here is drawn to look like data.
+
+     What is NOT here: continuations. A lens can honestly show what else
+     could have stood in a position. It cannot show the sentence that would
+     have followed, because that needs another forward pass, and the piece
+     has those recorded for five questions only. Every idea below is
+     therefore a peek, and the full view behind the doors is where the
+     recorded branches live. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>X-ray peek</title>
+<style>
+:root{
+  --page:#191919; --ink:#ffffffed; --dim:#ffffff91; --dimmer:#ffffff66;
+  --faint:#ffffff38; --clay:#d97757; --clay-line:#d9775747; --clay-wash:#d9775721;
+  --hair:#ffffff14; --cool:#6c9ad6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 15px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:920px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:52px 90px}
+h1{font:500 25px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
+.sub{color:var(--dim);margin:0 0 26px;max-width:66ch}
+.lede{border-left:2px solid var(--clay-line);padding:2px 0 2px 16px;margin:0 0 34px;
+  color:var(--dim);max-width:68ch}
+.lede b{color:var(--ink);font-weight:500}
+.lede p{margin:0 0 11px}.lede p:last-child{margin:0}
+.wm{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--clay);opacity:.62;margin:0 0 18px}
+h2{font:500 17px/1.35 var(--sans);margin:0 0 4px;letter-spacing:-.006em}
+h2 em{font-style:normal;font-family:var(--mono);font-size:11px;font-weight:600;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--clay);
+  display:block;margin-bottom:5px;opacity:.78}
+.idea{margin:0 0 54px;padding:0 0 4px}
+.idea > p{color:var(--dim);margin:0 0 14px;max-width:68ch}
+.idea > p b{color:var(--ink);font-weight:500}
+.stageWrap{border:1px solid var(--hair);border-radius:8px;overflow:hidden;
+  background:#141414;position:relative}
+canvas{display:block;width:100%;height:220px;cursor:none;touch-action:none}
+.hint{position:absolute;right:10px;bottom:8px;font-family:var(--mono);
+  font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--faint);pointer-events:none}
+.tradeoff{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:0 26px;margin:14px 0 0}
+.tradeoff div{border-top:1px solid var(--hair);padding:9px 0 0}
+.tradeoff h3{font-family:var(--mono);font-size:9.5px;font-weight:600;
+  letter-spacing:.13em;text-transform:uppercase;color:var(--dimmer);
+  margin:0 0 5px}
+.tradeoff p{margin:0;font-size:13.5px;line-height:1.56;color:var(--dim)}
+.close{border-top:1px solid var(--hair);margin:46px 0 0;padding:26px 0 0}
+.close p{color:var(--dim);max-width:68ch;margin:0 0 12px}
+.close p b{color:var(--ink);font-weight:500}
+.close ol{color:var(--dim);max-width:68ch;padding-left:19px;margin:0}
+.close li{margin:0 0 9px}
+.close li b{color:var(--ink);font-weight:500}
+.foot{color:var(--faint);font-size:12.5px;margin:34px 0 0;max-width:68ch}
+@media (max-width:560px){ canvas{height:250px} .wrap{padding-block:34px 60px} }
+</style>
+
+<div class="wrap">
+<p class="wm">AI X-ray</p>
+<h1>A lens over the answer</h1>
+<p class="sub">Five ways the hover could stop being a menu and start being a
+peek: a circular glass with the door's own clay rim, showing what else stood
+in a position before one word won it.</p>
+
+<div class="lede">
+<p>The sentence below is real, and so is every number on it. It is the greedy
+decode of the local model for <b>“How does a fridge keep things cold?”</b>,
+with each position's seven strongest alternates and their probabilities, out
+of a capture that covers over 99% of the mass at every step.</p>
+<p>What a lens can honestly show is <b>what else could have stood here</b>. It
+cannot show the sentence that would have followed, because that takes another
+forward pass. So every idea here is a peek, and the full view behind the doors
+stays where the recorded branches are.</p>
+</div>
+
+<div class="idea">
+<h2><em>Idea 1</em>The loupe</h2>
+<p>The literal reading. A disc follows the pointer, the word under it is set
+a little larger, and its alternates hang beneath it inside the glass. The
+disc decides <b>which row it is reading</b> from the pointer: the row whose
+baseline is nearest above it. Words on the row below are pushed down to a
+whisper inside the glass so the alternates have somewhere to be.</p>
+<div class="stageWrap"><canvas data-mode="loupe"></canvas>
+<span class="hint">move across the sentence</span></div>
+<div class="tradeoff">
+<div><h3>What it gets right</h3><p>It is the one that needs no explaining. A
+magnifier over text is a gesture everybody already has, and the rim ties it to
+the doors without a word of copy.</p></div>
+<div><h3>What it costs</h3><p>Magnifying text inside a circle means the word
+you are reading is a different size from the sentence it is in, which is a
+small lie about the thing being examined. And a disc wide enough for six
+alternates is wide enough to cover the line below.</p></div>
+</div>
+</div>
+
+<div class="idea">
+<h2><em>Idea 2</em>The wide field</h2>
+<p>A larger disc, no magnification, and <b>every word it covers</b> opens at
+once. You stop reading one word's alternates and start reading a phrase's
+worth of branching, which is where the interesting thing actually is: three
+words in a row at 97% and then one at 31%.</p>
+<div class="stageWrap"><canvas data-mode="field"></canvas>
+<span class="hint">several words at once</span></div>
+<div class="tradeoff">
+<div><h3>What it gets right</h3><p>It shows the thing the single-word menu
+cannot: that certainty is not spread evenly across a sentence. The run of
+near-certain words is the finding, and you can only see a run.</p></div>
+<div><h3>What it costs</h3><p>Six words of alternates inside one circle is a
+lot of type in a small space, so each word gets two or three alternates rather
+than seven. It trades depth for breadth.</p></div>
+</div>
+</div>
+
+<div class="idea">
+<h2><em>Idea 3</em>The core sample</h2>
+<p>No letters inside the glass except the one word you are on. The alternates
+become <b>bars drilled down from the word</b>, length for probability, the
+chosen one at the top in clay. You read the shape of the distribution before
+you read any of its words, and the words arrive only for the bar nearest the
+cursor.</p>
+<div class="stageWrap"><canvas data-mode="core"></canvas>
+<span class="hint">shape first, words second</span></div>
+<div class="tradeoff">
+<div><h3>What it gets right</h3><p>A distribution is a shape and this draws it
+as one. A flat stack and a cliff look completely different at a glance, which
+seven numbers in a list never do.</p></div>
+<div><h3>What it costs</h3><p>It is an instrument, not a menu. Choosing a word
+to branch on means reading the labels anyway, so the peek and the action pull
+in different directions.</p></div>
+</div>
+</div>
+
+<div class="idea">
+<h2><em>Idea 4</em>The radiograph</h2>
+<p>The X-ray taken at its word. Inside the disc the letters drop to a ghost
+and what comes up is <b>the structure underneath</b>: the spine running
+through the sentence at the thickness of each word's probability, and the
+branch drops hanging off it. Percentages only on the drop nearest the cursor.</p>
+<div class="stageWrap"><canvas data-mode="radio"></canvas>
+<span class="hint">the drawing under the text</span></div>
+<div class="tradeoff">
+<div><h3>What it gets right</h3><p>It is the only one of the five that earns
+the name. It also previews the full view exactly: what you glimpse through the
+glass is literally what opens when the doors part.</p></div>
+<div><h3>What it costs</h3><p>Ghosting the words means losing your place in the
+sentence while you look, and the structure alone does not tell you which
+alternate is which without leaning in.</p></div>
+</div>
+</div>
+
+<div class="idea">
+<h2><em>Idea 5</em>The aperture</h2>
+<p>The glass opens with dwell. It starts the size of one word showing the
+single strongest alternate, and <b>widens while you hold still</b> until six
+are showing, the rim thinning as it goes. Moving closes it back down. A click
+at any size is the same click: the doors part and the full view takes over.</p>
+<div class="stageWrap"><canvas data-mode="aperture"></canvas>
+<span class="hint">hold still to open it</span></div>
+<div class="tradeoff">
+<div><h3>What it gets right</h3><p>It makes the peek and the full view one
+continuous gesture instead of two modes. Passing over the sentence costs
+nothing; stopping is what asks a question.</p></div>
+<div><h3>What it costs</h3><p>Time-based reveals punish the reader who already
+knows what they want, and a control that changes size while you are aiming at
+something inside it is a hard thing to click.</p></div>
+</div>
+</div>
+
+<div class="close">
+<h2>What would have to be settled</h2>
+<p>All five share the rim and the click, so the choice is really about what
+the glass is <b>for</b>. Three questions decide it:</p>
+<ol>
+<li><b>Is the peek a preview or an instrument?</b> Ideas 1, 2 and 5 are
+previews of the full view. Ideas 3 and 4 are instruments that say something
+the full view does not, which means two different drawings to maintain and
+two things for a reader to learn.</li>
+<li><b>What happens to the line below.</b> Alternates hang downwards and text
+has a line under it. Pushing the next line to a whisper inside the disc works
+and is what the demos do, but it means the glass edits the sentence while you
+are reading it. The alternative is hanging them upwards on the last line and
+downwards everywhere else, which is a rule with an exception in it.</li>
+<li><b>Touch.</b> There is no hover on a phone, and the piece is meant to be
+watched on one. A lens that only exists under a pointer needs a second
+answer for touch: either tap-to-place-the-glass with a second tap to open, or
+the tray stays on narrow screens and the glass is a desktop affordance.</li>
+</ol>
+<p>My own read: <b>idea 4 with idea 2's width</b>. The radiograph is the only
+one that justifies the name and previews the real thing, and a disc wide
+enough for two or three words is what shows a run of certainty. Idea 5's dwell
+could sit on top of either without being a sixth idea.</p>
+</div>
+
+<p class="foot">Sentence and probabilities: greedy decode of SmolLM2-360M-Instruct,
+run locally, 120 candidates per position (over 99% of the mass at every step).
+Alternates shown are positions 1&ndash;7 by probability. No continuations are
+drawn here, because this capture has one ply and the ones in the piece are
+recorded for five questions only.</p>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+const D = window.XR, S = D.steps;
+const MONO = getComputedStyle(document.documentElement)
+               .getPropertyValue("--mono").trim() || "monospace";
+const SANS = getComputedStyle(document.documentElement)
+               .getPropertyValue("--sans").trim() || "sans-serif";
+const CLAY = "#d97757";
+const pc = p => p >= .995 ? "100%"
+         : p >= .1 ? (p*100).toFixed(0) + "%"
+         : p >= .01 ? (p*100).toFixed(1) + "%"
+         : (p*100).toFixed(2) + "%";
+const cl = (v,a,b) => Math.max(a===undefined?0:a, Math.min(b===undefined?1:b, v));
+/* the width of the widest alternate in a list, so a column of them and the
+   column of numbers beside it are both set from the same measurement */
+let MEASURE = null;
+function colW(alts, n){
+  if(!MEASURE) MEASURE = document.createElement("canvas").getContext("2d");
+  MEASURE.font = "11.5px " + MONO;
+  let w = 26;
+  alts.slice(0, n).forEach(a => {
+    w = Math.max(w, MEASURE.measureText(a.w.trim() || "·").width); });
+  return Math.min(w, 86);
+}
+/* WHERE A COLUMN OF ALTERNATES CAN START AND STILL FINISH.
+
+   They were anchored at the word's own x, which is right when the word is
+   on the left of the glass and wrong when it is on the right: the numbers
+   beside them ran off the edge of the disc and got clipped to "5" and "3".
+   The column is pulled back far enough that the word, the gap and the
+   number all land inside, and never pulled left of the disc's own inside
+   edge. The alternates stop being under their word when it is near the rim,
+   which is the cost of a round window over straight text. */
+function anchor(x, mx, R, cw){
+  const right = mx + R*.70 - (cw + 9 + 36);
+  const left  = mx - R*.70;
+  return Math.max(left, Math.min(x, right));
+}
+/* and a word cut to fit the room it has, with the cut shown */
+function fit(w, px){
+  if(!MEASURE) MEASURE = document.createElement("canvas").getContext("2d");
+  MEASURE.font = "10.5px " + MONO;
+  if(px < 14) return "";
+  if(MEASURE.measureText(w).width <= px) return w;
+  let s = w;
+  while(s.length > 1 && MEASURE.measureText(s + "·").width > px) s = s.slice(0, -1);
+  return s + "·";
+}
+const io = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+/* the hue a word sits at, so an alternate carries where it came from the
+   same way the piece colours them. A stable hash, not a measurement: the
+   real page reads these off the embedding capture. Said so on the page. */
+function hue(w, s){
+  let h = 0;
+  for(let i=0;i<w.length;i++) h = (h*31 + w.charCodeAt(i)) >>> 0;
+  return "hsl(" + (h % 360) + " " + Math.round((s||.55)*100) + "% 66%)";
+}
+
+/* ---- layout: the sentence broken into rows, measured once per width ---- */
+function layout(X, W, fs){
+  X.font = "500 " + fs + "px " + SANS;
+  const pad = 26, rows = [];
+  let x = pad, row = [], y = 0;
+  S.forEach((st, k) => {
+    const w = st.tok.replace(/^\s+/, "");
+    const lead = /^\s/.test(st.tok) || k === 0 ? 0 : 0;
+    const tw = X.measureText(w).width;
+    const adv = tw + X.measureText(" ").width;
+    if(x + tw > W - pad && row.length){ rows.push(row); row = []; x = pad; }
+    row.push({ k, w, x, tw, st });
+    x += adv;
+  });
+  if(row.length) rows.push(row);
+  rows.forEach((r, i) => r.forEach(c => { c.row = i; }));
+  return rows;
+}
+
+/* which row the glass is reading. The alternates hang downwards, so the
+   row being read is the one whose baseline is at or just above the
+   pointer -- never the one below it, whose words the glass is covering. */
+function rowFor(rows, my, baseY, step){
+  let best = 0;
+  rows.forEach((r, i) => { if(baseY + i*step - fsOf() <= my + 4) best = i; });
+  return Math.min(best, rows.length-1);
+}
+let FS = 17;
+function fsOf(){ return FS; }
+
+function mk(cv){
+  const mode = cv.dataset.mode;
+  const X = cv.getContext("2d");
+  let W = 0, H = 0, rows = null, step = 0, baseY = 0;
+  let mx = -1e4, my = -1e4, inside = false, dwell = 0, lastMove = 0;
+
+  function size(){
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio||1);
+    cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
+    X.setTransform(dpr,0,0,dpr,0,0);
+    W = r.width; H = r.height;
+    FS = W < 520 ? 15 : 17;
+    rows = layout(X, W, FS);
+    step = FS * 1.95;
+    baseY = Math.round((H - (rows.length-1)*step)/2);
+  }
+
+  /* the plain sentence, with the rows the glass is covering dimmed */
+  function sentence(dimRow, dimAmt){
+    X.textBaseline = "alphabetic"; X.textAlign = "left";
+    X.font = "500 " + FS + "px " + SANS;
+    rows.forEach((r, i) => {
+      const y = baseY + i*step;
+      r.forEach(c => {
+        X.globalAlpha = (i === dimRow ? dimAmt : 1) * .93;
+        X.fillStyle = "#e9e5e2";
+        X.fillText(c.w, c.x, y);
+      });
+    });
+    X.globalAlpha = 1;
+  }
+
+  /* THE RIM ONLY. The glass behind it is each mode's own fill, laid down
+     inside the clip before anything is drawn on it. This used to fill the
+     disc opaque as well, and it runs after the contents, so it was painting
+     over every word it was supposed to be showing. The sheen that is left
+     is nearly transparent and belongs on top, like light on glass. */
+  function disc(cx, cy, R, rimW){
+    const g = X.createRadialGradient(cx, cy, R*.2, cx, cy, R);
+    g.addColorStop(0, "rgba(255,255,255,.055)");
+    g.addColorStop(1, "rgba(255,255,255,.012)");
+    X.beginPath(); X.arc(cx, cy, R, 0, 7);
+    X.fillStyle = g; X.fill();
+    X.lineWidth = rimW===undefined ? 1.4 : rimW;
+    X.strokeStyle = CLAY; X.globalAlpha = .9; X.stroke();
+    X.globalAlpha = .34; X.lineWidth = (rimW===undefined?1.4:rimW) + 5;
+    X.stroke(); X.globalAlpha = 1; X.lineWidth = 1;
+  }
+
+  function wordAt(r, x){
+    let best = null, d = 1e9;
+    r.forEach(c => { const m = Math.abs(x - (c.x + c.tw/2));
+      if(m < d){ d = m; best = c; } });
+    return best;
+  }
+
+  function draw(){
+    X.clearRect(0,0,W,H);
+    if(!inside){
+      sentence(-1, 1);
+      X.font = "500 10.5px " + MONO; X.fillStyle = "#ffffff30";
+      X.textAlign = "center";
+      X.fillText(D.prompt, W/2, baseY + (rows.length-1)*step + step*.92);
+      X.textAlign = "left";
+      return;
+    }
+    const ri = rowFor(rows, my, baseY, step);
+    const r = rows[ri], ry = baseY + ri*step;
+    const hot = wordAt(r, mx);
+
+    if(mode === "loupe")     return loupe(ri, r, ry, hot);
+    if(mode === "field")     return field(ri, r, ry);
+    if(mode === "core")      return core(ri, r, ry, hot);
+    if(mode === "radio")     return radio(ri, r, ry, hot);
+    if(mode === "aperture")  return aperture(ri, r, ry, hot);
+  }
+
+  /* ---------------------------------------------------------- idea 1 */
+  function loupe(ri, r, ry, hot){
+    const R = Math.min(96, H*.42);
+    sentence(ri+1, .12);
+    X.save(); X.beginPath(); X.arc(mx, ry - FS*.32, R, 0, 7); X.clip();
+    X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
+    /* the word itself, a little larger, and its own row around it */
+    X.textBaseline = "alphabetic"; X.textAlign = "left";
+    r.forEach(c => {
+      const on = c === hot;
+      X.font = (on ? "600 " : "500 ") + (on ? FS*1.22 : FS) + "px " + SANS;
+      X.fillStyle = on ? CLAY : "#8d8884";
+      X.fillText(c.w, c.x - (on ? c.tw*.11 : 0), ry);
+    });
+    if(hot){
+      X.font = "600 10px " + MONO; X.fillStyle = "#ffffff5c";
+      X.fillText(pc(hot.st.p), hot.x, ry - FS*1.02);
+      const cw = colW(hot.st.alts, 6);
+      const ax = anchor(hot.x + 9, mx, R, cw);
+      hot.st.alts.slice(0,6).forEach((a, i) => {
+        const y = ry + 17 + i*15.5;
+        X.font = "11.5px " + MONO; X.fillStyle = hue(a.w, .5);
+        X.globalAlpha = cl(1 - i*.1);
+        X.fillText(a.w.trim() || "·", ax, y);
+        X.font = "9.5px " + MONO; X.fillStyle = "#ffffff52";
+        X.fillText(pc(a.p), ax + cw + 9, y);
+        X.globalAlpha = 1;
+        X.strokeStyle = "#ffffff26"; X.lineWidth = 1;
+        X.beginPath(); X.moveTo(hot.x + 2, ry + 6); X.lineTo(hot.x + 2, y - 4);
+        X.lineTo(ax - 2, y - 4); X.stroke();
+      });
+    }
+    X.restore();
+    disc(mx, ry - FS*.32, R);
+  }
+
+  /* ---------------------------------------------------------- idea 2 */
+  function field(ri, r, ry){
+    const R = Math.min(140, W*.2, H*.46);
+    sentence(ri+1, .1);
+    const cy = ry - FS*.32;
+    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
+    X.textBaseline = "alphabetic"; X.textAlign = "left";
+    r.forEach(c => {
+      const d = Math.abs((c.x + c.tw/2) - mx) / R;
+      if(d > 1.05) return;
+      const on = d < .96;
+      X.font = "500 " + FS + "px " + SANS;
+      X.fillStyle = on ? "#e9e5e2" : "#6a6560";
+      X.fillText(c.w, c.x, ry);
+      if(!on) return;
+      X.font = "600 9px " + MONO; X.fillStyle = CLAY; X.globalAlpha = .82;
+      X.fillText(pc(c.st.p), c.x, ry - FS*.98); X.globalAlpha = 1;
+      X.strokeStyle = "#ffffff22"; X.lineWidth = 1;
+      X.beginPath(); X.moveTo(c.x + 1.5, ry + 5);
+      X.lineTo(c.x + 1.5, ry + 9 + 14*Math.min(3, c.st.alts.length)); X.stroke();
+      /* INSIDE ITS OWN COLUMN, OR NOT AT ALL.
+
+         The alternates were drawn at each word's x at their own width, and
+         a monospace alternate is wider than the word it stands under, so
+         four words' worth of them printed on top of each other. Each one is
+         clipped to the gap before the next word now, and ellipsised rather
+         than allowed to run into its neighbour. A word too narrow to carry
+         a legible alternate shows its percentage and nothing else, which is
+         honest: the glass is wide enough for the run, not for the words. */
+      const nxt = r.find(z => z.x > c.x);
+      const colw = (nxt ? nxt.x - c.x : W - c.x) - 8;
+      c.st.alts.slice(0,3).forEach((a, i) => {
+        const y = ry + 18 + i*14;
+        X.font = "10.5px " + MONO; X.fillStyle = hue(a.w, .46);
+        X.globalAlpha = cl(1 - i*.16);
+        X.fillText(fit(a.w.trim() || "·", colw - 6), c.x + 6, y);
+        X.globalAlpha = 1;
+      });
+    });
+    X.restore();
+    disc(mx, cy, R, 1.2);
+  }
+
+  /* ---------------------------------------------------------- idea 3 */
+  function core(ri, r, ry, hot){
+    const R = Math.min(92, H*.42);
+    sentence(ri+1, .12);
+    const cy = ry + R*.42;
+    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.fillStyle = "#111"; X.fillRect(0,0,W,H);
+    if(hot){
+      X.textAlign = "left"; X.textBaseline = "alphabetic";
+      X.font = "600 " + FS + "px " + SANS; X.fillStyle = CLAY;
+      X.fillText(hot.w, mx - R*.62, cy - R*.46);
+      const bars = [{w:hot.w, p:hot.st.p, win:true}].concat(hot.st.alts.slice(0,6));
+      const x0 = mx - R*.62, wMax = R*1.18;
+      bars.forEach((a, i) => {
+        const y = cy - R*.3 + i*13.5;
+        const bw = Math.max(1.5, Math.pow(a.p, .45) * wMax);
+        X.fillStyle = a.win ? CLAY : hue(a.w, .42);
+        X.globalAlpha = a.win ? .92 : .74;
+        X.fillRect(x0, y, bw, 7.5);
+        X.globalAlpha = 1;
+        /* the one the cursor is level with says its name */
+        if(Math.abs(my - (y + 4)) < 7){
+          X.font = "600 10px " + MONO; X.fillStyle = "#f2efed";
+          X.fillText((a.w.trim() || "·") + "  " + pc(a.p), x0, y - 4);
+        }
+      });
+    }
+    X.restore();
+    disc(mx, cy, R, 1.2);
+  }
+
+  /* ---------------------------------------------------------- idea 4 */
+  function radio(ri, r, ry, hot){
+    const R = Math.min(118, W*.17, H*.44);
+    sentence(ri+1, .1);
+    const cy = ry - FS*.1;
+    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.fillStyle = "#0d0d0d"; X.fillRect(0,0,W,H);
+    /* the letters go to a ghost */
+    X.textBaseline = "alphabetic"; X.textAlign = "left";
+    X.font = "500 " + FS + "px " + SANS; X.globalAlpha = .17;
+    r.forEach(c => { X.fillStyle = "#fff"; X.fillText(c.w, c.x, ry); });
+    X.globalAlpha = 1;
+    /* and the structure comes up: spine at the weight of each word's own
+       probability, drops at the weight of each alternate's */
+    const sy = ry - FS*.33;
+    X.lineCap = "butt"; X.lineJoin = "round";
+    for(let i=1;i<r.length;i++){
+      const a = r[i-1], c = r[i];
+      X.strokeStyle = "rgba(255,255,255," + (.2 + .66*c.st.p).toFixed(3) + ")";
+      X.lineWidth = .8 + 5.6*c.st.p*c.st.p;
+      X.beginPath(); X.moveTo(a.x + a.tw, sy); X.lineTo(c.x, sy); X.stroke();
+    }
+    r.forEach(c => {
+      const tx = c.x + 1.5;
+      c.st.alts.slice(0,5).forEach((a, i) => {
+        const y = sy + 16 + i*12;
+        const lw = Math.max(.7, Math.min(4.4, a.p*11));
+        X.strokeStyle = "rgba(255,255,255," + Math.min(.5, .14 + a.p*.9).toFixed(3) + ")";
+        X.lineWidth = lw;
+        const rr = Math.max(2.5, lw*.5 + 1.6);
+        X.beginPath(); X.moveTo(tx, i ? sy + 16 + (i-1)*12 : sy + 5);
+        X.lineTo(tx, y - rr); X.quadraticCurveTo(tx, y, tx + rr, y);
+        X.lineTo(tx + rr + 9, y); X.stroke();
+      });
+    });
+    if(hot){
+      X.font = "600 10px " + MONO; X.textAlign = "left";
+      const cw = colW(hot.st.alts, 5);
+      const ax = anchor(hot.x + 16, mx, R, cw);
+      hot.st.alts.slice(0,5).forEach((a, i) => {
+        const y = sy + 16 + i*12;
+        X.fillStyle = hue(a.w, .5); X.globalAlpha = .95;
+        X.fillText(a.w.trim() || "·", ax, y + 3.5);
+        X.fillStyle = "#ffffff4a"; X.font = "9px " + MONO;
+        X.fillText(pc(a.p), ax + cw + 9, y + 3.5);
+        X.font = "600 10px " + MONO; X.globalAlpha = 1;
+      });
+    }
+    X.restore();
+    disc(mx, cy, R, 1.3);
+  }
+
+  /* ---------------------------------------------------------- idea 5 */
+  function aperture(ri, r, ry, hot){
+    const t = cl((performance.now() - lastMove) / 640);
+    const k = io(t);
+    const R = (26 + 70*k) * Math.min(1, H*.42/96);
+    const shown = Math.max(1, Math.round(1 + 5*k));
+    sentence(ri+1, .12 + .5*(1-k));
+    const cy = ry - FS*.2 + R*.22;
+    X.save(); X.beginPath(); X.arc(mx, cy, R, 0, 7); X.clip();
+    X.fillStyle = "#121212"; X.fillRect(0,0,W,H);
+    X.textBaseline = "alphabetic"; X.textAlign = "left";
+    if(hot){
+      X.font = "600 " + FS + "px " + SANS; X.fillStyle = CLAY;
+      X.fillText(hot.w, hot.x, ry);
+      const cw = colW(hot.st.alts, shown);
+      const ax = anchor(hot.x + 8, mx, R, cw);
+      hot.st.alts.slice(0, shown).forEach((a, i) => {
+        const y = ry + 16 + i*14.5;
+        X.globalAlpha = cl((k*6 - i)*1.4);
+        X.font = "11px " + MONO; X.fillStyle = hue(a.w, .48);
+        X.fillText(a.w.trim() || "·", ax, y);
+        X.font = "9px " + MONO; X.fillStyle = "#ffffff4e";
+        X.fillText(pc(a.p), ax + cw + 9, y);
+        X.globalAlpha = 1;
+      });
+    }
+    X.restore();
+    /* the rim thins as it opens */
+    disc(mx, cy, R, 2.6 - 1.4*k);
+  }
+
+  /* ---------------------------------------------------------------- */
+  function move(e){
+    const r = cv.getBoundingClientRect();
+    const nx = e.clientX - r.left, ny = e.clientY - r.top;
+    if(Math.abs(nx-mx) + Math.abs(ny-my) > 1.5) lastMove = performance.now();
+    mx = nx; my = ny; inside = true;
+  }
+  cv.addEventListener("pointermove", move);
+  cv.addEventListener("pointerdown", e => { move(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointerleave", () => { inside = false; });
+  addEventListener("resize", () => { size(); });
+  size();
+  (function loop(){ draw(); requestAnimationFrame(loop); })();
+}
+
+addEventListener("load", () => {
+  document.querySelectorAll("canvas[data-mode]").forEach(mk);
+});
+if(document.readyState === "complete")
+  document.querySelectorAll("canvas[data-mode]").forEach(mk);
+})();
+</script>

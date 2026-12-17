@@ -1201,6 +1201,16 @@ function collapse(stage, bot){
     stage.style.overflow = "visible";
     const surf = stage.querySelector(".reply");
     if(surf) surf.style.zIndex = "6";
+    /* AND THE FIELD IS GONE, NOT GOING.
+
+       .done fades the alternates over .72s and the doors take about the
+       same, so the two overlap: the coloured percentages were still drifting
+       up on their own transition while the panels were meeting over them,
+       and they outlived the close. A fade that has to finish before the
+       doors arrive is a fade that has to be timed against them forever.
+       This one does not fade. By the time the panels move there is nothing
+       under them but the sentence. */
+    if(surf) surf.classList.add("sealed");
     /* THE LIGHT GOES ACROSS FIRST, AND THE DOORS FOLLOW IT SHUT.
 
        Both were starting on the same frame, and since the doors take six
@@ -2884,7 +2894,23 @@ async function writeWords(p, caret, steps, my, rate){
        there is nothing left to jump: the row arrives exactly where the
        word it is becoming already is. */
     win.style.setProperty("--cx", "0%");
-    win.style.setProperty("--x", (dx - 11) + "px");
+    /* FLUSH WITH THE WORD, NOT dx PAST IT.
+
+       dx is where the field sits: the word's left edge measured off the
+       token's centre, plus the 11px the alternates are indented by so the
+       branch rail has somewhere to turn. Taking that 11 back off was meant
+       to undo the indent and leave the winner level with its word. It
+       undoes the indent and keeps the measurement, so the winner lands
+       |dx| px further left than the word does -- a couple of pixels on a
+       short token, tens on a long one, and far enough on most of them to
+       cross the horizontal rail running in from the word before.
+
+       The indent is a constant 11 (measured: 10, 11, 12 across the
+       sentence) and it is the only thing between the row's own left edge
+       and the word's. Taking off exactly that much, and nothing else,
+       lands every winner flush with the left edge of where it is going to
+       stand, which is the one place it cannot overlap the line behind it. */
+    win.style.setProperty("--x", "-11px");
     win.style.setProperty("--y", "0px");
     rails(p);
   }
@@ -3557,10 +3583,27 @@ async function forkInGlass(p, k, br){
   p.__forks = [{ at:k, w:br.w, reply:br.reply }];
   const r0 = pane.getBoundingClientRect();
   p.classList.add("inglass");
-  p.style.left = Math.round((r0.width - Math.min(r0.width, window.replyColW())) / 2) + "px";
-  p.style.width = Math.min(r0.width, window.replyColW()) + "px";
-  p.style.top = Math.max(8, seam - 10) + "px";
-  p.__top0 = Math.max(8, seam - 10);
+  /* THE TWO STATES START IN THE SAME CORNER.
+
+     The tree is laid out from TREE.pad in and TREE.head down, the same two
+     numbers whatever you clicked. The rewrite was placed at the seam, which
+     is the row of the word you clicked, and centred in the pane -- so
+     reviewing a word on the first line put the diagram at the top left and
+     rewriting a word on the third line put the sentence most of the way
+     down and across. Same stage, same pane, two different origins, and the
+     further down the sentence you worked the further apart they got. Which
+     is the whole of the "it keeps getting more messed up": nothing was
+     accumulating, the two origins just disagree more the lower you click.
+
+     The rewrite now begins where the tree's own first row begins. The seam
+     still decides where the panels part, because that is the line the word
+     was standing on and that is worth keeping. Where the drawing sits is no
+     longer the same question. */
+  const ox = TREE.pad, oy = TREE.head - 22;
+  p.style.left = ox + "px";
+  p.style.width = Math.max(140, Math.round(r0.width - ox * 2)) + "px";
+  p.style.top = oy + "px";
+  p.__top0 = oy;
   pane.appendChild(p);
   v.cv.remove();
 
@@ -3590,6 +3633,25 @@ async function forkInGlass(p, k, br){
 
 async function openBranchView(p, k){
   if(TREEVIEW) await closeBranchView();
+  /* AND NOTHING FROM A PREVIOUS ROUND IS STILL IN THE ROOM.
+
+     Each pane carries its own clay rule at its own seam, and a pane on its
+     way out lives for another 620ms after the one replacing it is built.
+     Click through two or three edits at a reader's pace and the panes
+     overlap, so what closes is two or three clay lines at two or three
+     different heights, each on its own clock. That is the "multiple orange
+     door lines trying to close", and it is not one line misbehaving, it is
+     several lines each behaving correctly.
+
+     closeBranchView above only handles the pane this session knows about.
+     Any other is a leftover, and a leftover has nothing left to say. */
+  document.querySelectorAll(".bglass").forEach(n => {
+    const q = n.querySelector(".reply.inglass");
+    if(q){ q.classList.remove("inglass");
+           q.style.left = q.style.top = q.style.width = "";
+           n.parentNode && n.parentNode.insertBefore(q, n); }
+    n.remove();
+  });
   const host = p.parentNode; if(!host) return;
   const d = BRANCH[p.__q];
   /* THE SENTENCE ON SCREEN, NOT THE ONE THAT WAS RECORDED.

@@ -1039,6 +1039,10 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    doors close on a finished thing. */
 .reply.done .fan{opacity:0;visibility:hidden;
   transition:opacity .72s ease,visibility 0s linear .72s}
+/* and once the panels are moving, gone outright: no fade left running
+   under them, no percentage still drifting up on its own transition */
+.reply.sealed .fan,.reply.sealed .pip{display:none}
+.reply.sealed canvas.rails{opacity:0;transition:none}
 .reply canvas.rails{transition:opacity .72s ease}
 .reply.done canvas.rails{opacity:0}
 .reply.done.inspect .fan{opacity:var(--mag,0);visibility:visible;
