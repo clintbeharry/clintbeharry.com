@@ -9178,24 +9178,40 @@ function treeCols(X, steps, forks, W, ox){
              alts:keep };
   });
   cols.forEach(c => { c.top = c.top ? c.top.p : 0; });
-  /* THE WORDS SIT WHERE THE SENTENCE PUTS THEM.
+  /* THE SAME SLOT RULE THE ANIMATION PADS ITS TOKENS WITH.
 
-     The advance used to be the width of the word OR of its widest
-     alternate, whichever was larger, plus 22 -- so every word was pushed
-     apart far enough that no two stacks of alternates could touch. It reads
-     well and it is not the sentence: the same words in the paragraph are a
-     word and a space apart, and their alternates crowd each other. Two
-     different sentences on two different grids, which is why clicking a
-     word in one of them never landed where it was in the other.
+     The drawing mode does not set the sentence tight: while it writes, every
+     token carries left and right padding so its own stack has somewhere to
+     sit, and the words are spread apart by exactly that. The contracted
+     sentence in the thread is the tight one, and it is not what the edit
+     view is a picture of. Matching the tight one was the wrong target --
+     it made the labels truncate to two letters and a dot, which is the
+     giveaway that the grid was wrong rather than the type.
 
-     A word and a space, then. The alternates overlap where the words are
-     close, which is what the animation does and what the reader has already
-     seen it do. */
+     So the slot is measured here the way buildTok measures it, in the same
+     ch units off the same rows: the widest of the kept alternates, counted
+     as its clipped word plus its share at .88 of a character each plus the
+     gap, against the word's own length, and half the difference as padding
+     on each side. Same numbers, same rule, one layout -- and the words land
+     where the animation leaves them. */
+  X.font = SP;
+  const CH = X.measureText("0").width;
+  const clipw = w => w.length > MAX_CH ? w.slice(0, MAX_CH - 1) + "\u2026" : w;
+  cols.forEach(c => {
+    const bare = (c.word || "").length || 1;
+    const slot = Math.max(bare, ...c.alts.map(a =>
+      clipw((a.w || "").trim()).length + share(a.p).length * .88 + .77));
+    c.padCh = 0.45 + (slot - bare) / 2;
+    c.pad = c.padCh * CH;
+    c.slotW = c.wSpine + c.pad * 2;
+  });
   let x = X0, lines = [], cur = [];
   cols.forEach(c => {
-    const adv = c.wSpine + SPACE;
+    const adv = c.slotW + SPACE;
     if(x + adv > X0 + W && cur.length){ lines.push(cur); cur = []; x = X0; }
-    c.x = x; cur.push(c); x += adv;
+    /* c.x is the WORD's left edge inside its slot, which is what every
+       other number in both drawings is measured from */
+    c.slotX = x; c.x = x + c.pad; cur.push(c); x += adv;
   });
   if(cur.length) lines.push(cur);
   let y = TREE.head;
@@ -9209,7 +9225,9 @@ function treeCols(X, steps, forks, W, ox){
     /* the room a stack has is the room to the next word on its own line,
        which at the sentence's spacing is usually less than the stack wants */
     const nx = cols[i + 1];
-    const room = (nx && nx.y === c.y ? nx.x : X0 + W) - c.x - TREE.alt;
+    const room = Math.max(
+      c.slotW - TREE.alt + c.pad,
+      (nx && nx.y === c.y ? nx.slotX : X0 + W) - c.x - TREE.alt);
     c.room = room;
     c.alts.forEach((a, j) => {
       a.bx = c.x + TREE.alt;
@@ -9430,8 +9448,8 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
          Nothing moves when the pointer does -- the lines, the stacks and
          the words stay exactly where they are -- only how much of each
          label is spelled out. */
-      const room = (c.k === hotK ? 260 : a.bw) - 4;
-      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .62);
+      const room = (c.k === hotK ? Math.max(260, a.bw) : a.bw) - 4;
+      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .66);
       X.fillText(lab, a.bx - 2, ry + 3.5);
       const aw = X.measureText(lab).width;
       X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
@@ -9521,8 +9539,8 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
          Nothing moves when the pointer does -- the lines, the stacks and
          the words stay exactly where they are -- only how much of each
          label is spelled out. */
-      const room = (c.k === hotK ? 260 : a.bw) - 4;
-      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .62);
+      const room = (c.k === hotK ? Math.max(260, a.bw) : a.bw) - 4;
+      const lab = treeFit(X, a.w.trim() || "\u00b7", room * .66);
       X.fillText(lab, a.bx - 2, ry + 3.5);
       const aw = X.measureText(lab).width;
       X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
