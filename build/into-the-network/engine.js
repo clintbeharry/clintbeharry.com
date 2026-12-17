@@ -892,6 +892,9 @@ function stage(n,name){
 /* so the page can put the pill into its opening state the moment a run is
    asked for, rather than leaving it blank until the first stage arrives */
 window.setStage=stage;
+/* and the page can put a line in the caption for something it is showing
+   that the engine is not running, such as the branch view behind the glass */
+window.hudSay=t=>hud(t);
 
 /* =================================================================== build */
 let recs, nodes, lay, words, kids, concepts;
@@ -2024,6 +2027,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
      "heat" in the sentence, "water" keeps company with rivers and moisture.
      With it, water keeps company with oil. */
   mark(me,3,"3 / 7");
+  if(window.glint) window.glint();   /* a change of room */
   stage(3,"Attention");
   {
     const C=(G.ctx&&G.ctx.words&&G.ctx.words.length)?G.ctx:null;
@@ -2824,7 +2828,17 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
            carry. The collision test below is what actually limits this, as
            it should be: a label that lands on another is unreadable, which
            is a different complaint from busy. */
-        if(o.s<LBL||plates.length>=18) return;
+        /* AND A LABEL ON ITS WAY OUT IS NOT ALSO ASKED TO BE BIG ENOUGH.
+
+           The size test keeps a label off a word too small to carry it,
+           which is right while the volume is being read. The fold pulls
+           the camera back, every word crosses that threshold within a few
+           frames of the next, and the labels stopped being DRAWN rather
+           than finishing their fade: the slow alpha ramp was there the
+           whole time and nothing was using it. Through the fold the alpha
+           is the only thing deciding, so they go the way they were always
+           meant to. */
+        if((o.s<LBL&&!LABDN)||plates.length>=18) return;
         /* HOW FAR IT IS TO BE BELIEVED, WORKED OUT FIRST.
 
            Both of the things strength decides -- how solidly the plate is
@@ -3153,6 +3167,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
     /* ---------- 4 · the space has regions ---------- */
     mark(me,4,"4 / 7");
     hud("every direction in this space is a kind of meaning");
+    if(window.glint) window.glint();   /* the colour arriving */
     await clock(2700,(_,el)=>{
       /* 1900ms to 1000. The wash is one event and it was taking long enough
          to read as a state the picture was slowly entering. */
@@ -3331,6 +3346,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
       if(me!==run) throw ABORT;
       FRA=null; FRB=null; FRS=null;
     }
+    if(window.glint) window.glint();   /* and now all of it at once */
 
     /* ---------- 6 · all of it, then into the cursor ---------- */
     mark(me,6,"6 / 7");
@@ -3500,6 +3516,7 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
 
   /* ---------- 4 · compressed into the cursor ---------- */
   
+  if(window.glint) window.glint();   /* the network folded into a cursor */
   stage(4,"Prediction");
   hud("32 layers done, and the last position alone is read for what "
      +"comes next");

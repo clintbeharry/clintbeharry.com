@@ -383,6 +383,23 @@ function pin(th, el, y){
    the first two. Escape returns the focus to the button it came from,
    since the panel is a dialog and leaving focus adrift inside a hidden
    thing is how a keyboard user gets stranded. */
+/* THE LIGHT ACROSS THE PANE, ON DEMAND.
+
+   It was built into the two moments the doors move, which is where it
+   started and not the only place it belongs: it is the piece saying
+   something has happened behind the glass, and several things happen
+   behind the glass without the doors touching them. The engine asks for it
+   at the ones that are a change of subject rather than a change of pace. */
+window.glint = (rev) => {
+  const st = $("stage");
+  if(!st || !st.offsetParent) return;
+  st.classList.remove("sweep", "rev");
+  void st.offsetWidth;                /* so the animation restarts */
+  st.classList.add("sweep");
+  if(rev) st.classList.add("rev");
+  setTimeout(() => st.classList.remove("sweep", "rev"), 1200);
+};
+
 function wireAbout(){
   const row = $("brand"), btn = $("info"), x = $("aboutx");
   if(!row || !btn) return;
@@ -3155,7 +3172,16 @@ function inspector(p){
       rowsOf(t).forEach(r => {
         const w = r.firstChild.nodeValue.trim();
         r.classList.toggle("go", !!(can && can.some(x => x.w === w)));
-        r.classList.toggle("back", !!(p.__forks.length && w === origAt(k)));
+        /* ONLY ON THE WORD THAT WAS CHANGED.
+
+           It was set on every position whose model word was still in the
+           list, which is most of them, so a sentence with one fork had
+           back arrows scattered through words nobody had touched. There is
+           one place the sentence stopped being the model's and one word
+           that undoes it. Everywhere else the list is just the other words
+           that were in reach. */
+        r.classList.toggle("back",
+          !!(p.__forks.length && k === p.__forks[0].at && w === origAt(k)));
       });
     });
   };
@@ -3307,8 +3333,22 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
        itself in the one colour the rest of the drawing has given up */
     X.font = SP; X.fillStyle = c.k === atK ? "#d97757" : "#e9e5e2";
     X.fillText(c.word, c.x, c.y);
-    X.font = SH; X.fillStyle = "#ffffff3d";
-    X.fillText(share(c.top), c.x + c.wSpine + 5, c.y);
+    /* THE SHARE SITS UNDER THE LINE IT IS ABOUT.
+
+       It was set to the right of its word, on the spine's own level, so
+       the rail ran straight through it: the thicker the line -- which is
+       to say the more confident the step -- the more of its own number it
+       covered. And it was in the wrong place anyway. The number is how
+       likely THIS word was, which is what the segment arriving at it is as
+       thick as, so it belongs on that segment: just under the rail, ending
+       short of the word, reading as a label on the line rather than as
+       something attached to the type. The first word has no segment coming
+       into it and gets no label. */
+    if(c.k > 0){
+      X.font = SH; X.fillStyle = "#ffffff52"; X.textAlign = "right";
+      X.fillText(share(c.top), c.x - 7, c.y + 9);
+      X.textAlign = "left";
+    }
     if(!c.alts.length) return;
     /* and the same here: one branch, one stroke, one width end to end, for
        the reason the writing's own rails are drawn that way. A drop
@@ -3345,7 +3385,11 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
          was drawn in, including the ones the recorded answer never
          reached: they were put there by projecting them through the frame
          that head was already using. */
-      const ch = window.hueOf ? window.hueOf(a.w, a.go ? (hot ? .78 : .70) : .52) : null;
+      /* the weight changes and the colour does not. Lifting the lightness
+         on hover washed the word toward white, which is the one thing
+         about it worth leaving alone: its colour is where it sits in the
+         space, and that does not change because a pointer is near it. */
+      const ch = window.hueOf ? window.hueOf(a.w, a.go ? .70 : .52) : null;
       X.globalAlpha = a.go ? 1 : .5;
       X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
       X.font = hot ? ALB : AL;
@@ -3403,10 +3447,82 @@ function closeBranchView(then){
     }, 150);
     setTimeout(() => {
       v.el.remove();
+      if(!v.took && v.p){
+        const bt = v.p.closest(".turn.bot");
+        if(bt){ bt.classList.remove("writing"); bt.classList.add("spoken"); }
+      }
       if(then) then();
       r();
     }, 820);
   });
+}
+
+/* THE REWRITE HAPPENS IN THE ROOM THAT IS ALREADY OPEN.
+
+   The pane is standing open on the prediction step with the tree in it, and
+   what a branch does is run that step again. So nothing closes and nothing
+   is rebuilt: the tree fades out of the room, the paragraph goes into it at
+   the seam the doors parted from, the words arrive, and the panels come
+   back together over the finished line with the sheen across them, the same
+   way they did the first time. The reader does one thing and sees one
+   thing. */
+async function forkInGlass(p, k, br){
+  const v = TREEVIEW;
+  if(!v){ takeFork(p, k, br); return; }
+  const my = token;
+  const pane = v.el, seam = v.seam;
+  const host = p.parentNode;
+  const bot = p.closest(".turn.bot");
+
+  /* the drawing goes, the room stays */
+  v.cv.style.transition = "opacity .42s ease";
+  v.cv.style.opacity = "0";
+  if(window.hudSay) window.hudSay("one word drawn from 49,152 candidates, "
+    + "then the whole thing run again");
+  await new Promise(r => setTimeout(r, 300));
+  if(my !== token) return;
+
+  /* the sentence comes back into the glass, seated on the line the doors
+     opened from, so it is standing where its own words were */
+  const toks0 = [...p.querySelectorAll(".tok")];
+  const from0 = toks0[k];
+  if(!from0){ closeBranchView(() => takeFork(p, k, br)); return; }
+  p.classList.remove("editing", "inspect", "ready", "done");
+  markFork(p, null);
+  revert(p, null);
+  cutAfter(p, from0);
+  p.__forks = [{ at:k, w:br.w, reply:br.reply }];
+  const r0 = pane.getBoundingClientRect();
+  p.classList.add("inglass");
+  p.style.left = Math.round((r0.width - Math.min(r0.width, window.replyColW())) / 2) + "px";
+  p.style.width = Math.min(r0.width, window.replyColW()) + "px";
+  p.style.top = Math.max(8, seam - 10) + "px";
+  p.__top0 = Math.max(8, seam - 10);
+  pane.appendChild(p);
+  v.cv.remove();
+
+  const caret = el("span", "caret");
+  p.appendChild(caret);
+  await writeWords(p, caret, br.reply, my, .55);
+  if(my !== token) return;
+  caret.remove();
+  settle(p);
+  markFork(p, k, br.w);
+
+  /* and the panels come back together over it */
+  TREEVIEW = null;
+  pane.classList.add("sweep", "rev");
+  setTimeout(() => pane.classList.remove("open"), 150);
+  await new Promise(r => setTimeout(r, 620));
+  if(my !== token) return;
+  p.classList.remove("inglass");
+  p.style.left = ""; p.style.top = ""; p.style.width = "";
+  host.insertBefore(p, pane);
+  pane.style.height = "0px";
+  if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
+  setTimeout(() => pane.remove(), 620);
+  inspector(p);
+  actions(bot);
 }
 
 async function openBranchView(p, k){
@@ -3456,6 +3572,16 @@ async function openBranchView(p, k){
     '<i class="door up"><i class="cast"></i></i>'
     + '<i class="door dn"><i class="cast"></i></i>');
   host.insertBefore(el, p);
+  /* THE ROW ABOVE IT IS THE SAME ROW. A pane with doors, open on the
+     prediction step, is not a different kind of thing from the pane the
+     answer was written in, and it should not be wearing different
+     furniture: the stepper comes back, the stage reads 4. Prediction, and
+     the caption says what is behind the glass. Which is also where the
+     note about what can be taken belongs -- beside the dots, with
+     everything else that describes what you are looking at. */
+  const bot0 = p.closest(".turn.bot");
+  if(bot0){ bot0.classList.remove("spoken"); bot0.classList.add("writing"); }
+  if(window.setStage) window.setStage(4, "Prediction");
   /* THE SENTENCE GOES BACK BEHIND THE GLASS, it does not get a panel put
      above it.
 
@@ -3484,12 +3610,21 @@ async function openBranchView(p, k){
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawTree(X, L, W, L.H, k, -1, -1);
 
+  /* THE NOTE IS A CAPTION, NOT A FOOTER.
+
+     Three lines of small type across the bottom of the pane, inside the
+     doors, under the drawing: it read as part of the picture, it was the
+     longest piece of prose anywhere in the piece, and it was sitting in
+     the one place where everything else is measured rather than
+     explained. The caption beside the dots is where the piece says what
+     you are looking at, so it says this too, in a line. */
   const nGo = L.cols.reduce((t, c) => t + c.alts.filter(a => a.go).length, 0);
-  cap.textContent = nGo
-    ? "the brighter words are recorded: the model was made to take each one "
-      + "and the rest of its answer was written down. the dim ones it also "
-      + "nearly said, with nothing recorded after them."
+  cap.remove();
+  const note = nGo
+    ? "the bright words are recorded: take one and the rest of the answer "
+      + "was written down. the dim ones it nearly said, with nothing after."
     : "nothing recorded past this answer.";
+  if(window.hudSay) window.hudSay(note);
 
   /* THE SEAM IS THE LINE THE WORD IS ON.
 
@@ -3544,7 +3679,7 @@ async function openBranchView(p, k){
     })();
   }
 
-  TREEVIEW = { el, cv, L, p, k };
+  TREEVIEW = { el, cv, L, p, k, seam: split, took: false };
 
   let hotK = -1, hotI = -1;
   const at2 = e => {
@@ -3563,11 +3698,23 @@ async function openBranchView(p, k){
   cv.addEventListener("pointerleave", () => {
     if(hotK >= 0){ hotK = hotI = -1; drawTree(X, L, W, L.H, k, -1, -1); }
   });
+  /* TAKING A BRANCH DOES NOT SHUT THE GLASS FIRST.
+
+     It used to close the pane and then start the rewrite in the thread
+     underneath, so the doors flew apart and away, the pane vanished, and
+     the new sentence was typed out on the open page with no glass round it
+     at all -- three things where the reader did one. The pane is already
+     open on the prediction step and the rewrite IS the prediction step. So
+     the tree fades, the sentence takes its place in the same room, the
+     words arrive behind the same doors, and the doors close over the
+     finished line at the end, which is the one shape this piece has for
+     "something was worked out and here it is". */
   cv.addEventListener("click", e => {
     const [x, y] = at2(e);
     const h = hitTree(L, x, y);
     if(!h || !h.a.go) return;
-    closeBranchView(() => takeFork(p, h.k, h.a.go));
+    if(TREEVIEW) TREEVIEW.took = true;
+    forkInGlass(p, h.k, h.a.go);
   });
   addEventListener("keydown", function esc(ev){
     if(ev.key !== "Escape") return;
