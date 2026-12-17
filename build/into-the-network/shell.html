@@ -126,6 +126,9 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    stood in that row until back and replay arrived. They hand over now: the
    stepper is there for the whole close, for anyone who wants to press for
    it, and goes when the pair that replaces it appears. */
+/* while a branch is being written the row is working again, so back and
+   replay step aside for the stepper that is actually doing something */
+.turn.bot.writing .wrow > .acts{display:none}
 .turn.bot.spoken .wrow > *:not(.acts),
 /* and the caption by name. It carries an id, which outranks any number of
    classes, so the everything-except rule left it laid out at its full width
@@ -956,9 +959,11 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    it is a path through a tree, and every word of it is a place the path
    could have gone another way. A pointer that says so is the invitation. */
 .reply.done.ready .tok{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23d97757%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.6%2017.4l1-3.4L12.4%205.2l2.4%202.4-8.8%208.8z%22%2F%3E%3Cpath%20d%3D%22M12.4%205.2l1.6-1.6a1.3%201.3%200%200%201%201.9%200l.5.5a1.3%201.3%200%200%201%200%201.9l-1.6%201.6%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M2.6%2017.4l1-3.4%202.4%202.4z%22%20fill%3D%22%23d97757%22%2F%3E%3C%2Fsvg%3E") 2 18, text}
-.reply.done.ready .tok:hover .word{text-decoration:underline;
-  text-decoration-style:dotted;text-decoration-color:var(--clay);
-  text-underline-offset:4px}
+/* the word under the pointer goes clay, and nothing is drawn under it: a
+   dotted rule is a second mark saying what the colour already says, and the
+   pencil cursor has said it before either of them */
+.reply.done.ready .tok:hover .word{color:var(--clay)}
+.reply.done .word{transition:color .16s ease}
 .reply .tok, .reply .caret{position:relative;z-index:1}
 .fan{position:absolute;left:50%;top:100%;width:0;height:0;pointer-events:none}
 .fan i{position:absolute;left:0;top:0;font-style:normal;
@@ -1124,12 +1129,27 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 /* a row the recording can actually follow, and the one that leads back */
 .reply.done.inspect .tok.at .fan i.go,
 .reply.done.inspect .tok.at .fan i.back{cursor:pointer}
+/* A ROW THE RECORDING CAN FOLLOW IS BRIGHTER. IT DOES NOT GET A BULLET.
+
+   The dot was there to mark which rows could be taken, from when this panel
+   was where you took them. It is not any more -- clicking a word opens the
+   tree and the choosing happens there -- so all this panel has to say is
+   that these are the other words that were in reach, and which of them the
+   piece has a recording for. Weight and brightness say that without adding
+   a mark to the row. */
+.reply.done.inspect .tok.at .fan i.go{opacity:1;font-weight:600}
 .reply.done.inspect .tok.at .fan i.go:hover{color:var(--ink)}
-.reply.done.inspect .tok.at .fan i.go::before,
-.reply.done.inspect .tok.at .fan i.back::before{content:"";width:4px;height:4px;
-  border-radius:50%;flex:0 0 auto;margin-right:-10px;
-  background:currentColor;opacity:.3}
-.reply.done.inspect .tok.at .fan i.back::before{background:var(--clay);opacity:.9}
+/* AND THE WAY BACK IS A ROW IN THE SAME LIST. The model's own word is
+   still one of the things this position could have been, so going back is
+   the same gesture as going, in the same place, with an arrow to say which
+   direction it is. */
+.reply.done.inspect .tok.at .fan i.back{opacity:1;font-weight:600}
+.reply.done.inspect .tok.at .fan i.back::before{content:"";width:12px;
+  height:12px;flex:0 0 auto;margin-right:-6px;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23d97757%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.2%202.2v3.1a2%202%200%200%201-2%202H2.4%22%2F%3E%3Cpath%20d%3D%22M4.7%205l-2.3%202.3%202.3%202.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/12px 12px no-repeat}
+/* the word the sentence was changed to keeps the colour it had in the
+   tree, so the pointer does not take it over on the way past */
+.reply.done.ready .tok.forked:hover .word{color:inherit}
 .reply.done.inspect .tok.at .fan{pointer-events:auto}
 /* what the sentence said after the fork, while another sentence is being
    considered in its place */

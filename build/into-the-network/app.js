@@ -131,7 +131,11 @@ function turn(role){
     row.appendChild(mark);
     const h = $("hud");
     if(h){ claim(h, row); h.textContent = ""; }
-    const hs = $("hs"); if(hs) hs.textContent = "";
+    /* the pill opens on the first stage rather than on nothing: the run
+       begins at Tokenize whatever else is still loading, so there is no
+       moment where the stepper is showing a blank where a number goes */
+    if(window.setStage) window.setStage(1, "Tokenize");
+    else { const hs = $("hs"); if(hs) hs.textContent = ""; }
   }
   log.appendChild(t);
   const pad = $("pad");
@@ -423,7 +427,7 @@ async function ask(text){
      with "5. Sample" over its first frame -- the last thing the PREVIOUS
      answer had been doing, sitting above a question that had not been
      tokenized yet. */
-  const hs0 = $("hs"); if(hs0) hs0.textContent = "";
+  if(window.setStage) window.setStage(1, "Tokenize");
   const hd0 = $("hud"); if(hd0) hd0.textContent = "";
   /* AND THE LAST ANSWER STOPS BEING HELD IN PLACE.
 
@@ -644,7 +648,11 @@ function rerun(stepTo, turnEl){
        anything. */
     if(tr) claim(tr, row);
     if(h){ claim(h, row); h.textContent = ""; }
-    const hs = $("hs"); if(hs) hs.textContent = "";
+    /* the pill opens on the first stage rather than on nothing: the run
+       begins at Tokenize whatever else is still loading, so there is no
+       moment where the stepper is showing a blank where a number goes */
+    if(window.setStage) window.setStage(1, "Tokenize");
+    else { const hs = $("hs"); if(hs) hs.textContent = ""; }
   }
   if(stepTo && window.setPendingSeek) window.setPendingSeek(stepTo);
   runInto(bt, G, qi, my);
@@ -2490,7 +2498,23 @@ function rails(p){
        options in one language and every word behind it in another. Same
        trunk, same corners, same weights: one drawing, and when the extra
        rows fade the drawing simply has fewer branches. */
-    const open = t.querySelector(".fan.in, .fan.out") ? "i" : "i.keep";
+    /* AND THE WORD BEING TAKEN IS NOT ONE OF THE BRANCHES.
+
+       While a field is open its rows included the one about to win, whose
+       share is most of the probability at that position, so a single very
+       thick branch was drawn into the stack and then vanished the instant
+       the word rose onto the line. What that looked like is every branch
+       being drawn at some default weight and then snapping to its real
+       one once the animation had moved on. Nothing was snapping: the fat
+       one left.
+
+       Its line was never a branch. The word taken is the sentence, and
+       the sentence's line is the spine, which grows into it from the word
+       behind as it arrives. So the stack holds only what was NOT taken,
+       at the widths it will keep, and the moment of taking changes
+       nothing about the stack at all -- which is what it should do, since
+       nothing about those words changed. */
+    const open = t.querySelector(".fan.in, .fan.out") ? "i:not(.win)" : "i.keep";
     const alts = [...t.querySelectorAll(".fan " + open)]
       .map(e => ({ b: box(e), p: +(e.dataset.p || 0),
                    w: (e.firstChild && e.firstChild.nodeValue || "").trim() }))
@@ -2613,10 +2637,32 @@ function rails(p){
        The segment above each branch starts at the one before it, so the
        drops still join end to end down the column and read as a trunk --
        a trunk that steps narrower at every branch it gives up. */
+    /* AND THE HEAVIER BRANCH IS PAINTED LAST.
+
+       The drops run down the same centre line and the one feeding a branch
+       starts where the one above it ended, so they touch end to end. Drawn
+       top down, each thin lower branch landed ON TOP of the thicker one
+       above it, and what you saw at every step was a narrow line sitting
+       over a wide one with the wide one's edges showing round it: the
+       column looked like a stack of mismatched pieces rather than
+       something tapering.
+
+       Reversed, the thicker piece goes down after the thinner one and
+       covers where they meet. The seam is inside the heavier line, which
+       is the only place a seam can hide. */
     const tx = c.wb.x + 1.5;
-    c.alts.forEach((a, k) => {
+    c.alts.slice().reverse().forEach(a => {
+      const k = c.alts.indexOf(a);
       const ry = a.b.y + a.b.h / 2;
-      const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
+      /* THE DROP STARTS CLEAR OF THE CURSOR.
+
+         It began at the word's own bottom edge, which on the word being
+         written is where the cursor is standing: a clay bar with a white
+         rail growing out of its underside. The cursor is the one thing on
+         this line that is not part of the tree, and the tree should not be
+         touching it. Four pixels is enough to read as separate and little
+         enough that the drop still clearly hangs from the word. */
+      const from = k === 0 ? c.wb.by + 4 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
       const w = wid(a.p);
       const r = Math.max(3, w * .5 + 2);
       X.strokeStyle = ink(alph(a.p));
@@ -3223,6 +3269,7 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
   const mono = getComputedStyle(document.documentElement)
                  .getPropertyValue("--mono") || "monospace";
   const SP = "600 14px " + sans, AL = "11.5px " + mono, SH = "9.5px " + mono;
+  const ALB = "700 11.5px " + mono;        /* the one under the pointer */
   X.clearRect(0, 0, W, H);
   X.textBaseline = "alphabetic"; X.textAlign = "left";
   const cols = L.cols;
@@ -3254,12 +3301,12 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
        one asked about carries a clay rule under it: one accent in the
        drawing, spent on the one thing a reader cannot work out for
        themselves, which is which word they clicked. */
-    X.font = SP; X.fillStyle = "#e9e5e2";
+    /* the word in hand is clay, rather than being white with a clay rule
+       under it: a rule under a word is a second mark to read, and the
+       thing it has to say is only "this one", which the word can say by
+       itself in the one colour the rest of the drawing has given up */
+    X.font = SP; X.fillStyle = c.k === atK ? "#d97757" : "#e9e5e2";
     X.fillText(c.word, c.x, c.y);
-    if(c.k === atK){
-      X.fillStyle = "#d97757cc";
-      X.fillRect(c.x, c.y + 4, c.wSpine, 1.5);
-    }
     X.font = SH; X.fillStyle = "#ffffff3d";
     X.fillText(share(c.top), c.x + c.wSpine + 5, c.y);
     if(!c.alts.length) return;
@@ -3267,8 +3314,10 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
        the reason the writing's own rails are drawn that way. A drop
        carrying the sum of what is left is always wider than the turn
        leaving it, so that corner can never line up. */
+    /* heavier last here too, so the seam hides inside the thicker line */
     const tx = c.x + 2.5;
-    c.alts.forEach((a, i) => {
+    c.alts.slice().reverse().forEach(a => {
+      const i = c.alts.indexOf(a);
       const ry = a.by;
       const w = wid(a.p);
       const r = Math.max(3.5, w * .5 + 2);
@@ -3280,23 +3329,29 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       X.quadraticCurveTo(tx, ry, tx + r, ry);
       X.lineTo(tx + r + 4, ry);
       X.stroke();
+      /* HOVER LANDS IN THE TYPE, NOT IN A BOX BEHIND IT.
+
+         A translucent panel under the word is a shape arriving to say
+         something about a word, and this drawing has no other panels in
+         it: the one under the pointer went from being a word to being a
+         word in a container. The word answers in its own right instead --
+         set bold, holding its colour, which is the one thing about it
+         worth not disturbing -- and its share turns white, so the pair
+         under the pointer is brighter and heavier than the pair above and
+         below it and nothing has been added to the picture. */
       const hot = c.k === hotK && i === hotI && a.go;
-      if(hot){
-        X.fillStyle = "#ffffff12";
-        X.fillRect(a.bx - 4, ry - 10, a.bw, TREE.row - 1);
-      }
       /* AND THE COLOUR IS HERE AND NOWHERE ELSE. Every alternative in this
          view has a measured position in the same attention head the cloud
          was drawn in, including the ones the recorded answer never
          reached: they were put there by projecting them through the frame
          that head was already using. */
-      const ch = window.hueOf ? window.hueOf(a.w, a.go ? .70 : .52) : null;
+      const ch = window.hueOf ? window.hueOf(a.w, a.go ? (hot ? .78 : .70) : .52) : null;
       X.globalAlpha = a.go ? 1 : .5;
       X.fillStyle = ch || (a.go ? "#e6e6e6" : "#9a9a9a");
-      X.font = AL;
+      X.font = hot ? ALB : AL;
       X.fillText(a.w.trim() || "\u00b7", a.bx - 2, ry + 3.5);
       const aw = X.measureText(a.w.trim() || "\u00b7").width;
-      X.font = SH; X.fillStyle = "#ffffff42";
+      X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
       X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
       X.globalAlpha = 1;
     });
@@ -3554,9 +3609,25 @@ async function takeFork(p, k, br){
   const caret = el("span", "caret");
   p.appendChild(caret);
   p.classList.remove("done");
+  /* THE STEPPER COMES BACK WHILE A BRANCH IS BEING WRITTEN.
+
+     .spoken is what puts the turn to bed: it hides the stepper and the
+     caption and leaves the row to back and replay. Taking a branch runs the
+     same word-by-word prediction the first answer ran, on the same clock,
+     with the same caption describing it -- so for that stretch the turn is
+     not asleep and should not be dressed as though it is. The stage reads
+     4. Prediction, the dots turn, and the stepper can be used on it, which
+     is the whole point of a step you are allowed to take twice.
+
+     Back and replay stay out of the way meanwhile, because what they refer
+     to does not exist until the sentence they would act on is finished. */
+  const bot = p.closest(".turn.bot");
+  if(bot){ bot.classList.remove("spoken", "quiet"); bot.classList.add("writing"); }
+  if(window.setStage) window.setStage(4, "Prediction");
   await writeWords(p, caret, br.reply, my, .55);
   if(my !== token) return;
   caret.remove();
+  if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
   settle(p);
   markFork(p, k, br.w);
   inspector(p);
@@ -3572,12 +3643,14 @@ async function takeFork(p, k, br){
    like a dead end, and several branches quickly is the whole point -- so the
    way back is a control on the page, under the sentence it undoes, naming
    the word it returns to. */
+/* THE BUTTON IS GONE. The word carries it now, see markFork. This stays as
+   the one place that clears any button a previous version left standing. */
 function revert(p, from){
   const host = p.parentNode;
   if(!host) return;
   const was = host.querySelector(".undo");
   if(was) was.remove();
-  if(from == null) return;
+  return;
   const b = document.createElement("button");
   b.className = "undo";
   /* UNDER THE WORD IT UNDOES. At the left margin it named a word that could
@@ -3651,18 +3724,37 @@ function revert(p, from){
    say "all of this is yours", which needs a length and is why they needed
    a run. What actually happened is a single event at a single word: here
    is where the sentence left the model's path. A point, marked at a point. */
+/* THE WORD YOU PUT THERE KEEPS THE COLOUR IT HAD.
+
+   A mark beside the word, and a button under the paragraph naming it, were
+   both ways of saying "the sentence stopped being the model's here" with
+   something other than the sentence. The word can say it itself. It was
+   chosen out of the tree, where it was drawn in the colour of its own place
+   in the space the cloud is built from, and it keeps that colour when it
+   lands in the line: one word in the answer is not white, and that is
+   where you went in.
+
+   It is a standing signpost rather than an event, which is what was wrong
+   with the button. A button says "undo" and then has to decide when to
+   stop saying it. A coloured word is simply true for as long as the
+   sentence has that word in it, and the way back is where the way forward
+   was: hover it, and the model's own word is in the list with an arrow
+   beside it. */
 function markFork(p, from, word){
-  const old = p.querySelector(".pip");
-  if(old) old.remove();
+  p.querySelectorAll(".pip").forEach(n => n.remove());
+  p.querySelectorAll(".tok.forked").forEach(t => {
+    t.classList.remove("forked");
+    const w = t.querySelector(".word");
+    if(w) w.style.color = "";
+  });
   if(from == null) return;
   const toks = [...p.querySelectorAll(".tok")];
-  const first = toks[from];
-  if(!first) return;
-  const pip = el("span", "pip");
-  const hue = (word && window.hueOf) ? window.hueOf(word, .62) : null;
-  if(hue) pip.style.color = hue;
-  pip.setAttribute("aria-label", "this is where the sentence was changed");
-  p.insertBefore(pip, first);
+  const t = toks[from];
+  if(!t) return;
+  const w = t.querySelector(".word");
+  const hue = (word && window.hueOf) ? window.hueOf(word, .70) : null;
+  t.classList.add("forked");
+  if(w && hue) w.style.color = hue;
 }
 
 /* And back. The model's own word is still a row in that word's field, so

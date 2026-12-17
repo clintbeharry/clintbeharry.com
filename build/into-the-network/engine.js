@@ -889,6 +889,9 @@ function stage(n,name){
   const i=document.createElement("i"); i.textContent=n+".";
   h.appendChild(i); h.appendChild(document.createTextNode(name));
 }
+/* so the page can put the pill into its opening state the moment a run is
+   asked for, rather than leaving it blank until the first stage arrives */
+window.setStage=stage;
 
 /* =================================================================== build */
 let recs, nodes, lay, words, kids, concepts;
