@@ -8117,24 +8117,46 @@ function rails(p){
        radius taken from the trunk's own half-width so it turns around the
        trunk rather than pinching off it. The numbers add up down the
        length of it: what goes in at the top is what leaves it sideways. */
+    /* ONE BRANCH IS ONE STROKE, AT ONE WIDTH, THE WHOLE WAY.
+
+       The drop carried the sum of everything still below it and the corner
+       carried only its own share, so the vertical was ALWAYS wider than
+       the turn leaving it -- necessarily, since a sum is bigger than any
+       of its parts. There is no pair of numbers that makes that join line
+       up, and the drop read as too thick at every word because it was:
+       the eye reads the pair at the corner, not the stack as a whole.
+
+       The subdivision was a true statement about the tree and the wrong
+       thing to draw it with. A branch is now drawn as what it is on its
+       own -- the drop down to it, the turn, and the run out to its word,
+       at that branch's own weight and tone from end to end. The corner
+       cannot be mismatched, because there are no longer two things at the
+       corner. It is a single path and the junction has gone, rather than
+       being made accurate.
+
+       Nothing is lost in what it says: the odds were already in the width
+       of each branch, and the stack still thins downward, because each
+       branch is thinner than the one above it. What goes is only the claim
+       that the drop is a bundle, which was costing every corner in the
+       drawing to make.
+
+       The segment above each branch starts at the one before it, so the
+       drops still join end to end down the column and read as a trunk --
+       a trunk that steps narrower at every branch it gives up. */
     const tx = c.wb.x + 1.5;
-    let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, k) => {
       const ry = a.b.y + a.b.h / 2;
       const from = k === 0 ? c.wb.by - 1 : c.alts[k - 1].b.y + c.alts[k - 1].b.h / 2;
-      const tw = wid(run), sw = wid(a.p);
-      X.strokeStyle = ink(alph(run));
-      X.lineWidth = tw;
-      X.beginPath(); X.moveTo(tx, from); X.lineTo(tx, ry); X.stroke();
-      const r = Math.max(3, tw * .5 + 2);
+      const w = wid(a.p);
+      const r = Math.max(3, w * .5 + 2);
       X.strokeStyle = ink(alph(a.p));
-      X.lineWidth = sw;
+      X.lineWidth = w;
       X.beginPath();
-      X.moveTo(tx, ry - r);
+      X.moveTo(tx, from);
+      X.lineTo(tx, ry - r);
       X.quadraticCurveTo(tx, ry, tx + r, ry);
       X.lineTo(Math.max(tx + r + 2, a.b.x - 2), ry);
       X.stroke();
-      run -= a.p;
     });
   });
 }
@@ -8771,21 +8793,20 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     X.font = SH; X.fillStyle = "#ffffff3d";
     X.fillText(share(c.top), c.x + c.wSpine + 5, c.y);
     if(!c.alts.length) return;
+    /* and the same here: one branch, one stroke, one width end to end, for
+       the reason the writing's own rails are drawn that way. A drop
+       carrying the sum of what is left is always wider than the turn
+       leaving it, so that corner can never line up. */
     const tx = c.x + 2.5;
-    let run = c.alts.reduce((t, a) => t + a.p, 0);
     c.alts.forEach((a, i) => {
       const ry = a.by;
-      const tw = wid(run), sw = wid(a.p);
-      X.strokeStyle = ink(alph(run));
-      X.lineWidth = tw;
+      const w = wid(a.p);
+      const r = Math.max(3.5, w * .5 + 2);
+      X.strokeStyle = ink(alph(a.p) * (a.go ? 1 : .55));
+      X.lineWidth = w;
       X.beginPath();
       X.moveTo(tx, i === 0 ? c.y + 6 : c.alts[i - 1].by);
-      X.lineTo(tx, ry); X.stroke();
-      const r = Math.max(3.5, tw * .5 + 2);
-      X.strokeStyle = ink((alph(a.p) * (a.go ? 1 : .55)));
-      X.lineWidth = sw;
-      X.beginPath();
-      X.moveTo(tx, ry - r);
+      X.lineTo(tx, ry - r);
       X.quadraticCurveTo(tx, ry, tx + r, ry);
       X.lineTo(tx + r + 4, ry);
       X.stroke();
@@ -8808,7 +8829,6 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       X.font = SH; X.fillStyle = "#ffffff42";
       X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
       X.globalAlpha = 1;
-      run -= a.p;
     });
   });
 }
