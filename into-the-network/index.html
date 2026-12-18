@@ -7136,7 +7136,20 @@ const wobble = w => {
    through the descenders. 16 clears them and leaves the alternates on the
    same rows in both drawings, which is the one thing that must not move. */
 const REST_GAP = 16, REST_ROW = 15;   /* these two match --gap and --row */
-const PCT_DY = 11;                    /* baseline to the share under it */
+/* FROM THE BASELINE, IN BOTH, AND CLEAR OF THE DESCENDERS.
+
+   The tree measured this off the word's baseline and the writing measured
+   it off the rail, which sits about four pixels higher, so the two drawings
+   put the same number in two places. And eleven was not enough either way:
+   at 15px type the descenders reach about three pixels under the baseline
+   and a 9.5px figure stands about seven tall, so its top was landing on
+   them. Sixteen off the baseline puts five clear pixels between the tail of
+   a 'g' and the top of the figure, and still leaves the first alternate
+   room below it. */
+const PCT_DY = 16;                    /* baseline to the share under it */
+/* the run-in before the first word: the sentence starts on a line, and a
+   dash too short to read as one is what it had */
+const STEM = 30;
 /* ONE TONE SCALE FOR BOTH DRAWINGS, AND IT IS NOT THE WIDTH SCALE.
 
    Tone and width were the same number through the same function, so the
@@ -8225,12 +8238,20 @@ function rails(p){
     p.__rails = cv;
   }
   const pr = p.getBoundingClientRect();
-  const W = Math.max(1, Math.round(pr.width)), H = Math.max(1, Math.round(pr.height));
+  /* THE CANVAS REACHES LEFT OF THE PARAGRAPH, so the sentence has somewhere
+     to start from. The first word sits at the column's left edge, so a stub
+     drawn before it had nowhere to go and was clipped to a few pixels or to
+     nothing -- which is why there has been no visible start to the stem.
+     Widening the drawing surface leftwards costs the text nothing: not a
+     word moves, there is simply canvas where there was none. */
+  const W = Math.max(1, Math.round(pr.width)) + STEM;
+  const H = Math.max(1, Math.round(pr.height));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
   cv.style.width = W + "px"; cv.style.height = H + "px";
+  cv.style.left = -STEM + "px";
   const X = cv.getContext("2d");
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
   X.clearRect(0, 0, W, H);
@@ -8238,9 +8259,11 @@ function rails(p){
 
   const toks = [...p.querySelectorAll(".tok")];
   if(!toks.length) return;
+  /* every x in here is measured from the canvas's own left edge, which is
+     now STEM to the left of the paragraph's */
   const box = e => { const r = e.getBoundingClientRect();
-    return { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height,
-             cx: (r.left + r.right) / 2 - pr.left,
+    return { x: r.left - pr.left + STEM, y: r.top - pr.top, w: r.width, h: r.height,
+             cx: (r.left + r.right) / 2 - pr.left + STEM,
              by: r.bottom - pr.top, ty: r.top - pr.top }; };
 
   /* THE LINE IS READ OFF THE TOKEN, THE GAP OFF THE WORD.
@@ -8517,7 +8540,7 @@ function rails(p){
     X.strokeStyle = ink(alph(c0.top));
     X.lineWidth = spineW(c0.top);
     X.beginPath();
-    X.moveTo(Math.max(1, c0.wb.x - 20), c0.wb.rail);
+    X.moveTo(Math.max(1, c0.wb.x - STEM), c0.wb.rail);
     X.lineTo(c0.wb.x - 2, c0.wb.rail);
     X.stroke();
   }
@@ -8532,7 +8555,10 @@ function rails(p){
   cols.forEach(c => {
     if(c.grow <= 0 || !c.alts.length) return;
     X.fillStyle = "#ffffff52";
-    X.fillText(share(c.top), c.wb.x, c.wb.rail + PCT_DY);
+    /* off the baseline, which is where the tree measures it from: the rail
+       is the x-height and the two were four pixels apart */
+    const base = c.wb.by - c.wb.h * .35;
+    X.fillText(share(c.top), c.wb.x, base + PCT_DY);
   });
 }
 
@@ -8607,20 +8633,13 @@ async function writeWords(p, caret, steps, my, rate){
     if(w) w.classList.remove("in");
     fan.classList.add("out");
 
-    /* the share it was taken at, rising away: a few of them are in the air
-       at once, so the line reads as a run of decisions rather than one */
-    const lift = el("span", "lift");
-    lift.textContent = share(took.p);
-    /* and the share rises in the word's own colour rather than in clay. It
-       is the figure for THIS word being chosen, so it belongs to the word,
-       and a clay number over a coloured word was the one piece of the line
-       still being coloured by what it is rather than by where it came
-       from. */
-    const lh = window.hueOf ? window.hueOf(step.tok, .62) : null;
-    if(lh) lift.style.color = lh;
-    tok.appendChild(lift);
-    requestAnimationFrame(() => lift.classList.add("go"));
-    setTimeout(() => lift.remove(), 2700);
+    /* The share used to rise off the word here and fade out. It was the only
+       place the figure appeared, so it had to move to be seen, and several
+       were in the air at once to make the line read as a run of decisions.
+       Every word now keeps its share printed in the lane underneath it,
+       where it stays and can be read at leisure, so the rising copy was a
+       second answer to a question already answered -- and a moving one over
+       a drawing whose whole point is that it holds still. */
 
     await pause(300 * rate);
     if(my !== token) return;
@@ -9366,7 +9385,7 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     X.strokeStyle = ink(alph(c0.top));
     X.lineWidth = spineW(c0.top);
     X.beginPath();
-    X.moveTo(Math.max(2, c0.x - 22), c0.y - 4);
+    X.moveTo(Math.max(2, c0.x - STEM), c0.y - 4);
     X.lineTo(c0.x - 4, c0.y - 4);
     X.stroke();
   }
