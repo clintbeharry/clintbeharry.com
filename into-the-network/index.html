@@ -8245,7 +8245,34 @@ function rails(p){
      Widening the drawing surface leftwards costs the text nothing: not a
      word moves, there is simply canvas where there was none. */
   const W = Math.max(1, Math.round(pr.width)) + STEM;
-  const H = Math.max(1, Math.round(pr.height));
+  /* AND AS TALL AS WHAT IT IS DRAWING.
+
+     The height was the paragraph's own, and the field hangs off the bottom
+     of the line it belongs to: absolutely positioned, so it adds nothing to
+     that height. Measured over a whole run, a row sits below the bottom of
+     this canvas on EVERY frame, by as much as 157px. Everything under that
+     edge was being drawn and then clipped away, which is why the second and
+     third branches were missing and why they appeared the moment the cursor
+     wrapped to a new line: the paragraph got taller, the canvas got taller
+     with it, and the lines that had been outside it were suddenly inside.
+     Nothing was blocking them. There was no canvas there.
+
+     Measured off the rows themselves rather than computed from the row
+     spacing, because the field reaches further down while it is OPEN than
+     the settled rows do, and it is open exactly when this is drawn. */
+  let deep = 0;
+  p.querySelectorAll(".fan i").forEach(e => {
+    const r = e.getBoundingClientRect();
+    if(r.height > 1) deep = Math.max(deep, r.bottom - pr.top);
+  });
+  /* and then a band on top of that, because this is drawn WHILE the field
+     is moving: the rows measured above are where they are this frame, and
+     the open arc swings further down before it settles. Measured from the
+     deepest a row ever got over a whole run, which was 157px below the
+     paragraph. The canvas is an overlay with no pointer events and nothing
+     laid out around it, so reaching past the text costs nothing and being
+     one pixel short costs a branch. */
+  const H = Math.max(1, Math.round(Math.max(pr.height, deep + 14)) + 200);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -8486,23 +8513,40 @@ function rails(p){
     const tone = ink(alph(Math.min(1, mass + c.top)));
     X.strokeStyle = tone;
     X.lineCap = "butt"; X.lineJoin = "round";
-    /* the trunk stops short by the corner's radius and the branch carries
-       the turn, drawn at the branch's own width with the trunk's greater
-       width covering the join. Same tone throughout, so there is nothing
-       there to line up. */
-    let rem = mass, y0 = c.wb.rail;
-    c.alts.forEach(a => {
-      const ry = a.b.y + a.b.h / 2, aw = wid(a.p);
-      const r = Math.max(2.5, aw * .5 + 2);
-      const turn = Math.max(y0, ry - r);
-      X.lineWidth = wid(rem);
-      X.beginPath(); X.moveTo(jx, y0); X.lineTo(jx, turn); X.stroke();
-      X.lineWidth = aw;
-      X.beginPath(); X.moveTo(jx, turn);
-      X.quadraticCurveTo(jx, ry, jx + r, ry);
-      X.lineTo(Math.max(jx + r + 2, a.b.x - 2), ry);
+    /* A RIVER, NOT A TAPERING PIPE.
+
+       The trunk carried the whole remaining mass and each branch left it at
+       its own much smaller width, so every corner was a wide line turning
+       into a narrow one: the join had a step in it at every single branch,
+       and the first branch, where the trunk is at its thickest and the arm
+       is one share of it, was the worst.
+
+       The band is the sum, and it is divided across its WIDTH rather than
+       stepped down its length. The slice on the right is the first
+       alternate's share and it peels off at the first row; what is left
+       carries on down and the next slice peels off the new right edge, and
+       so on, so the far left edge is the last alternate's share and runs
+       all the way to the bottom. Every arm leaves at exactly the thickness
+       of the slice it is made of, so there is no step at any corner, and
+       the whole thing reads as one flow dividing rather than a pipe losing
+       pressure.
+       Each slice is one stroke of its own width, run down from the spine
+       and turned right, so its vertical part and its arm are the same line
+       and cannot disagree. */
+    const slices = c.alts.map(a => Math.max(.8, wid(a.p)));
+    let right = jx + slices.reduce((t, w) => t + w, 0) / 2;
+    c.alts.forEach((a, i) => {
+      const w = slices[i], cx = right - w / 2;
+      const ry = a.b.y + a.b.h / 2;
+      const r = Math.max(2.2, w * .5 + 1.8);
+      X.lineWidth = w;
+      X.beginPath();
+      X.moveTo(cx, c.wb.rail);
+      X.lineTo(cx, ry - r);
+      X.quadraticCurveTo(cx, ry, cx + r, ry);
+      X.lineTo(Math.max(cx + r + 2, a.b.x - 2), ry);
       X.stroke();
-      rem -= a.p; y0 = ry;
+      right -= w;
     });
   });
 
@@ -8702,21 +8746,17 @@ async function writeWords(p, caret, steps, my, rate){
     win.style.setProperty("--cx", "0%");
     /* FLUSH WITH THE WORD, NOT dx PAST IT.
 
-       dx is where the field sits: the word's left edge measured off the
-       token's centre, plus the 11px the alternates are indented by so the
-       branch rail has somewhere to turn. Taking that 11 back off was meant
-       to undo the indent and leave the winner level with its word. It
-       undoes the indent and keeps the measurement, so the winner lands
-       |dx| px further left than the word does -- a couple of pixels on a
-       short token, tens on a long one, and far enough on most of them to
-       cross the horizontal rail running in from the word before.
+       MEASURED, finally, instead of reasoned about. Over a whole run the
+       row's left edge comes out at the token's centre plus --x, exactly,
+       every time. So landing it on the word means --x = wordLeft - tokCentre,
+       and the word is centred in its token, so that is minus half the word's
+       own width and nothing else. Not a constant: it is 11px on a short word
+       and 50 on a long one, which is why a constant left the long words
+       sitting out over the rail coming in from behind them.
 
-       The indent is a constant 11 (measured: 10, 11, 12 across the
-       sentence) and it is the only thing between the row's own left edge
-       and the word's. Taking off exactly that much, and nothing else,
-       lands every winner flush with the left edge of where it is going to
-       stand, which is the one place it cannot overlap the line behind it. */
-    win.style.setProperty("--x", "-11px");
+       offsetWidth, not the bounding box, because the word is mid-transform
+       while this is set and the box would carry the scale with it. */
+    win.style.setProperty("--x", (-word.offsetWidth / 2).toFixed(1) + "px");
     win.style.setProperty("--y", "0px");
     rails(p);
   }
@@ -9335,19 +9375,20 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
        curve is drawn at the branch's own width and the trunk's greater
        width covers where they meet. Same opaque tone throughout, so there
        is nothing at the join to line up. */
-    let rem = mass, y0 = sy;
-    c.alts.forEach(a => {
-      const ry = a.by, aw = wid(a.p);
-      const r = Math.max(3, aw * .5 + 2.5);
-      const turn = Math.max(y0, ry - r);
-      X.lineWidth = wid(rem);
-      X.beginPath(); X.moveTo(tx, y0); X.lineTo(tx, turn); X.stroke();
-      X.lineWidth = aw;
-      X.beginPath(); X.moveTo(tx, turn);
-      X.quadraticCurveTo(tx, ry, tx + r, ry);
-      X.lineTo(Math.max(tx + r + 2, a.bx - 6), ry);
+    const slices = c.alts.map(a => Math.max(.9, wid(a.p)));
+    let right = tx + slices.reduce((t, w) => t + w, 0) / 2;
+    c.alts.forEach((a, i) => {
+      const w = slices[i], cx = right - w / 2;
+      const ry = a.by;
+      const r = Math.max(2.6, w * .5 + 2);
+      X.lineWidth = w;
+      X.beginPath();
+      X.moveTo(cx, sy);
+      X.lineTo(cx, ry - r);
+      X.quadraticCurveTo(cx, ry, cx + r, ry);
+      X.lineTo(Math.max(cx + r + 2, a.bx - 6), ry);
       X.stroke();
-      rem -= a.p; y0 = ry;
+      right -= w;
     });
   });
 
@@ -9708,6 +9749,37 @@ async function forkInGlass(p, k, br){
 
   /* and the panels come back together over it */
   TREEVIEW = null;
+  /* a beat for the field to fold and the lines to come back together before
+     anything is measured or moved. The sentence is two bands tall while it
+     is collapsing and one line tall after, and the panels are being aimed
+     at it: measuring mid-collapse aims them at a height it is leaving. */
+  await new Promise(r => setTimeout(r, 480));
+  if(my !== token) return;
+  /* AND THE PANELS MEET ON THE SENTENCE THEY ARE CLOSING OVER.
+
+     The pane's seam was set when it opened, at the line the edited word was
+     standing on, and it was never moved again. By the time it closes the
+     diagram is gone and a one-line answer is sitting at the top of the
+     pane, so the doors were meeting across the middle of an empty room with
+     the sentence well above the join. The main glass has aimed its seam at
+     the answer for a while; this one never learned to.
+
+     Re-aimed at the middle of the paragraph as it now stands, before the
+     panels are released, so they close on the words rather than on the
+     space the words used to take up. */
+  {
+    /* The paragraph's own box, read after the fold: with the field gone it
+       is the sentence and nothing else, so its middle is where the panels
+       should meet. Measuring it before the fold gave twice the height and
+       put the join below the answer; measuring the word spans instead was
+       no better, because they are still where the two-line version left
+       them for a frame or two after the box has already collapsed. The
+       wait above is what makes this the right number. */
+    const pb = pane.getBoundingClientRect();
+    const mid = Math.round((p.__top0 || 0) + p.offsetHeight / 2);
+    const lim = Math.max(14, pb.height - 14);
+    pane.style.setProperty("--seam", Math.max(14, Math.min(lim, mid)) + "px");
+  }
   pane.classList.add("sweep", "rev");
   setTimeout(() => pane.classList.remove("open"), 150);
   await new Promise(r => setTimeout(r, 620));
