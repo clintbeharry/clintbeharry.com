@@ -623,6 +623,21 @@ async function runInto(bt, G, qi, my){
      So the row is faded first, and the actions are let in after it, each
      over its own few hundred milliseconds. Nothing arrives on the frame
      something else leaves. */
+  /* AND THE ROW DOES NOT CHANGE HEIGHT UNDER THE ANSWER.
+
+     The stepper, the caption and the three dots make a row 47px tall; the
+     back and replay glyphs that replace them make one 22px tall. So at the
+     swap the row lost 25px and everything under it, the contracted sentence
+     included, rose by that much. Measured: the answer's top went from 169
+     to 140 on the frame the glyphs arrived.
+
+     The row is pinned to the height it had while it was still the stepper's
+     row, before anything is taken out of it. The glyphs then sit in a space
+     the size of the one they replaced and nothing below moves. */
+  {
+    const row = bt.querySelector(".wrow");
+    if(row) row.style.minHeight = Math.round(row.getBoundingClientRect().height) + "px";
+  }
   bt.classList.add("handing");
   await pause(300);
   if(my !== token) return;
@@ -1582,8 +1597,21 @@ function slotPx(word, rows, clipf){
     const b = SLOTM.measureText(share(r.p)).width;
     need = Math.max(need, TREE.alt + a + 7 + b);
   });
-  /* a little over, because words butted together read as one word */
-  return { word: ww, slot: Math.max(ww, need + 9) };
+  /* AND THE WORD IS IN THE MIDDLE OF ITS SLOT.
+
+     need is measured from the word's LEFT edge: the indent, the alternate,
+     the gap, the share. The slot was then made that wide and the word
+     centred in it, which pushes the word, and the whole stack hanging off
+     it, half the padding to the right -- so the stack ran past the end of
+     its own slot by that much and printed over the next word's branches.
+     Measured on "start": need 116, word 35, slot 125, and the stack
+     finishing 36px beyond it.
+
+     The padding is symmetric because the token is, so the slot has to be
+     wide enough that half of what is left over still clears the stack:
+     slot - (slot - word)/2 >= need, which is slot >= 2*need - word. Then
+     the word sits in the middle and the stack still ends inside. */
+  return { word: ww, slot: Math.max(ww, 2 * need - ww + 9) };
 }
 
 const share = p => p >= .995 ? (Math.floor(p * 1000) / 10).toFixed(1) + "%"
@@ -2743,7 +2771,7 @@ function rails(p){
        nothing about those words changed. */
     const open = t.querySelector(".fan.in, .fan.out") ? "i:not(.win)" : "i.keep";
     const alts = [...t.querySelectorAll(".fan " + open)]
-      .map(e => ({ b: box(e), p: +(e.dataset.p || 0),
+      .map(e => ({ b: box(e), p: +(e.dataset.p || 0), el: e,
                    w: (e.firstChild && e.firstChild.nodeValue || "").trim() }))
       .filter(a => a.b.h > 1)
       .sort((m, n) => m.b.y - n.b.y);
@@ -2929,7 +2957,25 @@ function rails(p){
        Each slice is one stroke of its own width, run down from the spine
        and turned right, so its vertical part and its arm are the same line
        and cannot disagree. */
-    const slices = c.alts.map(a => Math.max(.8, wid(a.p)));
+    /* WEIGHTED BY HOW MUCH OF EACH BRANCH IS STILL THERE.
+
+       The field opens on six and settles to three, and the drawing was
+       taken from whichever rows existed on the frame it ran: six slices,
+       then three, with no state in between. The words crossfade over a
+       quarter of a second and the lines they belong to changed between one
+       frame and the next, which is the snap.
+
+       A branch that is half faded out is half there, so its slice is drawn
+       half as wide. The trunk is the sum of its slices, so it thins by
+       exactly as much as is leaving, and the band closes up as the rows go
+       rather than jumping to its new width. Nothing is interpolated or
+       invented: the opacity is read off the row itself. */
+    const slices = c.alts.map(a => {
+      const o = a.el ? parseFloat(getComputedStyle(a.el).opacity) : 1;
+      const base = a.el ? (parseFloat(a.el.style.getPropertyValue("--o")) || .35) : .35;
+      const k = cl(o / Math.max(.05, base * .92), 0, 1);
+      return Math.max(.8, wid(a.p) * (isFinite(k) ? k : 1));
+    });
     let right = jx + slices.reduce((t, w) => t + w, 0) / 2;
     c.alts.forEach((a, i) => {
       const w = slices[i], cx = right - w / 2;
@@ -3093,6 +3139,24 @@ async function writeWords(p, caret, steps, my, rate){
     await pause(40);
     fan.classList.remove("in", "out");
     fan.classList.add("rest");
+    /* AND THE LINES ARE REDRAWN WHILE IT HAPPENS.
+
+       The rows crossfade and glide on CSS transitions, .26s for the ones
+       leaving and .42s for the ones moving. The rails under them are canvas
+       and have no transitions at all: they were drawn once at the start of
+       that and once at the end, so the words moved smoothly over lines that
+       had already jumped. Redrawn every frame for the length of the longer
+       transition, the lines travel with the rows they belong to and thin
+       out with the rows that are leaving, which is the whole of the fade
+       the eye was missing. */
+    {
+      const t0 = performance.now();
+      (function follow(){
+        if(!p.isConnected || my !== token) return;
+        rails(p);
+        if(performance.now() - t0 < 520) requestAnimationFrame(follow);
+      })();
+    }
     /* THE WORD TAKEN DOES NOT STAY IN ITS OWN TRACE.
 
        It settled into the stack at its rank position, so the sentence said
@@ -4070,6 +4134,8 @@ function closeBranchView(then){
     }, 150);
     setTimeout(() => {
       v.el.remove();
+      if(!document.querySelector(".bglass"))
+        document.documentElement.classList.remove("editing-branch");
       if(!v.took && v.p){
         const bt = v.p.closest(".turn.bot");
         if(bt){ bt.classList.remove("writing"); bt.classList.add("spoken"); }
@@ -4202,7 +4268,11 @@ async function forkInGlass(p, k, br){
   host.insertBefore(p, pane);
   pane.style.height = "0px";
   if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
-  setTimeout(() => pane.remove(), 620);
+  setTimeout(() => {
+    pane.remove();
+    if(!document.querySelector(".bglass"))
+      document.documentElement.classList.remove("editing-branch");
+  }, 620);
   inspector(p);
   actions(bot);
 }
@@ -4221,6 +4291,7 @@ async function openBranchView(p, k){
 
      closeBranchView above only handles the pane this session knows about.
      Any other is a leftover, and a leftover has nothing left to say. */
+  document.documentElement.classList.remove("editing-branch");
   document.querySelectorAll(".bglass").forEach(n => {
     const q = n.querySelector(".reply.inglass");
     if(q){ q.classList.remove("inglass");
@@ -4273,6 +4344,19 @@ async function openBranchView(p, k){
     '<i class="door up"><i class="cast"></i></i>'
     + '<i class="door dn"><i class="cast"></i></i>');
   host.insertBefore(el, p);
+  /* ONE GLASS AT A TIME.
+
+     The finished run leaves its tray in the thread: an empty pane, 380px
+     tall, doors shut, with its clay seam lit at full strength. Opening an
+     edit adds a second pane under it with a seam of its own, so there are
+     two glasses, four doors and two orange lines on screen at once, and the
+     close is two panes resolving over each other. That is the bunching up.
+
+     The old tray is the one with nothing in it, so it stands down while the
+     edit is open: its seam goes out and it stops answering to the sheen.
+     Nothing is removed, so the thread keeps its shape and the tray comes
+     back exactly as it was when the pane goes. */
+  document.documentElement.classList.add("editing-branch");
   /* THE ROW ABOVE IT IS THE SAME ROW. A pane with doors, open on the
      prediction step, is not a different kind of thing from the pane the
      answer was written in, and it should not be wearing different
