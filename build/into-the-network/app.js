@@ -1174,9 +1174,64 @@ function collapse(stage, bot){
            seam is put at the middle of where the sentence will be standing
            when the panels arrive, rather than at the top of where it was
            standing when they set off. */
+        /* MEASURED OFF THE WORDS.
+
+           offsetHeight is the paragraph's box, and the box still holds the
+           band the field was hanging in: 334px of it for a sentence whose
+           words span a middle at 171. Half of that put the join at 202,
+           thirty pixels under the answer, which is the "closing in the
+           middle of the glass" -- it was closing in the middle of the BOX,
+           and the box is mostly empty by then. The word spans are stable
+           through the glide; the box is not. */
+        /* WHERE THE SENTENCE IS GOING, MEASURED ON A COPY OF IT.
+
+           The panels are released 150ms from here and the paragraph takes
+           about 440 to fold, on purpose: they trail the text down rather
+           than queue behind it. But a door's height is not transitioned, so
+           the seam is fixed at release and has to be aimed at where the
+           words END UP, and reading them now gives where they are.
+
+           It cannot be computed either. Folding collapses the room under
+           every line, the words refit, and the line count itself changes --
+           measured, a three-line answer at 79px line-height comes back as
+           two lines at 26.7. Any arithmetic over the current layout is
+           arithmetic over a layout that is about to stop existing.
+
+           So the folded state is measured instead of predicted: a hidden
+           copy of the paragraph, with the field gone and the padding the
+           tokens were spread by taken off, laid out at the same width. That
+           is the sentence as it will stand. The copy is read in the same
+           frame it is made and thrown away, so nothing of it is ever on
+           screen. */
         const fs = parseFloat(getComputedStyle(q).fontSize) || 15;
         const seat = parseFloat(q.style.top) || (rb.top - sb.top);
-        const d = seat - fs * .74 + q.offsetHeight * .5;
+        let mid = null;
+        try{
+          const g = q.cloneNode(true);
+          g.classList.add("done", "sealed");
+          g.style.position = "absolute";
+          g.style.visibility = "hidden";
+          g.style.pointerEvents = "none";
+          g.style.left = "0px"; g.style.top = "0px";
+          g.style.width = q.offsetWidth + "px";
+          g.style.transition = "none";
+          g.querySelectorAll(".tok").forEach(t => {
+            t.style.setProperty("--pad", "0px");
+            t.style.padding = "0";
+          });
+          g.querySelectorAll("canvas, .caret, .fan").forEach(n => n.remove());
+          q.parentNode.appendChild(g);
+          const gb = g.getBoundingClientRect();
+          let gt = 1e9, gbo = -1e9;
+          g.querySelectorAll(".tok .word").forEach(e => {
+            const r = e.getBoundingClientRect();
+            if(r.height < 1) return;
+            gt = Math.min(gt, r.top); gbo = Math.max(gbo, r.bottom);
+          });
+          if(gt < 1e8) mid = seat + ((gt + gbo) / 2 - gb.top);
+          g.remove();
+        }catch(_){}
+        const d = mid === null ? seat - fs * .74 + q.offsetHeight * .5 : mid;
         document.documentElement.style.setProperty(
           "--split", Math.round(Math.min(sb.height - 40, Math.max(14, d))) + "px");
       }
@@ -1495,6 +1550,42 @@ const pause = ms => new Promise(r => {
     left <= 0 ? r() : requestAnimationFrame(tick);
   })(last);
 });
+/* HOW MUCH ROOM ONE WORD'S STACK NEEDS, MEASURED.
+
+   Counted in characters before: the word's length against each kept row's
+   length plus its share at .88 of a character each. Characters are the
+   wrong unit for this. The word is 15px sans, the row under it is 12.5px
+   sans and its share is 9.5px mono, so one "character" means three
+   different widths in one sum, and the sum came out short -- which is why
+   the shares were printing over the next word's branches.
+
+   Measured instead, in pixels, with the fonts the three things are actually
+   set in, by one function both drawings call. The animation pads its tokens
+   with it and the tree spaces its columns with it, so they cannot drift
+   apart again. */
+let SLOTM = null;
+function slotPx(word, rows, clipf){
+  if(!SLOTM) SLOTM = document.createElement("canvas").getContext("2d");
+  const cs = getComputedStyle(document.body);
+  const sans = cs.fontFamily;
+  const mono = getComputedStyle(document.documentElement)
+                 .getPropertyValue("--mono") || "monospace";
+  const fs = parseFloat(cs.fontSize) || 15;
+  SLOTM.font = fs + "px " + sans;
+  const ww = SLOTM.measureText(word || "").width;
+  let need = 0;
+  (rows || []).forEach(r => {
+    const w = (r.w || "").trim() || "\u00b7";
+    SLOTM.font = "12.5px " + sans;
+    const a = SLOTM.measureText(clipf ? clipf(w) : w).width;
+    SLOTM.font = "9.5px " + mono;
+    const b = SLOTM.measureText(share(r.p)).width;
+    need = Math.max(need, TREE.alt + a + 7 + b);
+  });
+  /* a little over, because words butted together read as one word */
+  return { word: ww, slot: Math.max(ww, need + 9) };
+}
+
 const share = p => p >= .995 ? (Math.floor(p * 1000) / 10).toFixed(1) + "%"
                : p >= .1   ? (p * 100).toFixed(0) + "%"
                : p >= .001 ? (p * 100).toFixed(1) + "%"
@@ -1565,10 +1656,9 @@ function buildTok(step){
      only appear while the field is open reach out to the right, over
      everything, and are gone before the next word starts. */
   const restRows = field.filter((c, i) => i !== wi).slice(0, KEEP_N);
-  const restW = Math.max(step.tok.length, ...restRows.map(c =>
-    clip(c.w).length + share(c.p).length * .88 + .77));
+  const sp = slotPx(step.tok, restRows, clip);
   tok.style.setProperty("--pad",
-    (0.45 + (restW - step.tok.length) / 2).toFixed(2) + "ch");
+    Math.max(2, (sp.slot - sp.word) / 2).toFixed(1) + "px");
 
   /* how wide the whole arc opens: how surprised the model was by its own
      first choice, which is the plainest certainty figure the piece has */
@@ -2845,7 +2935,12 @@ function rails(p){
       const w = slices[i], cx = right - w / 2;
       const ry = a.b.y + a.b.h / 2;
       const r = Math.max(2.2, w * .5 + 1.8);
-      X.lineWidth = w;
+      /* drawn a hair wider than its share so neighbouring slices meet.
+         Butted exactly, antialiasing leaves a seam down every join and the
+         band reads as the four separate lines it is made of instead of one
+         river. The step is still the true width, so the arms and the
+         arithmetic are untouched; only the paint overlaps. */
+      X.lineWidth = w + .9;
       X.beginPath();
       X.moveTo(cx, c.wb.rail);
       X.lineTo(cx, ry - r);
@@ -3063,6 +3158,21 @@ async function writeWords(p, caret, steps, my, rate){
        offsetWidth, not the bounding box, because the word is mid-transform
        while this is set and the box would carry the scale with it. */
     win.style.setProperty("--x", (-word.offsetWidth / 2).toFixed(1) + "px");
+    /* AND IT FLIES AS A WORD, NOT AS A WORD AND A FIGURE.
+
+       Filmed frame by frame, the thing lying across the rail is not the
+       word. The row carries the word AND its share, so a comma lands its
+       own two characters correctly and then prints "98%" in clay along the
+       next four centimetres of spine. Aligning the row's left edge was
+       right and was never going to help, because what overhangs is on the
+       other end of it.
+
+       The share is in the lane under the word now and does not need
+       carrying up the screen as well. The row sheds it at the moment it is
+       sent, so what travels is the word, and the word is the width of the
+       word. */
+    const wsh = win.querySelector("s");
+    if(wsh) wsh.style.display = "none";
     win.style.setProperty("--y", "0px");
     rails(p);
   }
@@ -3563,11 +3673,8 @@ function treeCols(X, steps, forks, W, ox){
   const CH = X.measureText("0").width;
   const clipw = w => w.length > MAX_CH ? w.slice(0, MAX_CH - 1) + "\u2026" : w;
   cols.forEach(c => {
-    const bare = (c.word || "").length || 1;
-    const slot = Math.max(bare, ...c.alts.map(a =>
-      clipw((a.w || "").trim()).length + share(a.p).length * .88 + .77));
-    c.padCh = 0.45 + (slot - bare) / 2;
-    c.pad = c.padCh * CH;
+    const sp = slotPx(c.word, c.alts, clipw);
+    c.pad = Math.max(2, (sp.slot - sp.word) / 2);
     c.slotW = c.wSpine + c.pad * 2;
   });
   let x = X0, lines = [], cur = [];
@@ -3687,7 +3794,7 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       const w = slices[i], cx = right - w / 2;
       const ry = a.by;
       const r = Math.max(2.6, w * .5 + 2);
-      X.lineWidth = w;
+      X.lineWidth = w + .9;   /* overlap the neighbour; see rails() */
       X.beginPath();
       X.moveTo(cx, sy);
       X.lineTo(cx, ry - r);
