@@ -3765,11 +3765,16 @@ function treeCols(X, steps, forks, W, ox){
     c.slotX = x; c.x = x + c.pad; cur.push(c); x += adv;
   });
   if(cur.length) lines.push(cur);
-  let y = TREE.head;
+  let y = TREE.head, ink = TREE.head;
   const drop = TREE.drop;
   lines.forEach(ln => {
     const deep = Math.max.apply(null, ln.map(c => c.alts.length));
     ln.forEach(c => { c.y = y; });
+    /* where the last thing drawn on this line actually ends: the lowest
+       alternate's row, plus enough of it for the type to sit in. H adds a
+       whole empty row and the gap after it on top of that, so centring on
+       H put the drawing high by half of what it was not using. */
+    ink = y + drop + Math.max(0, deep - 1) * TREE.row + TREE.row * .42;
     y += drop + deep * TREE.row + TREE.gap;
   });
   cols.forEach((c, i) => {
@@ -3786,7 +3791,7 @@ function treeCols(X, steps, forks, W, ox){
       a.bw = room; a.bh = TREE.row;
     });
   });
-  return { cols, H: y + 14, x0: X0, colW: W };
+  return { cols, H: y + 14, x0: X0, colW: W, inkBot: ink };
 }
 
 /* a label cut to the room it has, with the cut shown, so a crowded line
@@ -4240,7 +4245,9 @@ async function forkInGlass(p, k, br){
      line, so the words it writes land on the words it replaced */
   const cw = Math.min(Math.round(r0.width), window.replyColW());
   const ox = Math.round((r0.width - cw) / 2);
-  const oy = Math.round(TREE.head - parseFloat(getComputedStyle(document.body).fontSize || 15));
+  const oy = Math.round(TREE.head
+    - parseFloat(getComputedStyle(document.body).fontSize || 15)
+    + (v.restY || 0));
   p.style.left = ox + "px";
   p.style.width = cw + "px";
   p.style.top = oy + "px";
@@ -4285,14 +4292,51 @@ async function forkInGlass(p, k, br){
        them for a frame or two after the box has already collapsed. The
        wait above is what makes this the right number. */
     const pb = pane.getBoundingClientRect();
-    const mid = Math.round((p.__top0 || 0) + p.offsetHeight / 2);
+    /* off the words, measured against the glass they are standing in. The
+       paragraph's own top and height are what it was GIVEN, not where its
+       type ended up: __top0 plus half the box came out at 38 while the
+       words' middle was at 66, so the panels met an inch above the
+       sentence. By here the fold has finished and the words are where they
+       are going to be, so they can simply be read. */
+    let wt = 1e9, wbo = -1e9;
+    p.querySelectorAll(".tok .word").forEach(e => {
+      const r = e.getBoundingClientRect();
+      if(r.height < 1) return;
+      wt = Math.min(wt, r.top - pb.top); wbo = Math.max(wbo, r.bottom - pb.top);
+    });
+    const mid = wt < 1e8 ? Math.round((wt + wbo) / 2)
+                         : Math.round((p.__top0 || 0) + p.offsetHeight / 2);
     const lim = Math.max(14, pb.height - 14);
     pane.style.setProperty("--seam", Math.max(14, Math.min(lim, mid)) + "px");
   }
+  /* THE SENTENCE STAYS PUT AND THE DOORS SHUT BEHIND IT.
+
+     The paragraph was taken out of the glass 620ms after the panels were
+     released, and the panels are released 150ms in and take 620 of their
+     own, so it left 150ms BEFORE they met -- and the glass began collapsing
+     its height on the same frame. Tracked through a close: the words'
+     middle sits at 66 inside the glass, then reads -14 because they have
+     gone back to the thread above it, while the panels are still travelling
+     and the glass runs 475, 390, 235, 119, 56, 5. So the doors finish
+     shutting on an empty box that is itself shrinking under them, and the
+     clay line lands wherever that leaves it. That is the seam snapping
+     below the answer and then above it: it is not the seam moving, it is
+     everything around it leaving.
+
+     The main run already solved this and this path never learned it. The
+     answer is lifted over the panels and simply left alone: it does not
+     move, so there is nothing to jump. The doors shut behind it, and only
+     once they have met does the paragraph go back to the thread and the
+     glass give up its height. */
+  p.style.zIndex = "6";
+  pane.style.overflow = "visible";
   pane.classList.add("sweep", "rev");
   setTimeout(() => pane.classList.remove("open"), 150);
-  await new Promise(r => setTimeout(r, 620));
+  /* 150 for the release, 620 for the travel, and a breath after it */
+  await new Promise(r => setTimeout(r, 150 + 620 + 60));
   if(my !== token) return;
+  pane.style.overflow = "";
+  p.style.zIndex = "";
   p.classList.remove("inglass");
   p.style.left = ""; p.style.top = ""; p.style.width = "";
   host.insertBefore(p, pane);
@@ -4451,7 +4495,19 @@ async function openBranchView(p, k){
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   X.setTransform(1, 0, 0, 1, 0, 0);
   const L = treeCols(X, steps, forks, CW, CX);
-  const H = Math.max(140, Math.min(L.H + 26, Math.round(innerHeight * .74)));
+  /* THE OPENING IS SIZED TO THE DRAWING, NOT TO THE CANVAS.
+
+     L.H is the canvas: the layout's last line plus its own tail. The thing
+     that wants framing is the ink, which starts at the top of the first
+     line's type and ends under the last branch, so the glass is opened to
+     the ink plus a margin, the same margin top and bottom. The column was
+     already centred left and right; this is the other pair. */
+  const FSQ = parseFloat(getComputedStyle(document.body).fontSize) || 15;
+  const MARG = 24;
+  const inkTop = TREE.head - FSQ;
+  const inkBot = Math.max(inkTop + 20, L.inkBot || (L.H - 14));
+  const inkH = inkBot - inkTop;
+  const H = Math.max(140, Math.min(inkH + MARG * 2, Math.round(innerHeight * .74)));
   cv.width = Math.round(W * dpr); cv.height = Math.round(L.H * dpr);
   cv.style.width = W + "px"; cv.style.height = L.H + "px";
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -4489,13 +4545,50 @@ async function openBranchView(p, k){
   const split = Math.round(Math.max(14, Math.min(H - 14, (at ? at.y : H / 2) - 5)));
   el.style.setProperty("--seam", split + "px");
 
+  /* A PORTHOLE MOVING OVER A DEEPER LAYER.
+
+     The drawing was pinned to the top of the glass, so where it ended up
+     depended on which line you had clicked: edit a word on the first line
+     and the tree sat jammed against the top door with the room all below
+     it. Opening the doors and leaving it where it fell is not a window
+     onto anything, it is a lid coming off a picture that happens to be
+     under it.
+
+     So the two are separated. The seam is still the line the word was
+     standing on, and the panels still part from exactly there, because
+     that is the continuity between the sentence and what is behind it.
+     The drawing starts with that same row ON the seam -- so the word you
+     clicked is at the join at the instant it opens -- and then travels, on
+     the doors' own clock and curve, to sit centred in the opening with the
+     same margin above it as below.
+
+     What that reads as is the glass and the page moving together over
+     something further back, which is what it is: the tree was never on the
+     surface. The panels part, the layer behind slides into frame, and it
+     comes to rest square in the window. A tree too tall to centre keeps
+     the edited row in the middle of the porthole instead, since that is
+     the part being looked at. */
+  const rowY = at ? at.y : inkTop + inkH / 2;
+  const fits = inkH <= H - MARG * 2;
+  const restY = Math.round(fits ? (H - inkH) / 2 - inkTop : H / 2 - rowY);
+  const startY = Math.round(split - rowY);
+  cv.style.transition = "none";
+  cv.style.transform = "translateY(" + startY + "px)";
+  void cv.offsetHeight;
+
   /* the rule first, then the panels. One beat between them, so what opens
      the glass is plainly the line the word is on and not the pane itself. */
   el.style.transition = "";
   requestAnimationFrame(() => {
     el.style.height = H + "px";
     el.classList.add("sweep", "seamed");
-    setTimeout(() => el.classList.add("open"), 190);
+    /* the same curve and the same duration the doors travel on, started
+       with them, so the layer and the panels are one movement */
+    cv.style.transition = "transform .62s cubic-bezier(.45,.04,.25,1)";
+    setTimeout(() => {
+      el.classList.add("open");
+      cv.style.transform = "translateY(" + restY + "px)";
+    }, 190);
     setTimeout(() => el.classList.remove("sweep"), 1150);
   });
 
@@ -4527,7 +4620,12 @@ async function openBranchView(p, k){
     })();
   }
 
-  TREEVIEW = { el, cv, L, p, k, seam: split, took: false };
+  /* restY travels with the view: the drawing comes to rest translated down
+     into the middle of the opening, and the rewrite that replaces it has to
+     begin on the same line the tree's first row ended on. Without it the
+     writing started at the untranslated origin and the sentence appeared to
+     jump the moment the tree went. */
+  TREEVIEW = { el, cv, L, p, k, seam: split, restY, took: false };
 
   let hotK = -1, hotI = -1;
   const at2 = e => {
