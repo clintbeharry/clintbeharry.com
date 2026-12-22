@@ -3089,6 +3089,10 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
           const sf = live ? was.sf+(SEATS[want]-was.sf)*.06 : SEATS[want];
           const sp = live ? was.sp+(PERP[want]-was.sp)*.06 : PERP[want];
           PLATEAT.set(pk,{si:want,sf,sp,f:FRAME,
+            /* the eased strength is carried across the frame with the seat,
+               or the record written here would wipe it every frame and the
+               easing below would have nothing to ease from */
+            al: was ? was.al : undefined,
             bad: want===(was&&was.si) ? bad : 0,
             lock: want===(was&&was.si) ? Math.max(0, lock-1) : 45});
           const put=seatAt(sf,sp);
@@ -3116,7 +3120,33 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
            floor is not zero: the line under it IS a real measurement and
            the activity is real. It just does not get to speak up. */
 
-        ctx.globalAlpha=Math.min(1,a*2)*TR;
+        /* AND THE STRENGTH IS EASED, NOT TAKEN RAW.
+
+           The flicker was never the seat. Measured over the last forty
+           frames of the cloud, "you suggests tap" is drawn on every one of
+           them, at a stable position, with its alpha swinging between .06
+           and .88 and crossing a tenth four times. Both terms behind that
+           number -- how far round the volume the pair has turned, and how
+           much is in front of it -- move with the camera, and near a
+           crossing they move fast. The label was being redrawn correctly
+           and the correct value was strobing.
+
+           So the drawn strength chases the measured one instead of taking
+           it whole: about an eighth of the gap a frame, which settles in a
+           fifth of a second and cannot strobe. It is the same value, led
+           rather than jumped to. Kept beside the seat, under the same key,
+           so a label that has just appeared starts where it belongs rather
+           than fading up from nothing. */
+        const aRaw=Math.min(1,a*2)*TR;
+        /* the same key the seat is filed under; pk itself is scoped to the
+           seating block above, so it is spelled out again rather than
+           widened, which would put a mutable name across the whole loop */
+        const akey=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
+        const seatRec=PLATEAT.get(akey);
+        const aPrev=(seatRec&&seatRec.al!==undefined)?seatRec.al:aRaw;
+        const aNow=aPrev+(aRaw-aPrev)*.13;
+        if(seatRec) seatRec.al=aNow;
+        ctx.globalAlpha=aNow;
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(-lw/2,-lh/2,lw,lh,lh/2);
         else ctx.rect(-lw/2,-lh/2,lw,lh);

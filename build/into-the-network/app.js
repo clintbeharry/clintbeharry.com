@@ -4314,7 +4314,11 @@ async function forkInGlass(p, k, br){
   if(my !== token) return;
   const tcv = pane.querySelector(".btree"); if(tcv) tcv.remove();
   const tcap = pane.querySelector(".bcap"); if(tcap) tcap.remove();
-  pane.classList.remove("bglass", "seamed");
+  /* bglass only. seamed is what lights the clay rule along the join, and
+     the first run keeps it through its whole close -- taking it off here
+     took the door edges off the edited close entirely, which is why there
+     was suddenly no orange line at all rather than too many. */
+  pane.classList.remove("bglass");
   pane.style.removeProperty("--seam");
   pane.style.removeProperty("--trayh");
   await collapse(pane, bot);
