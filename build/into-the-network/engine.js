@@ -3049,7 +3049,29 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
              half to arrive: the gap between the two is what stops a pair
              of them trading places back and forth for as long as they
              happen to be near each other. */
-          if(live && buried(seatAt(SEATS[was.si],PERP[was.si])[2])<=.66) want=was.si;
+          /* AND IT HAS TO BE BAD FOR A WHILE, NOT BAD ON ONE FRAME.
+
+             The hysteresis above stops a PAIR of labels trading seats. It
+             does not stop ONE label whose seat sits right on the threshold:
+             the cloud is turning, the overlap crosses .66 and back every
+             few frames, and the label leaves and returns for as long as it
+             is near that value. Seen on "you suggests tap", which never
+             settles anywhere.
+
+             Being over the line once is noise. Being over it for a third
+             of a second is a seat that has genuinely gone. So the frames
+             it has been bad are counted, and nothing moves until there are
+             enough of them; a seat that comes back resets the count. After
+             a move there is a short lock, because the frame right after a
+             change is the one most likely to look bad while the label is
+             still travelling. A label that has nowhere good to go now
+             stays where it is and overlaps, which is worth more than one
+             that cannot make up its mind. */
+          const over = live ? buried(seatAt(SEATS[was.si],PERP[was.si])[2]) : 1;
+          let bad = live ? (was.bad || 0) : 0;
+          const lock = live ? (was.lock || 0) : 0;
+          bad = over > .66 ? bad + 1 : 0;
+          if(live && (lock > 0 || bad < 20)) want = was.si;
           if(want<0){
             let bestOv=1e9, bestSi=0;
             for(let si=0;si<SEATS.length;si++){
@@ -3066,7 +3088,9 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
              enough to read as the label going somewhere. */
           const sf = live ? was.sf+(SEATS[want]-was.sf)*.06 : SEATS[want];
           const sp = live ? was.sp+(PERP[want]-was.sp)*.06 : PERP[want];
-          PLATEAT.set(pk,{si:want,sf,sp,f:FRAME});
+          PLATEAT.set(pk,{si:want,sf,sp,f:FRAME,
+            bad: want===(was&&was.si) ? bad : 0,
+            lock: want===(was&&was.si) ? Math.max(0, lock-1) : 45});
           const put=seatAt(sf,sp);
           plates.push(put[2]);
           mx=put[0]; my=put[1];

@@ -2772,7 +2772,18 @@ function rails(p){
        at the widths it will keep, and the moment of taking changes
        nothing about the stack at all -- which is what it should do, since
        nothing about those words changed. */
-    const open = t.querySelector(".fan.in, .fan.out") ? "i:not(.win)" : "i.keep";
+    /* EVERY ROW THAT IS STILL THERE, NOT ONLY THE ONES THAT STAY.
+
+       This switched to i.keep the instant .rest landed, so the three rows
+       that are leaving were dropped out of the drawing on that frame --
+       before a pixel of their fade had run. The weighting below had nothing
+       to weight: the words faded over a quarter second and the branches
+       went from six to three between two frames, which is the snap.
+
+       All of them, always. A row that has faded out weighs nothing and is
+       skipped a few lines down, so the stack thins as the rows go and the
+       three that remain slide up into the gap, on the same clock. */
+    const open = "i:not(.win)";
     const alts = [...t.querySelectorAll(".fan " + open)]
       .map(e => ({ b: box(e), p: +(e.dataset.p || 0), el: e,
                    w: (e.firstChild && e.firstChild.nodeValue || "").trim() }))
@@ -2977,11 +2988,13 @@ function rails(p){
       const o = a.el ? parseFloat(getComputedStyle(a.el).opacity) : 1;
       const base = a.el ? (parseFloat(a.el.style.getPropertyValue("--o")) || .35) : .35;
       const k = cl(o / Math.max(.05, base * .92), 0, 1);
-      return Math.max(.8, wid(a.p) * (isFinite(k) ? k : 1));
+      return (isFinite(k) ? k : 1) < .04 ? 0 : Math.max(.8, wid(a.p) * (isFinite(k) ? k : 1));
     });
     let right = jx + slices.reduce((t, w) => t + w, 0) / 2;
     c.alts.forEach((a, i) => {
-      const w = slices[i], cx = right - w / 2;
+      const w = slices[i];
+      if(w <= 0) return;             /* faded out: nothing left to draw */
+      const cx = right - w / 2;
       const ry = a.b.y + a.b.h / 2;
       const r = Math.max(2.2, w * .5 + 1.8);
       /* drawn a hair wider than its share so neighbouring slices meet.
@@ -3169,7 +3182,7 @@ async function writeWords(p, caret, steps, my, rate){
       (function follow(){
         if(!p.isConnected || my !== token) return;
         rails(p);
-        if(performance.now() - t0 < 520) requestAnimationFrame(follow);
+        if(performance.now() - t0 < 760) requestAnimationFrame(follow);
       })();
     }
     /* THE WORD TAKEN DOES NOT STAY IN ITS OWN TRACE.
@@ -4010,7 +4023,11 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       X.fillText(lab, a.bx - 2, ry + 3.5);
       const aw = X.measureText(lab).width;
       X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
-      if(aw + 6 + 26 <= room) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      const pw = X.measureText(share(a.p)).width;
+      const fits = aw + 6 + pw <= room;
+      if(fits) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      /* what the row actually occupies, for the pointer to aim at */
+      a.aw = fits ? aw + 6 + pw : aw;
       X.globalAlpha = 1;
     });
   });
@@ -4101,7 +4118,11 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
       X.fillText(lab, a.bx - 2, ry + 3.5);
       const aw = X.measureText(lab).width;
       X.font = SH; X.fillStyle = hot ? "#ffffff" : "#ffffff42";
-      if(aw + 6 + 26 <= room) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      const pw = X.measureText(share(a.p)).width;
+      const fits = aw + 6 + pw <= room;
+      if(fits) X.fillText(share(a.p), a.bx - 2 + aw + 6, ry + 3.5);
+      /* what the row actually occupies, for the pointer to aim at */
+      a.aw = fits ? aw + 6 + pw : aw;
       X.globalAlpha = 1;
     });
   });
@@ -4113,7 +4134,13 @@ function hitTree(L, x, y){
   for(const c of L.cols)
     for(let i = 0; i < c.alts.length; i++){
       const a = c.alts[i];
-      if(x >= a.bx - 8 && x <= a.bx + Math.max(34, a.bw) && y >= a.by - 11 && y <= a.by + 5)
+      /* the row's own ink, not its column. bw is the room the slot reserves,
+         which after the spacing fix is most of the way to the next word, so
+         the target ran far past the end of the percentage and a pointer
+         nowhere near a word was lighting one up. aw is measured when the
+         label is drawn: the word, the gap and the share. */
+      if(x >= a.bx - 8 && x <= a.bx + Math.max(34, a.aw || 0) + 6
+         && y >= a.by - 11 && y <= a.by + 5)
         return { k:c.k, i, a };
     }
   return null;
@@ -4265,86 +4292,34 @@ async function forkInGlass(p, k, br){
 
   /* and the panels come back together over it */
   TREEVIEW = null;
-  /* a beat for the field to fold and the lines to come back together before
-     anything is measured or moved. The sentence is two bands tall while it
-     is collapsing and one line tall after, and the panels are being aimed
-     at it: measuring mid-collapse aims them at a height it is leaving. */
+  /* THE SAME CLOSE THE FIRST RUN USES. NOT ANOTHER ONE.
+
+     Everything that has gone wrong with the edited close for days has been
+     this path doing its own version of a thing that already exists and
+     already works. It aimed its own seam, lifted its own answer, shut its
+     own doors and handed the paragraph back itself, each a near-copy of
+     collapse() a step out of time with the original -- which is exactly why
+     the first run has been fine throughout and this one has not, and why
+     every fix here had to be made twice and still drifted.
+
+     Now that the edit borrows the one glass, there is nothing left that
+     makes this close different from any other, so it is not a different
+     close. The edit's own things come off the stage first: the tree, the
+     caption, the bglass modifier and the per-element seam, so the doors
+     fall back to the same --split on the root that collapse writes. Then
+     collapse runs, the whole of it, the way it does at the end of a run.
+
+     One seam, set once, by the code that has always set it correctly. */
   await new Promise(r => setTimeout(r, 480));
   if(my !== token) return;
-  /* AND THE PANELS MEET ON THE SENTENCE THEY ARE CLOSING OVER.
-
-     The pane's seam was set when it opened, at the line the edited word was
-     standing on, and it was never moved again. By the time it closes the
-     diagram is gone and a one-line answer is sitting at the top of the
-     pane, so the doors were meeting across the middle of an empty room with
-     the sentence well above the join. The main glass has aimed its seam at
-     the answer for a while; this one never learned to.
-
-     Re-aimed at the middle of the paragraph as it now stands, before the
-     panels are released, so they close on the words rather than on the
-     space the words used to take up. */
-  {
-    /* The paragraph's own box, read after the fold: with the field gone it
-       is the sentence and nothing else, so its middle is where the panels
-       should meet. Measuring it before the fold gave twice the height and
-       put the join below the answer; measuring the word spans instead was
-       no better, because they are still where the two-line version left
-       them for a frame or two after the box has already collapsed. The
-       wait above is what makes this the right number. */
-    const pb = pane.getBoundingClientRect();
-    /* off the words, measured against the glass they are standing in. The
-       paragraph's own top and height are what it was GIVEN, not where its
-       type ended up: __top0 plus half the box came out at 38 while the
-       words' middle was at 66, so the panels met an inch above the
-       sentence. By here the fold has finished and the words are where they
-       are going to be, so they can simply be read. */
-    let wt = 1e9, wbo = -1e9;
-    p.querySelectorAll(".tok .word").forEach(e => {
-      const r = e.getBoundingClientRect();
-      if(r.height < 1) return;
-      wt = Math.min(wt, r.top - pb.top); wbo = Math.max(wbo, r.bottom - pb.top);
-    });
-    const mid = wt < 1e8 ? Math.round((wt + wbo) / 2)
-                         : Math.round((p.__top0 || 0) + p.offsetHeight / 2);
-    const lim = Math.max(14, pb.height - 14);
-    pane.style.setProperty("--seam", Math.max(14, Math.min(lim, mid)) + "px");
-  }
-  /* THE SENTENCE STAYS PUT AND THE DOORS SHUT BEHIND IT.
-
-     The paragraph was taken out of the glass 620ms after the panels were
-     released, and the panels are released 150ms in and take 620 of their
-     own, so it left 150ms BEFORE they met -- and the glass began collapsing
-     its height on the same frame. Tracked through a close: the words'
-     middle sits at 66 inside the glass, then reads -14 because they have
-     gone back to the thread above it, while the panels are still travelling
-     and the glass runs 475, 390, 235, 119, 56, 5. So the doors finish
-     shutting on an empty box that is itself shrinking under them, and the
-     clay line lands wherever that leaves it. That is the seam snapping
-     below the answer and then above it: it is not the seam moving, it is
-     everything around it leaving.
-
-     The main run already solved this and this path never learned it. The
-     answer is lifted over the panels and simply left alone: it does not
-     move, so there is nothing to jump. The doors shut behind it, and only
-     once they have met does the paragraph go back to the thread and the
-     glass give up its height. */
-  p.style.zIndex = "6";
-  pane.style.overflow = "visible";
-  pane.classList.add("sweep", "rev");
-  setTimeout(() => pane.classList.remove("open"), 150);
-  /* 150 for the release, 620 for the travel, and a breath after it */
-  await new Promise(r => setTimeout(r, 150 + 620 + 60));
+  const tcv = pane.querySelector(".btree"); if(tcv) tcv.remove();
+  const tcap = pane.querySelector(".bcap"); if(tcap) tcap.remove();
+  pane.classList.remove("bglass", "seamed");
+  pane.style.removeProperty("--seam");
+  pane.style.removeProperty("--trayh");
+  await collapse(pane, bot);
   if(my !== token) return;
-  pane.style.overflow = "";
-  p.style.zIndex = "";
-  p.classList.remove("inglass");
-  p.style.left = ""; p.style.top = ""; p.style.width = "";
-  host.insertBefore(p, pane);
-  pane.style.height = "0px";
-  if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
-  setTimeout(() => {
-    unglass();
-  }, 620);
+  pane.style.height = "";
   inspector(p);
   actions(bot);
 }
