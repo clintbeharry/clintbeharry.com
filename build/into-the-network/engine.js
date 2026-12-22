@@ -3063,7 +3063,15 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
             return ov/area;
           };
           const pk=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
-          const was=PLATEAT.get(pk), live=was&&was.f===FRAME-1;
+          /* LIVE MEANS RECENT, NOT EXACTLY ONE FRAME AGO.
+
+             place() is called from a clock's callback and FRAME advances on
+             its own, so was.f === FRAME-1 is true only when the two happen
+             to line up. Most of the time the record read as stale, every
+             label was seated from scratch every draw, and the whole
+             hysteresis above -- three rounds of it -- was dead code. A few
+             frames of slack is all it takes for the memory to be found. */
+          const was=PLATEAT.get(pk), live=was&&(FRAME-was.f)<=3;
           let want=-1;
           /* AND IT HOLDS THE SEAT IT HAS MUCH HARDER THAN IT TAKES A NEW
              ONE. Half buried was the bar both ways, so a plate drifting

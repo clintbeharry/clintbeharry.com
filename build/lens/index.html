@@ -13,68 +13,72 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);
   font:400 15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-.wrap{max-width:860px;margin:0 auto;
+.wrap{max-width:880px;margin:0 auto;
   padding-left:max(18px,env(safe-area-inset-left,0px));
   padding-right:max(18px,env(safe-area-inset-right,0px));
   padding-block:40px 70px}
 .wm{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.2em;
   text-transform:uppercase;color:var(--clay);opacity:.62;margin:0 0 14px}
 h1{font:500 24px/1.3 var(--sans);margin:0 0 6px;letter-spacing:-.011em}
-.sub{color:var(--dim);margin:0 0 22px;max-width:62ch}
+.sub{color:var(--dim);margin:0 0 22px;max-width:64ch}
+.sub b{color:var(--ink);font-weight:500}
 .stageWrap{border:1px solid var(--hair);border-radius:9px;overflow:hidden;
   background:#131313;position:relative}
-canvas{display:block;width:100%;height:340px;cursor:none;touch-action:none}
+canvas{display:block;width:100%;height:330px;cursor:none;touch-action:none}
 .hint{position:absolute;right:11px;bottom:9px;font-family:var(--mono);
   font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;
   color:var(--faint);pointer-events:none}
+.tabs{display:flex;gap:0;margin:0 0 0;border-bottom:1px solid var(--hair)}
+.tabs button{appearance:none;background:none;border:0;cursor:pointer;
+  font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+  color:var(--dimmer);padding:12px 14px;border-bottom:2px solid transparent;
+  margin-bottom:-1px;transition:color .18s ease,border-color .18s ease}
+.tabs button:hover{color:var(--dim)}
+.tabs button[aria-selected=true]{color:var(--clay);border-bottom-color:var(--clay)}
+.note{color:var(--dim);margin:16px 0 0;max-width:64ch;font-size:14px}
+.note b{color:var(--ink);font-weight:500}
+.note p{margin:0 0 10px}.note p:last-child{margin:0}
 .ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:14px 0 0;
   font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;
   text-transform:uppercase;color:var(--dimmer)}
 .ctl label{display:flex;gap:7px;align-items:center;cursor:pointer}
 .ctl input{accent-color:var(--clay);cursor:pointer}
-.ctl input[type=range]{width:116px}
-.note{color:var(--dim);margin:26px 0 0;max-width:64ch;font-size:14px}
-.note b{color:var(--ink);font-weight:500}
-.note p{margin:0 0 11px}.note p:last-child{margin:0}
-.foot{color:var(--faint);font-size:12.5px;margin:26px 0 0;max-width:64ch;
+.ctl input[type=range]{width:110px}
+.foot{color:var(--faint);font-size:12.5px;margin:30px 0 0;max-width:64ch;
   border-top:1px solid var(--hair);padding-top:16px}
-@media (max-width:560px){canvas{height:400px;cursor:default}
-  .hint::before{content:"drag · "} h1{font-size:21px}}
+@media (max-width:560px){canvas{height:390px;cursor:default}
+  .hint::before{content:"drag · "} h1{font-size:21px}
+  .tabs button{padding:11px 9px;font-size:9.5px}}
 </style>
 
 <div class="wrap">
 <p class="wm">AI X-ray</p>
 <h1>Lens</h1>
-<p class="sub">A radiograph over a finished answer. Under the glass the letters
-drop to a ghost and the structure beneath them comes up: the spine running
-through the sentence at the weight of each word, and the branches the model
-did not take hanging off it.</p>
+<p class="sub">Three ways a glass over a finished answer could show what was
+underneath it. The answer is set at <b>the line height the piece actually
+uses</b>, which is the whole problem: there is no room under a line for six
+branches, so each of these has to find the room somewhere.</p>
+
+<div class="tabs" role="tablist">
+  <button role="tab" data-mode="room" aria-selected="true">Open the room</button>
+  <button role="tab" data-mode="structure" aria-selected="false">Structure only</button>
+  <button role="tab" data-mode="focus" aria-selected="false">One word</button>
+</div>
 
 <div class="stageWrap"><canvas id="cv"></canvas>
 <span class="hint">move across the answer</span></div>
 
 <div class="ctl">
   <label><input type="checkbox" id="cross" checked> crosshair</label>
-  <label><input type="checkbox" id="ghost" checked> ghost the words</label>
-  <label>size <input type="range" id="size" min="52" max="190" value="112"></label>
+  <label>size <input type="range" id="size" min="54" max="170" value="104"></label>
 </div>
 
-<div class="note">
-<p>The active word is <b>clay</b>, and the alternates under the glass are its
-alternates. The crosshair marks the line you are reading and the word the
-stack belongs to, because on a wrapped answer the disc covers parts of two
-lines at once and there is otherwise nothing saying which one it is listening
-to.</p>
-<p>The lens reads <b>the line whose baseline is nearest above the pointer</b>,
-never the one below it, since that is the line its own branches are hanging
-over. Move down past a baseline and it steps to that line.</p>
-</div>
+<div class="note" id="note"></div>
 
 <p class="foot">Sentence and probabilities: greedy decode of
 SmolLM2-360M-Instruct, run locally, 120 candidates per position (over 99% of
-the mass at every step). Six alternates per word, by probability. No
-continuations are drawn: a second word deep needs another forward pass, and
-this capture is one ply.</p>
+the mass at every step). No continuations are drawn: a second word deep needs
+another forward pass, and this capture is one ply.</p>
 </div>
 
 <script>
@@ -89,18 +93,19 @@ const MONO = getComputedStyle(document.documentElement)
 const SANS = getComputedStyle(document.documentElement)
                .getPropertyValue("--sans").trim() || "sans-serif";
 const cl = (v,a,b) => Math.max(a===undefined?0:a, Math.min(b===undefined?1:b, v));
+const io = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
 const pc = p => p >= .995 ? "100%" : p >= .1 ? (p*100).toFixed(0) + "%"
          : p >= .01 ? (p*100).toFixed(1) + "%" : (p*100).toFixed(2) + "%";
-/* tone off the log, the way the piece draws its branches: 0.1% sits near
-   the ground and a word the model actually weighed is bright */
 const G = 19;
+/* the piece's own tone scale: off the log, so a thousandth sits near the
+   ground instead of three thousandths of alpha from a hundredth */
 const tone = p => {
   const u = cl((Math.log10(Math.max(p,1e-4)) + 4) / 4);
   const a = .05 + .62 * Math.pow(u, 1.5);
   const v = Math.round(G + (255 - G) * a);
   return "rgb(" + v + "," + v + "," + v + ")";
 };
-const widOf = p => Math.max(.7, Math.min(5.2, p * 11));
+const widOf = p => Math.max(.8, Math.min(5.4, p * 11));
 const spineW = p => .8 + 5.4 * cl(p) * cl(p);
 function hue(w, s){
   let h = 0;
@@ -108,12 +113,39 @@ function hue(w, s){
   return "hsl(" + (h % 360) + " " + Math.round((s||.5)*100) + "% 68%)";
 }
 
+const NOTES = {
+room: "<p>The disc <b>opens room that only exists inside it</b>. The line you "
+  + "are on stays exactly where it sits on the page, and the lines below it "
+  + "are pushed down and faded, so the branches get the space they need "
+  + "without a word moving outside the glass. This is the same move the piece "
+  + "makes with its doors: a window onto a layer that has its own spacing.</p>"
+  + "<p><b>Costs:</b> text moving under a lens is a strong effect, and on a "
+  + "short answer the push can run out of page.</p>",
+structure: "<p>Nothing is displaced. Inside the disc the letters drop to a "
+  + "trace and only <b>the structure</b> comes up: the spine at the weight of "
+  + "each word and the branches hanging off it, which fit in the line's own "
+  + "height because they are lines rather than type. The words for the one "
+  + "branch nearest the cursor are spelled out beside it.</p>"
+  + "<p><b>Costs:</b> you read one alternate at a time, and the shape alone "
+  + "does not tell you which word is which without leaning in.</p>",
+focus: "<p><b>One word at a time.</b> The glass holds a single word and its "
+  + "alternates, drawn at the branch diagram's own weights. Other words on "
+  + "the row stay as they are until you reach them, and the lens travels to "
+  + "the word under the pointer rather than being centred on it. Rows below "
+  + "the one in focus are <b>masked out wherever the circle covers them</b>, "
+  + "so the branches never have to compete with a line of the answer.</p>"
+  + "<p><b>Costs:</b> a moving lens that snaps between words is harder to aim "
+  + "than one that follows the pointer exactly.</p>"
+};
+
 const cv = document.getElementById("cv"), X = cv.getContext("2d");
 const cross = document.getElementById("cross");
-const ghost = document.getElementById("ghost");
 const sizeI = document.getElementById("size");
-let W=0, H=0, FS=17, rows=[], step=0, baseY=0, PAD=22;
+const note = document.getElementById("note");
+let MODE = "room";
+let W=0, H=0, FS=17, LH=0, rows=[], baseY=0, PAD=22;
 let mx=0, my=0, parked=true;
+let lensX = 0, lensY = 0, started = false;
 
 function layout(){
   const r = cv.getBoundingClientRect();
@@ -123,11 +155,9 @@ function layout(){
   W = r.width; H = r.height;
   FS = W < 520 ? 16 : 18;
   PAD = W < 520 ? 16 : 26;
-  /* a column narrow enough that the answer wraps, because a wrapped answer
-     is what the reader will actually be looking at */
-  /* narrow on purpose: most answers wrap, and how the glass behaves across
-     a line break is the thing worth looking at */
-  const COL = Math.min(W - PAD*2, W < 520 ? W - PAD*2 : 310);
+  /* THE LINE HEIGHT THE PIECE USES, not one invented to fit branches. */
+  LH = Math.round(FS * 1.48);
+  const COL = Math.min(W - PAD*2, W < 520 ? W - PAD*2 : 330);
   X.font = "500 " + FS + "px " + SANS;
   const sp = X.measureText(" ").width;
   rows = []; let row = [], x = PAD;
@@ -140,20 +170,20 @@ function layout(){
   });
   if(row.length) rows.push(row);
   rows.forEach((r2,i) => r2.forEach(c => c.row = i));
-  step = FS * 1.15 + 6 * 15;          /* a line, plus room for six branches */
-  baseY = Math.round((H - (rows.length-1)*step) / 2) - FS*.2;
+  baseY = Math.round((H - (rows.length-1)*LH) / 2);
   if(parked) park();
 }
 function park(){
   const r = rows[Math.min(1, rows.length-1)];
   const c = r[Math.min(r.length-1, Math.round(r.length*.5))];
-  mx = c.x + c.tw/2; my = baseY + c.row*step - FS*.3;
+  mx = c.x + c.tw/2; my = baseY + c.row*LH - FS*.3;
+  lensX = mx; lensY = my; started = true;
 }
-/* the line whose baseline is at or just above the pointer, never the one
-   under it: that is the line this one's branches are hanging over */
+/* the row whose baseline is at or just above the pointer: never the one
+   below it, which is the line this one's branches hang over */
 function rowAt(y){
   let best = 0;
-  rows.forEach((r,i) => { if(baseY + i*step - FS*.75 <= y + 3) best = i; });
+  rows.forEach((r,i) => { if(baseY + i*LH - FS*.75 <= y + 3) best = i; });
   return best;
 }
 function wordAt(r, x){
@@ -162,140 +192,201 @@ function wordAt(r, x){
   return best;
 }
 
-function draw(){
-  X.clearRect(0,0,W,H);
-  const R = +sizeI.value * Math.min(1, W/560 < .62 ? .74 : 1);
-  const CX = cl(mx, R*.72, Math.max(R*.72, W - R*.72));
-  const ri = rowAt(my), r = rows[ri], ry = baseY + ri*step;
-  const hot = wordAt(r, mx);
-  const sy = ry - FS*.3;
-
-  /* the answer, plain, with the active word in clay so it is never a
-     question which word the stack under the glass belongs to */
+/* the fork under one word, at the branch diagram's own weights: a band the
+   width of the whole remaining mass, with the top slice peeling off first */
+function fork(c, sy, R, alpha, lift){
+  const alts = c.st.alts.slice(0, 6);
+  if(!alts.length) return 0;
+  const jx = Math.round(c.x - 8);
+  const slices = alts.map(a => widOf(a.p));
+  let right = jx + slices.reduce((t,w) => t+w, 0) / 2;
+  let lowest = sy;
+  X.globalAlpha = alpha === undefined ? 1 : alpha;
+  alts.forEach((a, j) => {
+    const w = slices[j], cx = right - w/2;
+    const ay = sy + 16 + j*15;
+    const rr = Math.max(2.4, w*.5 + 2);
+    /* on a near-black ground a log tone bottoms out, so the structure-only
+       view lifts the floor: the weights still read against each other, they
+       are simply all above the page */
+    X.strokeStyle = lift ? tone(Math.max(a.p, .02)) : tone(a.p);
+    X.lineWidth = w + .9;
+    X.beginPath();
+    X.moveTo(cx, sy); X.lineTo(cx, ay - rr);
+    X.quadraticCurveTo(cx, ay, cx + rr, ay);
+    X.lineTo(cx + rr + 7, ay);
+    X.stroke();
+    right -= w; lowest = ay;
+  });
+  X.globalAlpha = 1;
+  return lowest;
+}
+function forkLabels(c, sy, alpha){
+  const alts = c.st.alts.slice(0, 6);
+  const jx = Math.round(c.x - 8);
+  X.textAlign = "left";
+  X.globalAlpha = alpha === undefined ? 1 : alpha;
+  alts.forEach((a, j) => {
+    const ay = sy + 16 + j*15;
+    const lab = (a.w || "").trim() || "\u00b7";
+    X.font = "12.5px " + SANS; X.fillStyle = hue(a.w, .5);
+    X.fillText(lab, jx + 18, ay + 4);
+    const lw = X.measureText(lab).width;
+    X.font = "9.5px " + MONO; X.fillStyle = "#ffffff4e";
+    X.fillText(pc(a.p), jx + 18 + lw + 7, ay + 4);
+  });
+  X.globalAlpha = 1;
+}
+function rim(cx, cy, R, w){
+  const g = X.createRadialGradient(cx, cy, R*.2, cx, cy, R);
+  g.addColorStop(0, "rgba(255,255,255,.05)");
+  g.addColorStop(1, "rgba(255,255,255,.012)");
+  X.beginPath(); X.arc(cx, cy, R, 0, 7);
+  X.fillStyle = g; X.fill();
+  X.lineWidth = w || 1.4; X.strokeStyle = CLAY; X.globalAlpha = .9; X.stroke();
+  X.globalAlpha = .3; X.lineWidth = (w||1.4) + 5; X.stroke();
+  X.globalAlpha = 1; X.lineWidth = 1;
+}
+function sentence(hot, dimRow, push, pushFrom){
   X.textBaseline = "alphabetic"; X.textAlign = "left";
   X.font = "500 " + FS + "px " + SANS;
   rows.forEach((r2,i) => {
+    const dy = (push && i > pushFrom) ? push : 0;
     r2.forEach(c => {
+      X.globalAlpha = (i === dimRow ? .28 : 1) * (dy ? .4 : 1);
       X.fillStyle = c === hot ? CLAY : "#e9e5e2";
-      X.globalAlpha = i === ri ? 1 : .5;
-      X.fillText(c.w, c.x, baseY + i*step);
+      X.fillText(c.w, c.x, baseY + i*LH + dy);
     });
   });
   X.globalAlpha = 1;
-
-  /* crosshair: the line being read, and the word it is reading */
-  if(cross.checked){
-    X.save();
-    X.strokeStyle = CLAY; X.globalAlpha = .26; X.lineWidth = 1;
-    X.beginPath(); X.moveTo(PAD*.4, sy); X.lineTo(W - PAD*.4, sy); X.stroke();
-    X.globalAlpha = .5;
-    X.beginPath();
-    X.moveTo(hot.x + hot.tw/2, sy - FS*.95);
-    X.lineTo(hot.x + hot.tw/2, sy + 7);
-    X.stroke();
-    X.restore();
-  }
-
-  /* under the glass */
+}
+function crosshair(sy, hot){
+  if(!cross.checked) return;
   X.save();
-  X.beginPath(); X.arc(CX, my, R, 0, 7); X.clip();
-  X.fillStyle = "#0e0e0e"; X.fillRect(0,0,W,H);
-  /* THE ACTIVE WORD DOES NOT GHOST.
-
-     Ghosting every word is what makes the structure readable, and it was
-     also hiding the one word the reader needs: the stack under the glass
-     belongs to a particular word and nothing said which. It stays in clay
-     at full strength while everything around it drops to a trace, so the
-     answer to "which word is this about" is the only bright thing in the
-     circle. */
-  X.font = "500 " + FS + "px " + SANS;
-  rows.forEach((r2,i) => r2.forEach(c => {
-    if(c === hot) return;
-    X.globalAlpha = ghost.checked ? .16 : .62;
-    X.fillStyle = "#ffffff";
-    X.fillText(c.w, c.x, baseY + i*step); }));
-  X.globalAlpha = 1;
-  X.fillStyle = CLAY;
-  X.fillText(hot.w, hot.x, baseY + hot.row*step);
-  /* the spine, at the weight of each word */
-  X.lineCap = "butt"; X.lineJoin = "round";
-  for(let i=1;i<r.length;i++){
-    const a = r[i-1], c = r[i];
-    X.strokeStyle = tone(c.st.p); X.lineWidth = spineW(c.st.p);
-    X.beginPath(); X.moveTo(a.x + a.tw + 2, sy); X.lineTo(c.x - 2, sy); X.stroke();
-  }
-  if(r.length){
-    X.strokeStyle = tone(r[0].st.p); X.lineWidth = spineW(r[0].st.p);
-    X.beginPath(); X.moveTo(Math.max(2, r[0].x - 20), sy);
-    X.lineTo(r[0].x - 2, sy); X.stroke();
-  }
-  /* and the forks, before each word, with the mass divided there */
-  r.forEach((c, i) => {
-    const alts = c.st.alts;
-    if(!alts.length) return;
-    const prev = i > 0 ? r[i-1] : null;
-    const jx = Math.round(Math.max(
-      (prev ? prev.x + prev.tw + 2 : c.x - 15) + 1.5, c.x - 8));
-    const mass = alts.reduce((t,a) => t + a.p, 0);
-    X.strokeStyle = tone(Math.min(1, mass + c.st.p));
-    let rem = mass, y0 = sy;
-    alts.forEach((a, j) => {
-      const ay = sy + 17 + j*15, aw = widOf(a.p);
-      const rr = Math.max(2.5, aw*.5 + 2);
-      const turn = Math.max(y0, ay - rr);
-      X.lineWidth = widOf(rem);
-      X.beginPath(); X.moveTo(jx, y0); X.lineTo(jx, turn); X.stroke();
-      X.lineWidth = aw;
-      X.beginPath(); X.moveTo(jx, turn);
-      X.quadraticCurveTo(jx, ay, jx + rr, ay);
-      X.lineTo(jx + rr + 7, ay); X.stroke();
-      rem -= a.p; y0 = ay;
-    });
-    /* the active word spells its alternates out; the rest keep their shape */
-    if(c === hot){
-      X.textAlign = "left";
-      alts.forEach((a, j) => {
-        const ay = sy + 17 + j*15;
-        X.font = "12.5px " + SANS; X.fillStyle = hue(a.w, .5);
-        const lab = (a.w || "").trim() || "\u00b7";
-        X.fillText(lab, jx + 19, ay + 4);
-        X.font = "9.5px " + MONO; X.fillStyle = "#ffffff4e";
-        X.font = "12.5px " + SANS;
-        const lw = X.measureText(lab).width;
-        X.font = "9.5px " + MONO;
-        X.fillText(pc(a.p), jx + 19 + lw + 7, ay + 4);
-      });
-      X.font = "9.5px " + MONO; X.fillStyle = CLAY;
-      X.fillText(pc(c.st.p), c.x + c.tw + 6, sy - 2);
-    }
-  });
+  X.strokeStyle = CLAY; X.globalAlpha = .24; X.lineWidth = 1;
+  X.beginPath(); X.moveTo(PAD*.4, sy); X.lineTo(W - PAD*.4, sy); X.stroke();
+  X.globalAlpha = .5;
+  X.beginPath();
+  X.moveTo(hot.x + hot.tw/2, sy - FS*.95);
+  X.lineTo(hot.x + hot.tw/2, sy + 7);
+  X.stroke();
   X.restore();
+}
 
-  /* the rim: the door's own line */
-  const g = X.createRadialGradient(CX, my, R*.2, CX, my, R);
-  g.addColorStop(0, "rgba(255,255,255,.05)");
-  g.addColorStop(1, "rgba(255,255,255,.012)");
-  X.beginPath(); X.arc(CX, my, R, 0, 7);
-  X.fillStyle = g; X.fill();
-  X.lineWidth = 1.4; X.strokeStyle = CLAY; X.globalAlpha = .9; X.stroke();
-  X.globalAlpha = .3; X.lineWidth = 6.4; X.stroke();
-  X.globalAlpha = 1; X.lineWidth = 1;
+function draw(){
+  X.clearRect(0,0,W,H);
+  const R = +sizeI.value * (W < 560 ? .78 : 1);
+  const ri = rowAt(my), r = rows[ri], ry = baseY + ri*LH;
+  const hot = wordAt(r, mx);
+  const sy = ry - FS*.3;
+
+  /* THE GLASS HAS TO CONTAIN WHAT IT IS ABOUT.
+
+     Centred on the pointer, the branches hang off a word that can be most
+     of a disc away, so the labels were cut in half by the rim. The lens is
+     placed over the word it is reading, not over the cursor: in focus mode
+     it travels there, in the other two it sits there directly. The cursor
+     still chooses the word; it just does not drag the window off it. */
+  const tx = hot.x + hot.tw/2 + 34, ty = sy + 46;
+  if(MODE === "focus"){
+    lensX += (tx - lensX) * .22;
+    lensY += (ty - lensY) * .22;
+  } else { lensX = tx; lensY = ty; }
+  const CX = cl(lensX, R*.74, Math.max(R*.74, W - R*.74));
+  const CY = lensY;
+
+  if(MODE === "room"){
+    /* the room is opened inside the glass only: lines below the one in
+       focus are pushed down by what the branches need and faded back */
+    const need = 16 + Math.min(6, hot.st.alts.length) * 15 + 10;
+    sentence(hot, -1, 0, 0);
+    X.save(); X.beginPath(); X.arc(CX, CY, R, 0, 7); X.clip();
+    X.fillStyle = "#0e0e0e"; X.fillRect(0,0,W,H);
+    sentence(hot, -1, need, ri);
+    fork(hot, sy, R);
+    forkLabels(hot, sy);
+    X.restore();
+    crosshair(sy, hot);
+    rim(CX, CY, R);
+  }
+
+  if(MODE === "structure"){
+    sentence(hot, -1, 0, 0);
+    X.save(); X.beginPath(); X.arc(CX, CY, R, 0, 7); X.clip();
+    X.fillStyle = "#0d0d0d"; X.fillRect(0,0,W,H);
+    X.globalAlpha = .26; X.font = "500 " + FS + "px " + SANS;
+    rows.forEach((r2,i) => r2.forEach(c => {
+      X.fillStyle = c === hot ? CLAY : "#ffffff";
+      X.fillText(c.w, c.x, baseY + i*LH); }));
+    X.globalAlpha = 1;
+    X.fillStyle = CLAY;
+    X.fillText(hot.w, hot.x, ry);
+    /* the spine of the row, at each word's own weight */
+    for(let i=1;i<r.length;i++){
+      const a = r[i-1], c = r[i];
+      X.strokeStyle = tone(c.st.p); X.lineWidth = spineW(c.st.p);
+      X.beginPath(); X.moveTo(a.x + a.tw + 2, sy); X.lineTo(c.x - 2, sy); X.stroke();
+    }
+    r.forEach(c => fork(c, sy, R, 1, true));
+    /* only the branch the cursor is level with says its name */
+    const alts = hot.st.alts.slice(0, 6);
+    alts.forEach((a, j) => {
+      const ay = sy + 16 + j*15;
+      if(Math.abs(my - ay) > 8) return;
+      const lab = (a.w || "").trim() || "\u00b7";
+      X.font = "600 12.5px " + SANS; X.fillStyle = hue(a.w, .55);
+      X.fillText(lab, hot.x + 12, ay + 4);
+      const lw = X.measureText(lab).width;
+      X.font = "9.5px " + MONO; X.fillStyle = "#ffffff6e";
+      X.fillText(pc(a.p), hot.x + 12 + lw + 7, ay + 4);
+    });
+    X.restore();
+    crosshair(sy, hot);
+    rim(CX, CY, R, 1.3);
+  }
+
+  if(MODE === "focus"){
+    sentence(hot, -1, 0, 0);
+    X.save(); X.beginPath(); X.arc(CX, CY, R, 0, 7); X.clip();
+    /* everything the circle covers below this row is masked out, so the
+       branches never compete with a line of the answer */
+    X.fillStyle = "#131313";
+    X.fillRect(0, sy + 4, W, H);
+    /* and the word in focus again, in clay, over the mask */
+    X.fillStyle = CLAY; X.font = "500 " + FS + "px " + SANS;
+    X.fillText(hot.w, hot.x, ry);
+    fork(hot, sy, R);
+    forkLabels(hot, sy);
+    X.restore();
+    crosshair(sy, hot);
+    rim(CX, CY, R);
+  }
 
   X.font = "500 10px " + MONO; X.fillStyle = "#ffffff2e";
   X.textAlign = "center";
-  X.fillText(D.prompt, W/2, H - 12);
+  X.fillText(D.prompt, W/2, H - 11);
   X.textAlign = "left";
 }
 
 function move(e){
   const r = cv.getBoundingClientRect();
   mx = e.clientX - r.left; my = e.clientY - r.top; parked = false;
+  if(!started){ lensX = mx; lensY = my; started = true; }
   if(e.cancelable && e.pointerType !== "mouse") e.preventDefault();
 }
 cv.addEventListener("pointermove", move, {passive:false});
 cv.addEventListener("pointerdown", e => {
   move(e); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 }, {passive:false});
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    MODE = btn.dataset.mode;
+    document.querySelectorAll(".tabs button").forEach(b =>
+      b.setAttribute("aria-selected", String(b === btn)));
+    note.innerHTML = NOTES[MODE];
+  });
+});
+note.innerHTML = NOTES.room;
 addEventListener("resize", layout);
 layout();
 (function loop(){ draw(); requestAnimationFrame(loop); })();

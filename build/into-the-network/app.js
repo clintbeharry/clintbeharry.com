@@ -3150,6 +3150,30 @@ async function writeWords(p, caret, steps, my, rate){
     /* the lines go when the words they point at go, or the moment between
        the field fading and the row settling is a spray of naked lines */
     if(w) w.classList.remove("in");
+    /* THE SURVIVORS ARE NAMED BEFORE ANY OF IT, AND NEVER LET GO.
+
+       .out sends every row but the winner to zero and .rest brings three of
+       them back, so whatever order those two happen in there is a moment
+       with five rows falling and nothing standing: five lines out, a hole,
+       three lines in. Two animations with a gap between them, which is what
+       reads as the snap no matter how carefully each half is eased.
+
+       The three that stay are known the instant the winner is, so they are
+       named here, before the field begins closing at all, and the CSS holds
+       a named row through .out as well as .rest. What happens then is two
+       rows fading while three hold their ground, which is one animation
+       from the five-line state to the three-line state rather than two
+       animations about it. */
+    {
+      const pre = [...fan.children];
+      let kept = 0;
+      pre.forEach((c, i) => {
+        if(i === wi) return;
+        if(kept >= KEEP_N) return;
+        c.classList.add("keep");
+        kept++;
+      });
+    }
     fan.classList.add("out");
     /* AND THE LINES START FOLLOWING HERE, NOT AT .rest.
 
@@ -3185,6 +3209,20 @@ async function writeWords(p, caret, steps, my, rate){
     tok.classList.add("set");
     p.appendChild(caret);          /* and back to the end of the line */
     await pause(40);
+    /* MOVED AGAIN, TO BEFORE .out. (see the note at fan.classList.add("out")) */
+    /* THE SURVIVORS ARE NAMED BEFORE THE STATE CHANGES.
+
+       .rest sends every row to zero and .rest i.keep brings the keepers
+       back up, and keep was being added several lines AFTER rest. So for
+       a quarter of a second all five were falling, and only then did three
+       of them climb again: five lines out, nothing, three lines in. Two
+       animations with a hole between them, which is what reads as the snap
+       however carefully each half is eased.
+
+       Named first, a keeper matches .rest i.keep on the frame rest lands
+       and never leaves its own opacity. What is left is two rows fading
+       while three hold, which is one animation from the five-line state to
+       the three-line state rather than two about it. */
     fan.classList.remove("in", "out");
     fan.classList.add("rest");
     /* AND THE LINES ARE REDRAWN WHILE IT HAPPENS.

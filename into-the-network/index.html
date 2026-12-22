@@ -1012,7 +1012,11 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
 .fan.in i{opacity:var(--o,.35)}
 .fan i.win{color:var(--clay);font-weight:500}
 .fan i.win s{color:var(--clay);opacity:.75}
-.fan.out i:not(.win){opacity:0}
+/* a row that is staying holds its own strength through the close as well
+   as through the settle, so the five-line state becomes the three-line
+   state without passing through none */
+.fan.out i:not(.win):not(.keep){opacity:0}
+.fan.out i.keep{opacity:calc(var(--o,.35) * .92);transition:opacity .45s ease}
 .fan.rest i{opacity:0}
 /* What a word nearly was is the point of the piece, so the traces it leaves
    are worth reading rather than merely sensing. */
@@ -4765,7 +4769,15 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
             return ov/area;
           };
           const pk=(o.qj===undefined?P.qj:o.qj)+"\u0000"+o.via;
-          const was=PLATEAT.get(pk), live=was&&was.f===FRAME-1;
+          /* LIVE MEANS RECENT, NOT EXACTLY ONE FRAME AGO.
+
+             place() is called from a clock's callback and FRAME advances on
+             its own, so was.f === FRAME-1 is true only when the two happen
+             to line up. Most of the time the record read as stale, every
+             label was seated from scratch every draw, and the whole
+             hysteresis above -- three rounds of it -- was dead code. A few
+             frames of slack is all it takes for the memory to be found. */
+          const was=PLATEAT.get(pk), live=was&&(FRAME-was.f)<=3;
           let want=-1;
           /* AND IT HOLDS THE SEAT IT HAS MUCH HARDER THAN IT TAKES A NEW
              ONE. Half buried was the bar both ways, so a plate drifting
@@ -8923,6 +8935,30 @@ async function writeWords(p, caret, steps, my, rate){
     /* the lines go when the words they point at go, or the moment between
        the field fading and the row settling is a spray of naked lines */
     if(w) w.classList.remove("in");
+    /* THE SURVIVORS ARE NAMED BEFORE ANY OF IT, AND NEVER LET GO.
+
+       .out sends every row but the winner to zero and .rest brings three of
+       them back, so whatever order those two happen in there is a moment
+       with five rows falling and nothing standing: five lines out, a hole,
+       three lines in. Two animations with a gap between them, which is what
+       reads as the snap no matter how carefully each half is eased.
+
+       The three that stay are known the instant the winner is, so they are
+       named here, before the field begins closing at all, and the CSS holds
+       a named row through .out as well as .rest. What happens then is two
+       rows fading while three hold their ground, which is one animation
+       from the five-line state to the three-line state rather than two
+       animations about it. */
+    {
+      const pre = [...fan.children];
+      let kept = 0;
+      pre.forEach((c, i) => {
+        if(i === wi) return;
+        if(kept >= KEEP_N) return;
+        c.classList.add("keep");
+        kept++;
+      });
+    }
     fan.classList.add("out");
     /* AND THE LINES START FOLLOWING HERE, NOT AT .rest.
 
@@ -8958,6 +8994,20 @@ async function writeWords(p, caret, steps, my, rate){
     tok.classList.add("set");
     p.appendChild(caret);          /* and back to the end of the line */
     await pause(40);
+    /* MOVED AGAIN, TO BEFORE .out. (see the note at fan.classList.add("out")) */
+    /* THE SURVIVORS ARE NAMED BEFORE THE STATE CHANGES.
+
+       .rest sends every row to zero and .rest i.keep brings the keepers
+       back up, and keep was being added several lines AFTER rest. So for
+       a quarter of a second all five were falling, and only then did three
+       of them climb again: five lines out, nothing, three lines in. Two
+       animations with a hole between them, which is what reads as the snap
+       however carefully each half is eased.
+
+       Named first, a keeper matches .rest i.keep on the frame rest lands
+       and never leaves its own opacity. What is left is two rows fading
+       while three hold, which is one animation from the five-line state to
+       the three-line state rather than two about it. */
     fan.classList.remove("in", "out");
     fan.classList.add("rest");
     /* AND THE LINES ARE REDRAWN WHILE IT HAPPENS.
