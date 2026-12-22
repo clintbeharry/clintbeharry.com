@@ -952,12 +952,9 @@ body{color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;
    places, and this one has to be able to open in front of any answer in the
    thread rather than only the newest. It takes its height from the tree it
    is showing instead of from --trayh. */
-/* while an edit is open, the finished run's empty tray stands down: its
-   seam goes out and it does not answer to the sheen, so there is one glass
-   with one clay line on screen rather than two of each */
-html.editing-branch #stage::after{opacity:0 !important}
-html.editing-branch #stage.sweep{animation:none}
-.stage.bglass{height:0;overflow:hidden;margin-top:6px;margin-bottom:10px;
+/* bglass is a modifier on the one stage while an edit is open, not a second
+   pane: it only says how the glass is sized while it is holding a tree. */
+.stage.bglass{height:0;overflow:hidden;
   transition:height var(--close)}
 .stage.bglass .btree{position:absolute;left:0;top:0;z-index:1;display:block}
 .stage.bglass .bcap{position:absolute;left:0;right:0;bottom:0;z-index:1;

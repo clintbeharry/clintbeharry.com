@@ -677,7 +677,10 @@ function rerun(stepTo, turnEl){
      standing over a sequence that had started again from the beginning and
      had no branch in it. */
   if(window.closeBranchView) closeBranchView();
-  bt.querySelectorAll(".reply, .acts, .branches, .undo, .bglass").forEach(n => n.remove());
+  /* .bglass is the stage itself now, and the stage is the one thing in here
+     that the next run needs. It is put back to being a stage, not removed. */
+  unglass();
+  bt.querySelectorAll(".reply, .acts, .branches, .undo").forEach(n => n.remove());
   document.querySelectorAll(".floorpad").forEach(n => n.remove());
   bt.classList.remove("spoken", "quiet", "working");
   const w = bt.querySelector(".who");
@@ -3108,14 +3111,26 @@ async function writeWords(p, caret, steps, my, rate){
     await pause(235 * rate);
     if(my !== token) return;
 
-    /* the one taken travels up and left onto the line; the rest slide left
-       and down into the trace they leave behind, keeping their rank order so
-       the trace reads the same way the panel will */
+    /* STRAIGHT DOWN, AND NOTHING SIDEWAYS.
+
+       This put every row back on the token's centre, and the step after it
+       put the keepers on the word's left edge again, so the whole field
+       slid left to contract and then slid right to settle. Two horizontal
+       moves that cancel each other, and the branch lines, which are drawn
+       from the rows, went with them.
+
+       The rows are built on the word's left edge and they end on the word's
+       left edge. Keeping them there for the contraction leaves one thing
+       changing: which rows are standing, and how far up. */
     const rows = [...fan.children];
     const win = rows[wi];
+    const hx = (() => {
+      const tb = tok.getBoundingClientRect(), wb = word.getBoundingClientRect();
+      return Math.round(wb.left - (tb.left + tb.width / 2)) + 11;
+    })();
     rows.forEach((row, i) => {
-      row.style.setProperty("--cx", "-50%");
-      row.style.setProperty("--x", "0px");
+      row.style.setProperty("--cx", "0%");
+      row.style.setProperty("--x", hx + "px");
       row.style.setProperty("--y", (REST_GAP + i * REST_ROW) + "px");
     });
     win.style.setProperty("--y", (-(tok.offsetHeight - 2)) + "px");
@@ -4118,6 +4133,23 @@ function hitTree(L, x, y){
 let TREEVIEW = null;
 
 window.closeBranchView = closeBranchView;
+/* THE EDIT VIEW IS PUT AWAY, NOT DEMOLISHED.
+
+   The borrowed glass is the one the next run needs, so closing an edit
+   means taking the edit's things off it and giving it its own height back,
+   never removing it. One function, called from every path that ends an
+   edit, so no path can forget half of it. */
+function unglass(){
+  const el = $("stage");
+  if(!el) return;
+  el.classList.remove("bglass", "seamed", "open", "sweep", "rev");
+  el.style.removeProperty("--trayh");
+  el.style.removeProperty("--seam");
+  el.style.height = "";
+  const cv = el.querySelector(".btree"); if(cv) cv.remove();
+  const cap = el.querySelector(".bcap"); if(cap) cap.remove();
+}
+
 function closeBranchView(then){
   const v = TREEVIEW; if(!v) return Promise.resolve();
   TREEVIEW = null;
@@ -4133,9 +4165,7 @@ function closeBranchView(then){
       if(v.p) v.p.classList.remove("editing");
     }, 150);
     setTimeout(() => {
-      v.el.remove();
-      if(!document.querySelector(".bglass"))
-        document.documentElement.classList.remove("editing-branch");
+      unglass();
       if(!v.took && v.p){
         const bt = v.p.closest(".turn.bot");
         if(bt){ bt.classList.remove("writing"); bt.classList.add("spoken"); }
@@ -4269,9 +4299,7 @@ async function forkInGlass(p, k, br){
   pane.style.height = "0px";
   if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
   setTimeout(() => {
-    pane.remove();
-    if(!document.querySelector(".bglass"))
-      document.documentElement.classList.remove("editing-branch");
+    unglass();
   }, 620);
   inspector(p);
   actions(bot);
@@ -4291,14 +4319,15 @@ async function openBranchView(p, k){
 
      closeBranchView above only handles the pane this session knows about.
      Any other is a leftover, and a leftover has nothing left to say. */
-  document.documentElement.classList.remove("editing-branch");
-  document.querySelectorAll(".bglass").forEach(n => {
-    const q = n.querySelector(".reply.inglass");
-    if(q){ q.classList.remove("inglass");
-           q.style.left = q.style.top = q.style.width = "";
-           n.parentNode && n.parentNode.insertBefore(q, n); }
-    n.remove();
+  /* any paragraph still living inside the glass from a round that did not
+     finish goes back to the thread before the glass is reused */
+  document.querySelectorAll(".reply.inglass").forEach(q => {
+    q.classList.remove("inglass");
+    q.style.left = q.style.top = q.style.width = "";
+    const g = q.closest(".stage");
+    if(g && g.parentNode) g.parentNode.insertBefore(q, g);
   });
+  unglass();
   const host = p.parentNode; if(!host) return;
   const d = BRANCH[p.__q];
   /* THE SENTENCE ON SCREEN, NOT THE ONE THAT WAS RECORDED.
@@ -4332,18 +4361,38 @@ async function openBranchView(p, k){
   const wr = (tokEl || p).getBoundingClientRect();
   const keepY = wr.top + wr.height * .5;
 
-  const el = document.createElement("div");
-  el.className = "stage bglass";
-  const cv = document.createElement("canvas");
-  cv.className = "btree";
-  el.appendChild(cv);
-  const cap = document.createElement("div");
-  cap.className = "bcap";
-  el.appendChild(cap);
-  el.insertAdjacentHTML("beforeend",
-    '<i class="door up"><i class="cast"></i></i>'
-    + '<i class="door dn"><i class="cast"></i></i>');
-  host.insertBefore(el, p);
+  /* ONE GLASS. THE ONE THAT IS ALREADY THERE.
+
+     This used to build a second pane, with a second pair of doors and a
+     clay rule of its own, and slot it into the thread under the answer. So
+     an edit put two glasses on screen: the finished run's tray, still
+     sitting there with its seam lit, and a new one underneath it. Two sets
+     of doors shutting on two different lines, two seams, two coordinate
+     systems for the same drawing, and a close that was two panes resolving
+     over each other. Every "why is it in a different place this time" came
+     out of that, because the tree was being laid out in one box and the
+     rewrite animated in the other.
+
+     #stage is a singleton that gets claimed into whichever turn is current
+     -- that is how the original run works, and the machinery for parting
+     its doors, aiming its seam and sweeping its sheen is all there and
+     already correct. The edit borrows it rather than building a rival.
+     bglass stays as a modifier on it, so the styling that made the edit
+     view read differently from a run still applies, to the same element.
+
+     Which means there is now exactly one set of doors in the document and
+     exactly one clay line, in every state. */
+  const el = $("stage");
+  if(!el) return;
+  claim(el, p.closest(".turn.bot") || host);
+  el.classList.add("bglass");
+  el.style.setProperty("--trayh", "auto");
+  let cv = el.querySelector(".btree");
+  if(!cv){ cv = document.createElement("canvas"); cv.className = "btree";
+           el.appendChild(cv); }
+  let cap = el.querySelector(".bcap");
+  if(!cap){ cap = document.createElement("div"); cap.className = "bcap";
+            el.appendChild(cap); }
   /* ONE GLASS AT A TIME.
 
      The finished run leaves its tray in the thread: an empty pane, 380px
@@ -4356,7 +4405,7 @@ async function openBranchView(p, k){
      edit is open: its seam goes out and it stops answering to the sheen.
      Nothing is removed, so the thread keeps its shape and the tray comes
      back exactly as it was when the pane goes. */
-  document.documentElement.classList.add("editing-branch");
+
   /* THE ROW ABOVE IT IS THE SAME ROW. A pane with doors, open on the
      prediction step, is not a different kind of thing from the pane the
      answer was written in, and it should not be wearing different
