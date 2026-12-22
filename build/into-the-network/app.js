@@ -3151,6 +3151,26 @@ async function writeWords(p, caret, steps, my, rate){
        the field fading and the row settling is a spray of naked lines */
     if(w) w.classList.remove("in");
     fan.classList.add("out");
+    /* AND THE LINES START FOLLOWING HERE, NOT AT .rest.
+
+       Filmed frame by frame: the option words vanish on the frame .out
+       lands, and the five branch lines under them stay at full width for
+       several frames afterwards, five empty brackets with nothing on them,
+       before going all at once. The redraw loop was only started at .rest,
+       so through the whole of the field closing the canvas was holding a
+       drawing made before any of it happened. The weighting could not
+       thin anything because nothing was being redrawn to thin.
+
+       Started here, the lines lose weight on the same frames the words
+       lose ink, because both are reading the same opacity. */
+    {
+      const t0 = performance.now();
+      (function follow(){
+        if(!p.isConnected || my !== token) return;
+        rails(p);
+        if(performance.now() - t0 < 900) requestAnimationFrame(follow);
+      })();
+    }
 
     /* The share used to rise off the word here and fade out. It was the only
        place the figure appeared, so it had to move to be seen, and several

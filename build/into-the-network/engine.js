@@ -2735,22 +2735,45 @@ for(const n of NODES){ n.rad=undefined; n.hueL=undefined; n.__ka=undefined;
          the last thing the step says is added to rather than replaced. */
       const mineRows=((FIN && ALLLAB<=0) ? [] : (P.infl||[]))
         .map(o=>({...o, keep:1}));
-      const rows=ALLLAB>0
-        ? mineRows.concat(plan.reduce((acc,P2)=>acc.concat((P2.infl||[])
-            .map(o=>({...o, qj:P2.qj}))),[])
-            .filter(o=>!mineRows.some(k=>k.i===o.i&&k.via===o.via))
-            /* THE STRONGEST OF THEM, NOT ALL OF THEM. Every one of them at
-               once was the right instinct and the wrong number: at a dozen
-               and more the pile stops reading as "all of this happened" and
-               starts reading as a wall of type, and the weak ones -- which
-               are faint and small precisely because they are not worth
-               reading -- are what the eye has to wade through to find the
-               three that are. Sorted by how hard the push actually was and
-               cut to nine, it is still visibly many more than a beat shows,
-               and every one of them is one you would defend. */
-            .sort((x,y)=>(y.c===undefined?1:y.c)-(x.c===undefined?1:x.c))
-            .slice(0,9))
-        : mineRows;
+      /* ONE ROW PER PAIR, ACROSS THE WHOLE LIST.
+
+         The added rows were checked against the focus word's own rows and
+         against nothing else, so the same pair arriving from two different
+         steps of the plan came through twice, or three times. Measured on
+         "you suggests tap" in the final state: drawn three times a frame at
+         three seats, cycling 361, 329, 431 and round again every third
+         frame. Each copy seats itself, so each is correctly placed
+         somewhere different, and what you see is one label in three places
+         taking turns.
+
+         Which is also why three rounds of hysteresis did nothing. Every
+         copy shares a key, so they overwrote each other's seat, their
+         counters, and the eased strength added last round, and the record
+         ended up describing whichever copy drew last. The position
+         measurements found nothing either: a plate is drawn at the origin
+         under a transform, so reading the coordinates handed to fillText
+         was reading zero every time.
+
+         THE STRONGEST OF THEM, NOT ALL OF THEM, is kept: every one at once
+         was the right instinct and the wrong number. At a dozen and more
+         the pile stops reading as "all of this happened" and starts reading
+         as a wall of type, and the weak ones are what the eye has to wade
+         through to find the three that are worth it. Sorted by how hard the
+         push was and cut to nine. */
+      const rows = (() => {
+        if(ALLLAB <= 0) return mineRows;
+        const seen = new Set(mineRows.map(o => o.i + "\u0000" + o.via));
+        const extra = [];
+        plan.forEach(P2 => (P2.infl || []).forEach(o => {
+          const key = o.i + "\u0000" + o.via;
+          if(seen.has(key)) return;
+          seen.add(key);
+          extra.push({...o, qj: P2.qj});
+        }));
+        extra.sort((x, y) => (y.c === undefined ? 1 : y.c)
+                           - (x.c === undefined ? 1 : x.c));
+        return mineRows.concat(extra.slice(0, 9));
+      })();
       rows.forEach((o,m)=>{
         const S=nodes[qIdx[o.i]], T=nodes[o.qj===undefined?P.qj:o.qj];
         const [sx,sy]=to2(S.p), [tx,ty]=to2(T.p);
