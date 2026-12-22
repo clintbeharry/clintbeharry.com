@@ -7711,7 +7711,10 @@ async function writeReply(bot, G, my, at, qi){
   const p = el("p", "reply");
   const caret = el("span", "caret");
   p.appendChild(caret);
-  p.__q = qi; p.__base = G.reply; p.__forks = [];
+  p.__q = qi; p.__base = G.reply; p.__forks = []; p.__hist = [];
+  /* the question in its own words, kept with the answer: a branch computed
+     later has to be asked in exactly the terms the first one was */
+  p.__qtext = G.prompt || "";
   /* Dropped onto the caret the engine just folded the whole network into,
      in the engine's own page coordinates, so the first letter lands exactly
      where the cursor is rather than wherever the thread's flow would have
@@ -9569,13 +9572,29 @@ function treeCols(X, steps, forks, W, ox){
     const tw = new Set(taken.map(b => b.w));
     /* the takeable ones first, then the rest of the field, so what you can
        actually do is at the top of the stack rather than scattered down it */
+    /* AND WITH THE MODEL HERE, ALL OF THEM CAN BE TAKEN.
+
+       go is the recorded branch, and an alternate without one was drawn and
+       could not be clicked: five questions have their forks captured a
+       single ply deep, so a second fork off a first opened a diagram whose
+       every option led nowhere. The recording is not the limit, it is the
+       part that was free. The model is in the page already for custom
+       questions and can answer "and then what" for the cost of one
+       continuation, paid when somebody asks rather than for everyone in
+       advance.
+
+       A recorded branch is still preferred where there is one: it is the
+       same words the piece has always shown, and it costs nothing. The rest
+       are marked live and computed on the click. */
+    const canLive = !!LIVE;
+    const liveGo = c => canLive ? { live:true, w:c.w, p:c.p } : null;
     const alts = [];
     ranked.forEach(c => { if(c.w !== st.tok && tw.has(c.w))
-      alts.push({ w:c.w, p:c.p, go:taken.find(b => b.w === c.w) }); });
+      alts.push({ w:c.w, p:c.p, go:taken.find(b => b.w === c.w) || liveGo(c) }); });
     taken.forEach(b => { if(b.w !== st.tok && !alts.some(a => a.w === b.w))
       alts.push({ w:b.w, p:b.p, go:b }); });
     ranked.forEach(c => { if(c.w !== st.tok && !tw.has(c.w) && alts.length < TREE.maxk)
-      alts.push({ w:c.w, p:c.p, go:null }); });
+      alts.push({ w:c.w, p:c.p, go:liveGo(c) }); });
     const keep = alts.slice(0, TREE.maxk);
     let aw = 0;
     keep.forEach(a => {
@@ -9782,6 +9801,27 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
     X.moveTo(Math.max(2, c0.x - STEM), c0.y - 4);
     X.lineTo(c0.x - 4, c0.y - 4);
     X.stroke();
+    /* THE WAY BACK, AT THE HEAD OF THE SPINE.
+
+       Once a branch has been computed rather than recorded there is no
+       obvious way out of it: the sentence on screen is the one every index
+       is counted from, so the model's own answer is simply gone. It belongs
+       where the sentence starts, before the first word, because that is
+       what it means -- back to the beginning of this, not back one step.
+       Drawn only when there is something to go back to. */
+    if(L.back){
+      const bx = Math.max(2, c0.x - STEM) - 13, by = c0.y - 4;
+      L.backAt = [bx - 9, by - 9, 20, 18];
+      X.strokeStyle = L.backHot ? "#d97757" : "#ffffff6a";
+      X.lineWidth = 1.6; X.lineCap = "round"; X.lineJoin = "round";
+      X.beginPath();
+      X.moveTo(bx + 5, by - 5); X.lineTo(bx - 1, by); X.lineTo(bx + 5, by + 5);
+      X.stroke();
+      X.beginPath();
+      X.moveTo(bx - 1, by); X.lineTo(bx + 8, by);
+      X.stroke();
+      X.lineCap = "butt";
+    }
   }
   cols.forEach(c => {
     /* the word itself, on the spine, the colour it is in the thread. The
@@ -9974,6 +10014,10 @@ function drawTree(X, L, W, H, atK, hotK, hotI){
 }
 
 function hitTree(L, x, y){
+  if(L.backAt){
+    const [bx, by, bw, bh] = L.backAt;
+    if(x >= bx && x <= bx + bw && y >= by && y <= by + bh) return { back:true };
+  }
   for(const c of L.cols)
     for(let i = 0; i < c.alts.length; i++){
       const a = c.alts[i];
@@ -10092,7 +10136,9 @@ async function forkInGlass(p, k, br){
   markFork(p, null);
   revert(p, null);
   cutAfter(p, from0);
-  p.__forks = [{ at:k, w:br.w, reply:br.reply }];
+  /* a restore is not a fork: it is the sentence going back to being the
+     model's own, so nothing in it is marked as having been changed */
+  p.__forks = br.restore ? [] : [{ at:k, w:br.w, reply:br.reply }];
   const r0 = pane.getBoundingClientRect();
   p.classList.add("inglass");
   /* THE TWO STATES START IN THE SAME CORNER.
@@ -10131,7 +10177,7 @@ async function forkInGlass(p, k, br){
   if(my !== token) return;
   caret.remove();
   settle(p);
-  markFork(p, k, br.w);
+  if(br.restore) markFork(p, null); else markFork(p, k, br.w);
 
   /* and the panels come back together over it */
   TREEVIEW = null;
@@ -10317,6 +10363,8 @@ async function openBranchView(p, k){
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   X.setTransform(1, 0, 0, 1, 0, 0);
   const L = treeCols(X, steps, forks, CW, CX);
+  /* there is a way back only once a branch has replaced the answer */
+  L.back = !!(p.__hist && p.__hist.length);
   /* THE OPENING IS SIZED TO THE DRAWING, NOT TO THE CANVAS.
 
      L.H is the canvas: the layout's last line plus its own tail. The thing
@@ -10457,10 +10505,12 @@ async function openBranchView(p, k){
   cv.addEventListener("pointermove", e => {
     const [x, y] = at2(e);
     const h = hitTree(L, x, y);
-    const nk = h && h.a.go ? h.k : -1, ni = h && h.a.go ? h.i : -1;
-    cv.style.cursor = nk >= 0 ? "pointer" : "default";
-    if(nk !== hotK || ni !== hotI){
-      hotK = nk; hotI = ni; drawTree(X, L, W, L.H, k, hotK, hotI);
+    const back = !!(h && h.back);
+    const nk = h && h.a && h.a.go ? h.k : -1, ni = h && h.a && h.a.go ? h.i : -1;
+    cv.style.cursor = (nk >= 0 || back) ? "pointer" : "default";
+    if(nk !== hotK || ni !== hotI || back !== !!L.backHot){
+      hotK = nk; hotI = ni; L.backHot = back;
+      drawTree(X, L, W, L.H, k, hotK, hotI);
     }
   });
   cv.addEventListener("pointerleave", () => {
@@ -10480,8 +10530,16 @@ async function openBranchView(p, k){
   cv.addEventListener("click", e => {
     const [x, y] = at2(e);
     const h = hitTree(L, x, y);
-    if(!h || !h.a.go) return;
+    if(h && h.back){
+      if(TREEVIEW) TREEVIEW.took = true;
+      const base = p.__base, hist = p.__hist;
+      if(backToOriginal(p) && base)
+        forkInGlass(p, 0, { w:(p.__base[0] || {}).tok, reply:p.__base, restore:true });
+      return;
+    }
+    if(!h || !h.a || !h.a.go) return;
     if(TREEVIEW) TREEVIEW.took = true;
+    if(h.a.go.live){ runLive(p, h.k, h.a.go, steps); return; }
     forkInGlass(p, h.k, h.a.go);
   });
   addEventListener("keydown", function esc(ev){
@@ -10501,6 +10559,65 @@ function cutAfter(p, from){
   from.remove();
   while(p.lastChild && p.lastChild.nodeType === 3 && !p.lastChild.nodeValue.trim())
     p.lastChild.remove();
+}
+
+/* ---- a branch the recording never had -------------------------------- */
+/* ASKED FOR, THEN COMPUTED.
+
+   The words of the sentence as it currently stands, up to the fork, plus
+   the alternate, are handed back to the model as the start of its own
+   answer, and it carries on from there. What comes back is the same shape
+   the recording holds, so everything downstream of this -- the writing, the
+   diagram, the next fork off this one -- cannot tell the two apart.
+
+   __base is moved to the sentence being forked FROM rather than the model's
+   original answer, because every index in the panel and the tray is counted
+   off __base and the sentence on screen is what the reader is pointing at.
+   The one that was there is pushed onto __hist, which is what the way back
+   reads. */
+async function runLive(p, k, go, steps){
+  const my = token;
+  const bot = p.closest(".turn.bot");
+  if(!LIVE){ return; }
+  if(window.hudSay)
+    window.hudSay("running the model on from “" + (go.w || "").trim()
+      + "” — one word at a time, same as before");
+  if(window.setStage) window.setStage(4, "Prediction");
+  const before = steps.slice(0, k);
+  const prefix = before.map(x => x.tok).join("") + go.w;
+  let reply = null;
+  try{
+    const cont = await LIVE.branch(p.__qtext || "", prefix, 64);
+    if(my !== token) return;
+    /* the alternate itself is the branch's first word, and its candidates
+       are the ones already on screen: this is the distribution the reader
+       just chose from, so it is shown rather than measured again */
+    const head = { tok: go.w, p: go.p,
+                   cands: (steps[k] && steps[k].cands) || [] };
+    reply = [head].concat(cont || []);
+  }catch(e){
+    if(window.hudSay)
+      window.hudSay("the model could not run that branch just now");
+    return;
+  }
+  if(!reply || reply.length < 2){
+    if(window.hudSay) window.hudSay("that branch ran out immediately");
+    return;
+  }
+  p.__hist = p.__hist || [];
+  p.__hist.push({ base: p.__base, forks: p.__forks || [] });
+  p.__base = steps;
+  forkInGlass(p, k, { w: go.w, reply });
+}
+
+/* ---- back to the sentence the model actually gave -------------------- */
+function backToOriginal(p){
+  if(!p.__hist || !p.__hist.length) return;
+  const first = p.__hist[0];
+  p.__hist = [];
+  p.__base = first.base;
+  p.__forks = [];
+  return true;
 }
 
 async function takeFork(p, k, br){
@@ -10544,7 +10661,7 @@ async function takeFork(p, k, br){
   caret.remove();
   if(bot){ bot.classList.remove("writing"); bot.classList.add("quiet", "spoken"); }
   settle(p);
-  markFork(p, k, br.w);
+  if(br.restore) markFork(p, null); else markFork(p, k, br.w);
   inspector(p);
   revert(p, k);
   scroll();

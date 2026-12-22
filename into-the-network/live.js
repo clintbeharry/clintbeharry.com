@@ -445,6 +445,93 @@ const isTyped = w => /^[A-Za-z][A-Za-z'-]*$/.test(w);
    word the person typed is then guaranteed a row, whatever the tokenizer did
    to it. The row that matters is the one holding the word's LAST character:
    that is the position predicting what follows the whole word. */
+/* ---- one branch, computed when it is asked for ---------------------- */
+/* THE BRANCHES THAT WERE NEVER RECORDED.
+
+   Five questions have their forks captured ahead of time, one ply deep, and
+   that is where exploring stops: take a second fork off a first and there is
+   nothing behind it, so the diagram opens on a sentence whose alternates
+   lead nowhere. The model is already in the page for custom questions. It
+   can answer the one question being asked -- "and then what?" -- for the
+   cost of the words in one continuation, which is the same cost as any
+   custom answer and is paid only when somebody actually asks.
+
+   The prefix is sent as TEXT rather than as the ids the recorded run used.
+   Those ids exist only inside the run that made them, and a sentence that
+   arrived from a recorded branch has none; the decoded words are the one
+   thing every path has. Re-tokenising a decoded string is not guaranteed to
+   land on the same pieces it came from, which is why generate() keeps its
+   own ids, but here the alternative is no branch at all, and in practice
+   this tokenizer round-trips its own output.
+
+   Returns steps in the same shape generate() produces, so the drawing code
+   cannot tell a computed branch from a recorded one. */
+export async function branch(text, prefix, maxNew = MAX_NEW, onStep){
+  if(!state.ready) throw new Error("the model is not loaded");
+  const { tok, model, T } = state;
+  const L   = model.config.num_hidden_layers;
+  const EOS = model.config.eos_token_id;
+
+  const i64 = a => new T.Tensor("int64", BigInt64Array.from(a, v => BigInt(v)), [1, a.length]);
+  const ones = n => i64(new Array(n).fill(1));
+
+  let prompt;
+  try{
+    prompt = tok.apply_chat_template(
+      [{ role:"system", content:SYSTEM }, { role:"user", content:text }],
+      { add_generation_prompt:true, tokenize:false });
+  }catch{ prompt = text; }
+
+  /* the question and everything the sentence has already said, in one pass */
+  const enc = await tok(prompt + (prefix || ""), { add_special_tokens:false });
+  const ids = Array.from(enc.input_ids.data, Number);
+
+  let feeds = { input_ids: i64(ids), attention_mask: ones(ids.length),
+                position_ids: i64(ids.map((_, i) => i)) };
+  let pos = ids.length;
+  let prev = null;
+  const steps = [];
+
+  for(let s = 0; s < maxNew; s++){
+    const out = await model.forward(feeds);
+    const V = out.logits.dims[2], rows = out.logits.dims[1], off = (rows - 1) * V;
+    const d = out.logits.data;
+    const logits = d.subarray ? d.subarray(off, off + V) : d.slice(off, off + V);
+
+    const chosen = sample(logits);
+    const piece  = tok.decode([chosen], { skip_special_tokens:false });
+    let stop = chosen === EOS || (piece.startsWith("<|") && piece.endsWith("|>"));
+
+    if(!stop){
+      const step = measure(logits, chosen, piece, tok);
+      steps.push(step);
+      if(onStep) try{ onStep(step, steps); }catch{}
+      if(steps.length >= 6 && endsSentence(steps.map(x => x.tok).join("")))
+        stop = true;
+    }
+
+    if(prev) for(const k in prev) try{ prev[k].dispose(); }catch{}
+    try{ out.logits.dispose(); }catch{}
+    if(stop || s === maxNew - 1){
+      for(let i = 0; i < L; i++) try{
+        out[`present.${i}.key`].dispose(); out[`present.${i}.value`].dispose();
+      }catch{}
+      break;
+    }
+
+    const past = {};
+    for(let i = 0; i < L; i++){
+      past[`past_key_values.${i}.key`]   = out[`present.${i}.key`];
+      past[`past_key_values.${i}.value`] = out[`present.${i}.value`];
+    }
+    prev = past;
+    feeds = { input_ids: i64([chosen]), attention_mask: ones(pos + 1),
+              position_ids: i64([pos]), past_key_values: past };
+    pos++;
+  }
+  return steps;
+}
+
 function wordsOf(tok, ids, span){
   const piece = [];
   let text = "";
